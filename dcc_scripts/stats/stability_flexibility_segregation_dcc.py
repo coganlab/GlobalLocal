@@ -13,7 +13,7 @@ on the cluster; call `main(args)` with a populated argument namespace.
 
 The analysis input `df` is long format, one row per (electrode, trial):
     subject, electrode, hg, congruency in {'c','i'}, switchType in {'s','r'}
-We build it by window-averaging HG_ev1_rescaled over [tmin, tmax] and reading
+We build it by window-averaging HG_ev1_power_rescaled over [tmin, tmax] and reading
 `congruency` and `task_sequence` (-> switchType) from the epochs metadata. The
 table also carries `trial` (the epoch index, shared by all of a subject's
 electrodes), `rt` and `acc`, which the A6 brain-behavior job needs.
@@ -127,7 +127,7 @@ def assemble_long_df(subjects_epochs, tmin, tmax, electrodes_to_keep=None,
                      effect_measure='cohens_d', time_courses=None):
     """Build the (electrode, trial) long table from per-subject Epochs.
 
-    hg          = HG_ev1_rescaled over [tmin, tmax]s. With effect_measure=
+    hg          = HG_ev1_power_rescaled over [tmin, tmax]s. With effect_measure=
                   'cohens_d' (default) this is the window MEAN (one scalar /
                   trial / channel); with 'cluster' it is the per-trial time
                   COURSE over the window (a 1-D array), so the analysis can use
@@ -647,8 +647,8 @@ def build_long_df(args, LAB_root, effect_measure='cohens_d'):
                                  effect_measure=effect_measure)
 
     print("DATA SOURCE: real epoched data")
-    from src.analysis.utils.general_utils import load_HG_ev1_rescaled_per_subject
-    subjects_epochs = load_HG_ev1_rescaled_per_subject(
+    from src.analysis.utils.general_utils import load_epochs_per_subject
+    subjects_epochs = load_epochs_per_subject(
         subjects=args.subjects, epochs_root_file=args.epochs_root_file,
         task=args.task, LAB_root=LAB_root, acc_trials_only=args.acc_trials_only)
     keep = resolve_electrodes_to_keep(args, LAB_root)

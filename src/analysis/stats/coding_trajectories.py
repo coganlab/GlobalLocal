@@ -330,8 +330,8 @@ def condition_trajectories(df, hg_windows, axis_hg, axis_labels=None, n_splits=2
     distances in a perpendicular plot are not distances in electrode space. The
     fractions are always those of the plane, whatever `first` is. `boot_seed`
     seeds the bootstrap (default `seed`); `boot_unit` is what it resamples:
-    'electrode' (default: within participant, the paper's unit) or
-    'participant' (whole participants).
+    'electrode' (default: within participant, the paper's main-text unit)
+    or 'participant' (whole participants; the reviewer version).
 
     Returns ``(trajectories, fractions, summary)``:
 
@@ -594,7 +594,7 @@ def contrast_clusters(contrasts, null, alpha=0.05):
 
     Two-sided, alpha / 2 per tail, each tail by `coding_axes.shared_windows`
     (the cosine figure's test: pointwise threshold at the null's percentile,
-    clusters judged by mass against the null's largest cluster masses).
+    clusters judged by length against the null's longest runs).
     `null` is the matching `block_null` draws, ``(n_perm, variables, 2 axes,
     axis windows, time + 1, contrasts)``: 'contrasts' for the raw table,
     'contrasts_unique' for the unique one. Axis windows are in the order they

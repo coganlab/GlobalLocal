@@ -190,7 +190,7 @@ def exceedance_pvalues(series, distribution):
 # the comparison itself
 # ---------------------------------------------------------------------------
 def compare_one(results_by_set, condition_comparison, roi,
-                percentile=95, cluster_percentile=95, n_cluster_perms=1000,
+                percentile=95, cluster_percentile=95,
                 p_thresh=0.05, p_cluster=0.05, n_perm=500, random_state=42,
                 n_jobs=-1, run_pooled_test=True):
     """Both tests for one condition comparison in one ROI.
@@ -233,8 +233,6 @@ def compare_one(results_by_set, condition_comparison, roi,
         time_points=centers,
         percentile=percentile,
         cluster_percentile=cluster_percentile,
-        n_cluster_perms=n_cluster_perms,
-        random_state=random_state,
     )
     exceedance_mask = np.zeros(len(centers), dtype=bool)
     for start, end in cluster_indices:
@@ -381,7 +379,6 @@ def run_coupling_comparison(base_save_dir, args, condition_comparisons, rois,
                 results_by_set, comparison, roi,
                 percentile=getattr(args, 'percentile', 95),
                 cluster_percentile=getattr(args, 'cluster_percentile', 95),
-                n_cluster_perms=getattr(args, 'n_cluster_perms', 1000),
                 n_perm=getattr(args, 'n_cluster_perms', 500),
                 random_state=getattr(args, 'random_state', 42),
                 n_jobs=getattr(args, 'n_jobs', -1),

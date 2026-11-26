@@ -93,14 +93,44 @@ shuffled), and cluster correction needs a null distribution of cluster sizes.
 "one code" true. The plan (§3.2) used the participant bootstrap of ceiling −
 cross and asked whether its CI excludes 0, window by window.
 
-Proposed method, consistent with the other cluster tests (cluster mass against
-the maximum-cluster null): centre the bootstrap draws of the gap on 0 (each
-draw minus the observed gap), which is the gap's sampling distribution under
-"gap = 0"; per window, threshold at that distribution's 95th percentile; form
-clusters of windows where the observed gap exceeds it; compare each cluster's
-mass with the 95th percentile of the largest cluster mass across the centred
-draws. Computable from the saved `per_split_windows.csv` (no job rerun).
+Proposed method, consistent with the other cluster tests (run length against
+the longest-run null; `coding_axes.md` §16): centre the bootstrap draws of the
+gap on 0 (each draw minus the observed gap), which is the gap's sampling
+distribution under "gap = 0"; per window, threshold at that distribution's
+95th percentile; form clusters of windows where the observed gap exceeds it;
+compare each cluster's length with the 95th percentile of the longest run
+across the centred draws (`coding_axes.shared_windows` does exactly this
+given the observed gap and the centred draws). Computable from the saved `per_split_windows.csv` (no job rerun).
 Decide: this method, or another.
+
+**2026-11-17 review of the options (if a reviewer asks):**
+
+- **(a) Centred bootstrap + run length** (above). Matches the purple bar.
+  Assumes the gap's spread under H0 equals its spread at the observed value
+  (weakest at the edges of the reliable stretch, where the ceilings are small).
+  A cluster test supports "an effect somewhere in this cluster", not the
+  individual windows (Sassenhagen & Draschkow, 2019).
+- **(b) Max-statistic simultaneous band** (bootstrap max-T): per draw,
+  max over windows of |gap_draw − gap_obs| / se_w; its 95th percentile is the
+  critical value; a window is marked where gap_obs / se_w exceeds it.
+  Family-wise control for individual windows, no H0 data needed. **Preferred
+  over (a)** because the bar's statement ("not one code here") is per window.
+- **(c) One test on one number** (what the text uses). Remaining weakness:
+  the reliable windows are chosen on the ceilings from the same data, so the
+  window set and the gap share noise (walkthrough §12.3). A window fixed in
+  advance (e.g. the shared cluster, chosen on cross) would remove it.
+- **(d) Simulated "one code" null**: surrogate data with both effects on one
+  axis at their own effect sizes and noise. The only true H0 test, but costly
+  and depends on a noise model.
+- **Applies to (a) and (b):** `nanpercentile` drops draws in which a ceiling
+  is ≤ 0 (walkthrough §12.3). A statistic defined in every draw (e.g.
+  cross² < ceiling_C × ceiling_S where cross > 0) avoids losing them.
+- **Bigger than the correction:** the bootstrap unit. Not-one-code windows are
+  12 (electrode) against 4 (participant).
+
+The paper draft (2026-11-17) now states the averaged-alignment CI excluding 1
+as the test, and calls the green bar pointwise and descriptive in the Methods
+and caption.
 
 ### 1.7 Error bands on cross and ceiling (**done** 2026-11-09: saved by `compare_coding_axes`; `add_cosine_cis.py` adds them to older runs)
 
@@ -132,7 +162,7 @@ Elements, for reference (and for its caption):
   in the switch directions (and back), out of the most any k directions could
   capture.
 - **dot** = cross (congruency from one half against switch from the other);
-  **error bar** = participant-bootstrap 95 % CI; **filled** = above both
+  **error bar** = 95 % CI (electrode bootstrap within participant); **filled** = above both
   shuffle nulls (= "shared"); **faded** = the ceiling is not reliable.
 - **grey tick** = ceiling. **grey bar from 0** = the shuffle null's 95th
   percentile; "top = threshold": a dot must be above the bar's top to count.
@@ -157,9 +187,29 @@ variance is z².
 Decide: a simpler figure (e.g. only the k = 2 column of the top row plus the
 bottom row on a linear scale), or keep and caption.
 
-### 1.10 Fig A schematic (**decided**: code kept as `dcc_scripts/subspace/schematic_figure.py`, not in the paper)
+### 1.10 Fig A schematic (**open again** 2026-11-19: Greg wants one; combined pipeline schematic drafted)
 
-Draft (temporary):
+**2026-11-19 draft (current):** `plot_pipeline_schematic` and
+`plot_svd_schematic` in `dcc_scripts/subspace/schematic_figure.py`; outputs in
+`dcc_scripts/subspace/figs/schematic/`: `pipeline_schematic.svg` (both rows,
+with score bars, preferred), `pipeline_schematic_main.svg` and
+`pipeline_schematic_adaptation.svg` (each row alone, same size), the same
+three as `_nobars`, and `svd_schematic.svg` (supplement; leaning Methods text
+only); each also `.pdf` / `.png`, SVG text live for Illustrator. Four panels
+a row. Main effects: HG per channel → congruency and task-seq. scores per
+channel → scores as vectors (toy 3-channel space, θ) → condition trajectories
+over time, on each axis (oblique coordinates, straight rays from onset).
+Adaptation effects (congruency × inc. prop.; the rest in the caption): HG
+and congruency scores by proportion → the 25 % and 75 % I score vectors on
+the same axes (long vs short, along the congruency axis) → i − c along each
+axis over time. Toy axes nearer perpendicular than the data (cos 0.16) with
+the congruency axis pointing left, for readability (say so in the caption).
+Tried and dropped: cross/ceiling halves, fading paths, 3-D trajectory panel,
+hypothesis mini-plots (the prediction goes in the Results text). Open:
+oblique main-effect trajectories in the real figure (needs `_oblique` on the
+four cells + rerun).
+
+**2026-11-09 draft** (the `cosine` kind, not in the paper), temporary and since lost:
 `/tmp/claude-1491160/-hpc-home-jz421/285c9664-8ceb-475a-8097-1fff6b39ab8e/scratchpad/schematic/fig_a_schematic.png`
 (and `.pdf`). Left: trials split into halves, per-electrode congruency and
 switch effects per half, cross and ceiling. Right: separate / partly shared /
@@ -225,6 +275,14 @@ Levels (switch / repeat, s / r) stay.
 
 ## 2. Running / waiting on the cluster
 
+- **Participant-bootstrap reruns of the two paper runs (submitted
+  2026-11-13; the reviewer version, not the main text):** jobs 61760083 (all
+  lPFC, new folder `..._perm1000x200_seed0_blocknull500x200_subjects-good`)
+  and 61760084 (sig lPFC; rewrites the 2026-11-12 participant folder of the
+  same name with the current code), same settings as below with
+  `BOOT_UNIT=participant`. When done: add their trajectory and §6 intervals to
+  `coding_axes.md` §15 (the cosine and subspace ones are already there).
+
 - **Both nulls with 200 splits, electrode bootstrap (submitted 2026-11-12):**
   jobs 61697413 (all lPFC) and 61697414 (sig lPFC), `SUBJECT_SET=good
   ELECTRODES=all|sig ROIS=lpfc,dlpfc RT_CONTROL=none N_NULL_SPLITS=200
@@ -266,6 +324,9 @@ Levels (switch / repeat, s / r) stay.
 
 ## 3. Other open items from these sessions
 
+- **Advisor meeting 2026-11-13**: the to-do list for every figure (schematic
+  wanted, the coding-axes figure split in two, crops and titles for Figure 3,
+  brain-plot changes) is in [`paper_draft.md`](paper_draft.md) §1.7.
 - **Results log**: the task and big-letter window-mean runs (jobs
   61245177-80, finished 2026-11-07) have no entry in `results_log.md` yet. Task
   in lPFC: sig 0.58, all 0.55, nonsig 0.52 at 152 electrodes (chance 0.50;
@@ -346,10 +407,24 @@ from the new runs (§2).
    near 0). Per-coordinate CIs, not a joint region (caption). Its average
    includes the six unreliable windows before 0.5 s; a reliable-window
    version would be clearer, but decide before looking and justify it as the
-   alignment's convention. The four-path proportion trajectories and the
-   difference paths (`proportion_differences_*`): leaning out, or supplement
-   (no uncertainty; off-diagonal noise looks like effects; oblique numbers
-   differ from the projections).
+   alignment's convention. **Preference (2026-11-12): the difference paths
+   (`proportion_differences_*`) over the four-path proportion trajectories**
+   (easier to parse). If used: keep all four panels (off-diagonal =
+   controls), let the changes figure or change-vector panel carry the stats
+   (the paths have no uncertainty and off-diagonal noise looks like an
+   effect), and say in the caption that the paths are oblique coordinates
+   while the changes are projections (numbers differ slightly).
+10. **Bands vs test for the changes figure (raised 2026-11-12).** A band
+   should show the variability the test uses; the bootstrap band does not
+   (the test is the trial shuffle). Options: (A) keep the trial-shuffle test
+   and show only the grey null band (no bootstrap bands); (B) a test whose
+   variability is the band, as in the power traces: the population change is
+   a sum of per-electrode contributions (ĉₑ · Δdₑ), so plot mean ± SEM
+   across electrodes and test across electrodes (sign-flip or t,
+   cluster-corrected; optionally flip whole participants). B matches F3's
+   unit and logic; it needs the per-electrode sums saved (small code change)
+   and a rerun of the block separations (minutes, no slow null), and it
+   replaces the trial-shuffle p for these contrasts. Undecided.
 6. **Own − other test.** The block null shuffles both proportions together
    ("neither matters"). A null specific to "own changes more than other"
    would exchange the two proportions (per participant, or trial labels
@@ -377,6 +452,16 @@ from the new runs (§2).
 
 ## 5. Done (for reference)
 
+- 2026-11-13, **bootstrap unit re-checked: electrode level stays in the main
+  text** (the 2026-11-12 entry below holds). Briefly switched to participants
+  the same day, then back, so the coding axes keep the unit of the power
+  traces (SEM across electrodes) and the anatomy. The participant version is
+  kept for a reviewer: reruns 61760083/84 (§2), comparison in
+  `coding_axes.md` §15 (participant level: "not one code" 0.81–1.00 s,
+  alignment 0.72 [0.58, 0.97]). Explanation with a toy example:
+  `walkthroughs/subspace_math_walkthrough.md` §12.2. **Open:** the anatomy's
+  inheritance-shrinkage intervals in `paper_draft.md` are participant-level;
+  the coding-axes controls' numbers there come from participant runs.
 - 2026-11-12, **bootstrap unit decided (final):** electrode level everywhere,
   including the coding axes, subspace test, trajectories and block
   separations: electrodes resampled within participant (each keeps its

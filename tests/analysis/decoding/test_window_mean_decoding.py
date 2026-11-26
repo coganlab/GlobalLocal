@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 import mne
 
-from dcc_scripts.decoding.window_mean_groups_dcc import run_window_mean_group_comparison
+from dcc_scripts.decoding.window_mean_groups_dcc import (
+    electrode_groups, run_window_mean_group_comparison)
 from src.analysis.decoding.window_mean_decoding import (
     accuracy_by_electrode_count, compare_electrode_groups, electrode_counts, window_mean_dataset)
 from src.analysis.decoding.plots.electrode_curve import plot_accuracy_by_electrode_count
@@ -152,6 +153,105 @@ def test_dcc_run_unmatched_writes_its_own_tag(tmp_path):
     assert params['group_sizes'] == {'sig': 3, 'nonsig': 2, 'all': 5}
     assert (out / 'group_bars.png').exists()
     assert (out / 'electrode_curve.png').exists() and (out / 'curve_summary.csv').exists()
+
+
+def test_univariate_group_is_the_labels_union_within_the_roi():
+    # S-only, F-only and both are kept, neither and out-of-ROI electrodes dropped
+    pairs = {('sub1', 'CH0'), ('sub1', 'CH1'), ('sub1', 'CH4'), ('sub2', 'X9')}
+    groups = electrode_groups({'lpfc': {'sub1': ['CH0', 'CH1', 'CH2', 'CH3']}},
+                              {'lpfc': {'sub1': ['CH0', 'CH1', 'CH2']}}, 'lpfc', pairs)
+    assert groups['univariate'] == {'sub1-CH0', 'sub1-CH1'}
+    assert 'univariate' not in electrode_groups(
+        {'occ': {'sub1': ['CH3']}}, {}, 'occ', pairs)
+    assert 'univariate' not in electrode_groups(
+        {'lpfc': {'sub1': ['CH0']}}, {}, 'lpfc')
+
+
+def test_dcc_run_adds_the_univariate_group_from_a_labels_table(tmp_path):
+    import pandas as pd
+    mne.set_log_level('ERROR')
+    rng = np.random.default_rng(1)
+    chans = [f'CH{i}' for i in range(5)]
+
+    def ep(shift):
+        d = rng.normal(size=(20, 5, 30))
+        d[:, :3, 10:] += shift
+        return mne.EpochsArray(d, mne.create_info(chans, 100., 'eeg'), tmin=-0.1)
+
+    labels = tmp_path / 'labels.csv'
+    pd.DataFrame({'subject': ['sub1'] * 4, 'electrode': ['CH0', 'CH1', 'CH2', 'CH3'],
+                  'S': [1, 0, 1, 0], 'F': [0, 1, 1, 0]}).to_csv(labels, index=False)
+    subs = {'sub1': {'Stimulus_c': {'HG_ev1_power_rescaled': ep(0.0)},
+                     'Stimulus_i': {'HG_ev1_power_rescaled': ep(1.0)}}}
+    args = SimpleNamespace(
+        condition_label='congruency', window_mean_tmin=0.0, window_mean_tmax=0.19,
+        window_mean_bootstraps=2, window_mean_n_perm=0, window_mean_n_match=None,
+        window_mean_match_electrodes=False, window_mean_curve_subsets=2, random_state=0,
+        subjects=['sub1'], chans_axs=1, time_axs=-1, balance_method='subsample',
+        balance_strata=True, n_jobs=1, clf_model=None, clf_model_str='lda',
+        explained_variance=0.9, n_splits=3, n_repeats=1, epochs_root_file='synthetic',
+        anova_labels_csv=str(labels), anova_label_effect='union',
+        anova_label_correction='flags', anova_label_alpha=0.05, anova_label_roi=None)
+    run_window_mean_group_comparison(
+        args, ['lpfc'], ['Stimulus_c', 'Stimulus_i'],
+        {'c_vs_i': [['Stimulus_c'], ['Stimulus_i']]}, {'lpfc': {'sub1': chans}},
+        {'lpfc': {'sub1': chans[:3]}}, subs, str(tmp_path))
+    out = (tmp_path / 'window_mean_groups' / 'congruency_0to0.19s_2bts_0perm_seed0_unmatched'
+           / 'c_vs_i' / 'lpfc')
+    params = json.loads((out / 'params.json').read_text())
+    assert params['group_sizes'] == {'sig': 3, 'nonsig': 2, 'all': 5, 'univariate': 3}
+    assert params['univariate']['effect'] == 'union'
+    curve = pd.read_csv(out / 'curve_summary.csv')
+    assert curve.loc[curve['group'] == 'univariate', 'n_electrodes'].max() == 3
+    assert (out / 'electrode_curve.png').exists()
+
+
+def test_dcc_run_takes_a_held_out_univariate_set_and_decodes_the_other_trials(tmp_path):
+    import pandas as pd
+    from src.analysis.decoding.score_electrode_selection import save_score_selection
+    mne.set_log_level('ERROR')
+    rng = np.random.default_rng(2)
+    chans = [f'CH{i}' for i in range(5)]
+
+    def ep(shift, ids):
+        d = rng.normal(size=(len(ids), 5, 30))
+        d[:, :3, 10:] += shift
+        e = mne.EpochsArray(d, mne.create_info(chans, 100., 'eeg'), tmin=-0.1)
+        e.metadata = pd.DataFrame({'trial_count': ids})
+        return e
+
+    subs = {'sub1': {'Stimulus_c': {'HG_ev1_power_rescaled': ep(0.0, np.arange(30))},
+                     'Stimulus_i': {'HG_ev1_power_rescaled': ep(1.0, np.arange(30, 60))}}}
+    select = set(range(0, 60, 3))                       # a third of each condition
+    sel = save_score_selection(
+        str(tmp_path / 'score_selection.json'),
+        {'union': {'lpfc': {'sub1': ['CH0', 'CH2', 'CH4']}}},
+        {'sub1': {'select': select, 'decode': set(range(60)) - select}},
+        dict(method='labels', frac_select=1 / 3))
+    args = SimpleNamespace(
+        condition_label='congruency', window_mean_tmin=0.0, window_mean_tmax=0.19,
+        window_mean_bootstraps=1, window_mean_n_perm=0, window_mean_n_match=None,
+        window_mean_match_electrodes=False, window_mean_curve_subsets=0, random_state=0,
+        subjects=['sub1'], chans_axs=1, time_axs=-1, balance_method='subsample',
+        balance_strata=True, n_jobs=1, clf_model=None, clf_model_str='lda',
+        explained_variance=0.9, n_splits=3, n_repeats=1, epochs_root_file='synthetic',
+        anova_labels_csv=None, electrode_sets_json=sel, electrode_sets=None)
+    run_window_mean_group_comparison(
+        args, ['lpfc'], ['Stimulus_c', 'Stimulus_i'],
+        {'c_vs_i': [['Stimulus_c'], ['Stimulus_i']]}, {'lpfc': {'sub1': chans}},
+        {'lpfc': {'sub1': chans[:3]}}, subs, str(tmp_path))
+    out = (tmp_path / 'window_mean_groups' / 'congruency_0to0.19s_1bts_0perm_seed0_unmatched'
+           / 'c_vs_i' / 'lpfc')
+    params = json.loads((out / 'params.json').read_text())
+    assert params['group_sizes']['univariate'] == 3
+    assert params['univariate']['set'] == 'union'
+    assert params['univariate']['trials'] == 'held out from selection'
+    # the cut to the decode trials is a copy; the caller's structure is untouched
+    assert len(subs['sub1']['Stimulus_c']['HG_ev1_power_rescaled']) == 30
+    with pytest.raises(ValueError, match='not both'):
+        args.anova_labels_csv = 'x.csv'
+        run_window_mean_group_comparison(
+            args, ['lpfc'], ['Stimulus_c', 'Stimulus_i'], {}, {}, {}, subs, str(tmp_path))
 
 
 def test_electrode_counts_end_at_the_group_size():

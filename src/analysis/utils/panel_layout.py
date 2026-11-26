@@ -70,6 +70,26 @@ def save_figure(fig, stem, formats=('pdf', 'png', 'tif'), dpi=450, **savefig_kwa
     return paths
 
 
+def save_legend(handles, stem, ncol=1, formats=('svg', 'pdf', 'png'), dpi=450, **legend_kwargs):
+    """Save a legend on its own, cropped to it, to ``<stem>.<fmt>``; returns
+    the paths. For placing a legend separately in Illustrator.
+
+    ``handles`` are artists that carry their labels (``label=...``), e.g.
+    ``Line2D([], [], color=..., label=...)``. Text stays text in SVG and PDF
+    (editable, scalable); the background is transparent. ``legend_kwargs`` go
+    to ``fig.legend`` (``fontsize``, ``handlelength``, ...), so a standalone
+    legend can match one drawn in a figure; no frame unless ``frameon=True``.
+    Fonts come from the caller's rc settings."""
+    legend_kwargs.setdefault('frameon', False)
+    with plt.rc_context({'pdf.fonttype': 42, 'svg.fonttype': 'none'}):
+        fig = plt.figure(figsize=(1, 1))   # any size: the save crops to the legend
+        fig.legend(handles=handles, loc='center', ncol=ncol, **legend_kwargs)
+        paths = save_figure(fig, stem, formats=formats, dpi=dpi, bbox_inches='tight',
+                            transparent=True)
+        plt.close(fig)
+    return paths
+
+
 def save_panel_variants(draw, stem, geometry=None, formats=('png', 'pdf', 'tif'), dpi=450):
     """Draw one panel with ``draw(ax)`` and save it in every `VARIANTS`
     variant and format to ``<stem><variant>.<fmt>``; returns the paths.

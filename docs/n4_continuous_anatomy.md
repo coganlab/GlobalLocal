@@ -893,7 +893,7 @@ reuses its CSVs in the anatomy job:
 high-gamma Epochs on disk
   EPOCHS_ROOT_FILE
        │
-       │ load_HG_ev1_rescaled_per_subject(..., acc_trials_only=True)
+       │ load_epochs_per_subject(..., acc_trials_only=True)
        ▼
 per-subject MNE epochs + trial metadata
        │

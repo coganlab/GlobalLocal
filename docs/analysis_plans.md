@@ -26,6 +26,7 @@ placement" or weekly figure table, it wins.
 
 | Plan | Written | Last edited | What still holds | Was |
 |---|---|---|---|---|
+| [Per-electrode LWPC/LWPS labels](#per-electrode-lwpclwps-labels-none-reported-2026-11-19) | 2026-11-19 | 2026-11-19 | **Current.** Electrode-level results cover task-responsive electrodes only. The paper reports no LWPC- or LWPS-selective electrodes (0 after FDR), describes that test and its null, and keeps the adaptation claims at the population level. The brain figure shows the FDR-thresholded main-effect groups (congruency only, switch only, both); no LWPC/LWPS electrode figure | – |
 | [Power-trace ANOVA design](#power-trace-anova-design-two-way-three-way-or-four-way-2026-11-10) | 2026-11-10 | 2026-11-10 | **Current.** F3a power traces and cross-effect panels use one pooled two-way ANOVA per term; the block-balanced three-way and the four-way were also run and are not in the paper. Explains what the pooled two-way, block-balanced three-way and four-way terms each estimate, why their cross terms differ, and the four-way vs three-way results (§6) | – |
 | [Paper figure plan of 2026-10-29](#paper-figure-plan-of-2026-10-29-superseded-2026-11-10) | 2026-10-01 | 2026-10-30 | Superseded by the four-figure story in [`paper_draft.md`](paper_draft.md) §1 (2026-11-10). Holds the F1–F6 arc, what each result changed (§1.2), and the panel-by-panel reasoning that the Methods and Results text in `paper_draft.md` §2–§5 still follow | `paper_draft.md` §1 |
 | [Subspace trajectory plan](#subspace-trajectory-plan) | 2026-10-13 | 2026-10-15 | **Current; §3.1-3.4 and §4 built (2026-10-15); §3.1-3.3 run on real data, §3.4 and §4 not yet.** The state-space figure the advisors asked for: congruency and switch coding subspaces compared by principal angles and the alignment index (the main result), the per-window coding angle over time, all against a null and a split-half ceiling, and held-out trajectories of the four condition means. States that the geometry is the population-readout view of the same per-electrode effects as the anatomy, not independent evidence. Includes the reasoning behind each choice (cosine, SVD, principal angles, alignment index), its mapping onto Weber's steps, and a reading list. Adapts Weber et al. (2023) with its weaknesses fixed. Adds panels to F5; does not change the rest of [`paper_draft.md`](paper_draft.md) | – |
@@ -42,6 +43,142 @@ How to run each analysis lives elsewhere: [`analysis_guide.md`](analysis_guide.m
 for every pipeline, and the runbooks [`archive/n2_direction_tests.md`](archive/n2_direction_tests.md),
 [`decoding.md`](decoding.md), [`n4_continuous_anatomy.md`](n4_continuous_anatomy.md)
 and [`archive/a6_brain_behavior.md`](archive/a6_brain_behavior.md).
+
+---
+
+## Per-electrode LWPC/LWPS labels: none reported (2026-11-19)
+
+Drafted by Claude; not yet reviewed. Decision made 2026-11-19.
+
+**Decision.** Electrode-level results are reported for task-responsive
+electrodes only. The paper says that no task-responsive lPFC electrode was
+selective for LWPC or LWPS after FDR correction (0 of 152; 0 of 130 without
+insula), against 42 congruency, 32 switch-type and 16 both for the main
+effects. The Methods describe the per-electrode test, so the null result can be
+checked. The adaptation claims stay at the population level
+(power traces, decoding, continuous per-electrode scores), as
+[`paper_draft.md`](paper_draft.md) §3.4 already does ("we tested only
+population-level summaries"). There is no brain figure of LWPC, LWPS or
+LWPC ∩ LWPS electrodes, uncorrected or otherwise. The congruency and switch-type
+electrode groups keep their FDR threshold. They are robust, so there is no
+reason to loosen it for them.
+
+### 1. The test
+
+`per_electrode_labels` in `src/analysis/stats/stability_flexibility_segregation.py`,
+called by the segregation job (`dcc_scripts/stats/submit_stability_flexibility_segregation_dcc.sh`,
+`CONTRAST_MODE=proportion`, `EFFECT_MEASURE=cohens_d`, `FDR_CORRECTION=fdr_bh`):
+
+1. **Data.** One value per correct trial and electrode: high gamma averaged over
+   0–1.5 s after stimulus onset.
+2. **Statistic.** Equal-cell-weight difference of differences divided by the
+   pooled within-cell SD. LWPC = [(I − C)₂₅ − (I − C)₇₅] / s_pooled over the
+   congruency × incongruent-proportion cells; LWPS likewise over switch type ×
+   switch proportion. NaN, and never flagged, if any cell has fewer than two
+   trials.
+3. **Null.** Within each congruency (or switch-type) level, the
+   block-proportion labels are shuffled among that level's trials and the
+   statistic recomputed; 10,000 shuffles (`N_PERM_LABEL`), seed 2. Cell counts
+   and the base effect stay fixed; only the interaction is destroyed. A free
+   shuffle of all labels would let a main effect pose as an interaction under
+   unequal cell sizes.
+4. **Comparison.** Two-sided, p = (1 + #{|d_perm| ≥ |d_obs|}) / 10,001, then
+   Benjamini–Hochberg across the run's electrodes, separately for LWPC and LWPS.
+   S (LWPC) or F (LWPS) = 1 when q < 0.05.
+
+Two known caveats of this null, from the code's comments: shuffling the
+proportion label also destroys the proportion main effect (conservative), and
+proportion is a block-level variable, so a trial-wise shuffle ignores
+within-block drift (anticonservative on that axis).
+
+### 2. What the runs show
+
+Good set, `..._ttest_zmax_20` epochs root, 0–1.5 s:
+
+| Electrode set | n (participants) | FDR LWPC / LWPS / both | p < .05 LWPC / LWPS / both | Binomial p vs 5 %, LWPC / LWPS |
+|---|---|---|---|---|
+| All lPFC | 371 (20) | 1 / 0 / 0 | 34 / 22 / 5 | 0.0006 / 0.24 |
+| All lPFC without insula | 332 (20) | 0 / 0 / 0 | 32 / 20 / 6 | 0.0004 / 0.23 |
+| Task-significant lPFC | 152 (19) | 0 / 0 / 0 | 22 / 14 / 5 | 8 × 10⁻⁶ / 0.02 |
+| Task-significant lPFC without insula | 130 (19) | 0 / 0 / 0 | 18 / 12 / 5 | 9 × 10⁻⁵ / 0.03 |
+| *Main effects (condition mode), task-significant without insula* | 130 (19) | *42 / 32 / 16* | *48 / 43 / 23* | – |
+
+The one FDR survivor in all lPFC is D0063-RASF16 (LWPC, q = 0.04). It is not
+reported or plotted: it is not task-responsive (it is in none of the sig runs),
+and its survival rests on the permutation resolution. Its p is the floor,
+1/10,001, in every all-lPFC and DLPFC run (all24, good, accuracy-filtered,
+RT-adjusted), giving q ≈ 0.037 over 371 electrodes. In the no-insula run one
+more shuffle beat it (p = 2/10,001, q = 0.066), so it dropped out. Its LWPS p is
+0.038 uncorrected (q ≈ 0.6–0.8). Run folders:
+`segregation_results/window_0.0to1.5s_{all,sig}_{lpfc,lpfc_no_insula}_proportion_cohens_d_fdr_bh_main_effects_subjects-good`
+and `..._sig_lpfc_no_insula_condition_cohens_d_fdr_bh_subjects-good`.
+
+The other two definitions do not change the picture:
+
+- **A1 parametric ANOVA** (`anova_conjunction_window_0.0to1.5s_sig_lpfc_proportion_fdr_bh`),
+  only run on the old `..._0.5sec_within-1.0-0.0sec_base_..._ttest_ind_...`
+  epochs with all24: 4 LWPC, 11 LWPS, 0 both after FDR. 9 of the 11 LWPS
+  electrodes are D0144's. All 4 LWPC are from D0116 and D0134.
+- **Power-trace windowed ANOVA with cluster correction**
+  (`dcc_scripts/power/figs/<..._0.5sec_within..._zmax_20>/anova_within_electrode/stimulus_lwp{c,s}_conditions_24_subjects`,
+  all24, 174 lPFC electrodes): 1 LWPC and 4 LWPS after FDR, all 4 LWPS from
+  D0144. Uncorrected (cluster p < .05): 17 LWPC and 15 LWPS, 10 of the 15 from
+  D0144 and several starting before stimulus onset. One electrode has both
+  (D0144-LFAI13).
+
+D0144 is out of the good set because it is missing block D, which breaks the
+proportion contrasts directly.
+
+### 3. Why not report the uncorrected electrodes
+
+- At p < .05 about 6.5 of 130 electrodes pass by chance per effect, so roughly a
+  third of the 18 LWPC and half of the 12 LWPS electrodes would be false
+  positives, and the test cannot say which.
+- The trial-wise shuffle of a block-level label is anticonservative, so the
+  real false-positive rate may exceed 5 %. Part of the excess over chance could
+  be within-block drift rather than an effect of the stimulus.
+- The LWPC excess is concentrated: 11 of 18 (no-insula set) from D0116 and
+  D0134. The binomial tests above treat electrodes as independent, which they
+  are not within a participant.
+- The overlap group is 5 electrodes (no-insula sig set; 1.7 expected if the two
+  uncorrected tests were independent given their 18 and 12 hits). Five
+  uncorrected electrodes are too few to support a claim about overlap.
+- It fits the reliabilities. In the no-insula sig run, the split-half
+  reliabilities of the LWPC and LWPS maps are about 0 (0.03 and −0.11), against
+  about 0.26 for the main effects. Per-electrode adaptation estimates are mostly
+  noise at this trial count.
+
+### 4. Not done, if a reviewer asks
+
+- A pre-stimulus negative control: the same segregation run on −0.5 to 0 s
+  (`WINDOW_TMIN=-0.5 WINDOW_TMAX=0`). As many "LWPC electrodes" there would mean
+  the uncorrected excess is block-level drift.
+- A population-level count test that respects participants (block labels
+  shuffled within participant, then electrodes recounted), in place of the
+  binomial tests in §2.
+- A null that shuffles the condition within each block instead of the block
+  label (the stricter scheme the code comments recommend).
+
+### 5. Plotting
+
+The brain figure shows task-responsive electrodes with a main effect:
+`dcc_scripts/vis/submit_plot_sig_electrodes_dcc.sh` with
+`PLOT_SETS="congruency_only_labels,switch_type_only_labels,both_labels"`,
+`ANOVA_LABELS_CSV` = the good-set condition-mode segregation run's `labels.csv`
+(`window_0.0to1.5s_sig_lpfc_no_insula_condition_cohens_d_fdr_bh_subjects-good`),
+and `ANOVA_LABELS_CORRECTION="flags"` (its FDR flags): 26 congruency only,
+16 switch type only, 16 both. The `*_labels` sets are not filtered to
+`SUBJECT_SET`, so the table must come from a run on the same subject set. A1
+(`run_stability_flexibility_anova_conjunction_dcc.py`) takes `SUBJECT_SET` since
+2026-11-19 and appends `_subjects-<set>` to its folder; the good-set A1 run of
+that day, `anova_conjunction_window_0.0to1.5s_sig_lpfc_no_insula_proportion_none_subjects-good`,
+gives 17 LWPC / 12 LWPS / 4 both at uncorrected p < .05, close to the permutation
+test's 18 / 12 / 5. A good-set condition-mode A1 run does not exist yet.
+
+The same script draws the LWPC/LWPS sets (`lwpc_only_labels,lwps_only_labels,both_labels`
+with the proportion-mode `labels.csv`), and `ANOVA_LABELS_CORRECTION`
+(`flags`, `none` = raw p < .05, `fdr_bh` = q < .05) re-thresholds any table.
+Both were added 2026-11-19 for this check. Not for the paper.
 
 ---
 
@@ -1600,7 +1737,7 @@ with loading, saving and plotting in the entry-point script.
 | Mean-difference effect (§3.1 axis, HG units) | `effect_measure='mean_diff'` in `stats/stability_flexibility_segregation.py` |
 | Per-window scoring on the same halves in every window | `window_means`, `compute_sensitivities_per_window` (general, any scalar measure), `main_effect_mean_diffs` (the main effects as matrix products, the same numbers, fast enough for the null) |
 | Cosines, ceilings, alignment, Pearson versions | `coding_axis_cosines` in `stats/coding_axes.py`; `map_reliability(method='cosine')` gives the same numbers for one window |
-| Label-shuffle null, one factor at a time, one permutation per participant within cells | `permute_within_cells`, `cross_cosine_null`; cluster-corrected over windows by cluster mass (`shared_windows`; A4's run-length test fails on this null, see its docstring) |
+| Label-shuffle null, one factor at a time, one permutation per participant within cells | `permute_within_cells`, `cross_cosine_null`; cluster-corrected over windows by run length, A4's test (`shared_windows`; cluster mass until 2026-11-17, same windows on the main run: `coding_axes.md` §16) |
 | Participant bootstrap: ceiling CIs (reliable windows), ceiling - cross ("not one code"), alignment | `compare_coding_axes` |
 | `remove_mean` (§3.3) | `main_effect_mean_diffs(remove_mean=True)`, reusing `decoding/activity_control.remove_subject_mean` |
 | RT control (§3.3): regression, RT matching and its random-subset control | `rt_control`, reusing `rt_adjust_hg`, `rt_match`, `count_matched_random` |

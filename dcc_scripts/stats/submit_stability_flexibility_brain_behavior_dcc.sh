@@ -25,7 +25,9 @@
 # participant's neural score is the mean of those same electrode scores.
 # ---------------------------------------------------------------------------
 # EPOCHS_ROOT_FILE="Stimulus_-1.0to1.5sec_0.5sec_within-1.0-0.0sec_base_decFactor_8_outliers_10_drop_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_ind_equal_var_False_nan_policy_omit"
-EPOCHS_ROOT_FILE=${EPOCHS_ROOT_FILE:-"Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20"}
+# EPOCHS_ROOT_FILE from BASELINE=fixed|random (default fixed); an explicit
+# EPOCHS_ROOT_FILE in the environment wins. See dcc_scripts/epochs_root.sh.
+source "$(dirname "${BASH_SOURCE[0]}")/../epochs_root.sh"
 
 # ---------------------------------------------------------------------------
 # Behavioral LWPC / LWPS come from the subject-level effects table: the

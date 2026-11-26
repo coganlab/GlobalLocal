@@ -26,7 +26,9 @@
 # Results: results/<EPOCHS_ROOT_FILE>/task_transfer_<ROI>_<ELECTRODES>_w<W>s<S>/
 # pooled_design_conditions/ -> summary.txt first.
 
-EPOCHS_ROOT_FILE=${EPOCHS_ROOT_FILE:-"Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20"}
+# EPOCHS_ROOT_FILE from BASELINE=fixed|random (default fixed); an explicit
+# EPOCHS_ROOT_FILE in the environment wins. See dcc_scripts/epochs_root.sh.
+source "$(dirname "${BASH_SOURCE[0]}")/../epochs_root.sh"
 ROI=${ROI:-lpfc}
 ELECTRODES=${ELECTRODES:-sig}
 DATA_SOURCE=${DATA_SOURCE:-real}

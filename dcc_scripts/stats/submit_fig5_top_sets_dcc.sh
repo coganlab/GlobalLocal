@@ -3,7 +3,9 @@
 # anatomy runs: all and task-significant electrodes, in lPFC and DLPFC. One job
 # per run (2 CPUs, 32 GB, minutes). Run from dcc_scripts/stats; extra arguments
 # (e.g. --frac 0.1) are passed to every job.
-EPOCHS_ROOT_FILE="${EPOCHS_ROOT_FILE:-Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20}"
+# EPOCHS_ROOT_FILE from BASELINE=fixed|random (default fixed); an explicit
+# EPOCHS_ROOT_FILE in the environment wins. See dcc_scripts/epochs_root.sh.
+source "$(dirname "${BASH_SOURCE[0]}")/../epochs_root.sh"
 RESULTS="$PWD/results/$EPOCHS_ROOT_FILE"
 
 mkdir -p out

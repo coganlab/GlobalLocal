@@ -23,6 +23,19 @@ adaptation (plan §6, §1.3 here) ran stimulus- and response-locked on
 2026-10-22; results in [§12](#12-results-2026-10-22-runs-block-split-adaptation).
 Still not built: the lPFC-subsampled control and dPCA.
 
+**Update (2026-11-13): bootstrap unit settled.** The main text keeps the
+electrode bootstrap (electrodes resampled within participant;
+`BOOT_UNIT=electrode`, the default), so the coding axes use the same unit as
+the power traces (SEM across electrodes) and the anatomy. The participant
+bootstrap (whole participants resampled) is kept ready for the supplement or a
+reviewer: the paper runs were rerun with it (jobs 61760083, all lPFC;
+61760084, sig lPFC). The two are compared in
+[§15](#15-bootstrap-unit-participants-vs-electrodes-2026-11-13); why they
+differ is in
+[walkthrough §12](walkthroughs/subspace_math_walkthrough.md#12-uncertainty-and-the-figures).
+To step through the whole job on the real data, cell by cell:
+[`dcc_scripts/subspace/subspace_walkthrough_linear.ipynb`](../dcc_scripts/subspace/subspace_walkthrough_linear.ipynb).
+
 ## Contents
 
 1. [What it computes](#1-what-it-computes)
@@ -39,6 +52,7 @@ Still not built: the lPFC-subsampled control and dPCA.
 12. [Results (2026-10-22 runs): block-split adaptation](#12-results-2026-10-22-runs-block-split-adaptation)
 13. [Results (2026-10-22 evening runs): proportion trajectories, raw and unique axes](#13-results-2026-10-22-evening-runs-proportion-trajectories-raw-and-unique-axes)
 14. [Before the coding axes: the map-level cosine (2026-10-14)](#14-before-the-coding-axes-the-map-level-cosine-2026-10-14)
+15. [Bootstrap unit: participants vs electrodes (2026-11-13)](#15-bootstrap-unit-participants-vs-electrodes-2026-11-13)
 
 ## 1. What it computes
 
@@ -72,13 +86,20 @@ Two tests, both needed for "partly shared":
   participant applied to all of its electrodes, the data rescored, and the raw
   cross cosine recorded; then the same for switch type. A window is **shared**
   where the cross cosine beats **both** nulls, cluster-corrected over windows.
-- **Not one code?** Participants are resampled with replacement and everything
-  recomputed. A window is **not one code** where the 95% CI of
-  ceiling − cross excludes 0.
+- **Not one code?** Electrodes are resampled within participant
+  (`BOOT_UNIT=electrode`, the default; `participant` resamples whole
+  participants, the reviewer version) and everything recomputed. The **test**
+  is the alignment averaged over the reliable windows (`alignment_reliable_ci`):
+  not one code when its 95% CI excludes 1. The per-window mark **not one
+  code** (95% CI of ceiling − cross excludes 0) is pointwise, not corrected
+  over windows, and descriptive only (options for correcting it:
+  [`subspace_figure_todos.md`](subspace_figure_todos.md) §1.6).
 
 A window is **reliable** where both ceilings' 95% CIs exclude 0. Elsewhere
-there is no measurable code, so its cosines mean nothing, and the figure greys
-it out.
+there is no measurable code: a ceiling can be negative, so the ceiling (a
+geometric mean), the alignment and the gap are undefined there, and the figure
+does not draw the ceiling or test "not one code" in those windows. The cross
+cosine and the shuffle test need no such gate and are drawn everywhere.
 
 ### 1.1 The subspace test (plan §3.4)
 
@@ -174,6 +195,11 @@ cd ~/coganlab/$USER/GlobalLocal/dcc_scripts/subspace
 DATA_SOURCE=synthetic N_SPLITS=20 N_PERM=50 N_BOOT=200 bash submit_coding_axes_dcc.sh
 
 # 2. the main result and every control, six jobs
+#    NOTE: submit_coding_axes_dcc.sh currently defaults to RT_CONTROL=adjust,
+#    not none; pass RT_CONTROL=none for the main run. The paper runs were:
+#    SUBJECT_SET=good RT_CONTROL=none ELECTRODES=all ROIS=lpfc,dlpfc \
+#      N_NULL_SPLITS=200 N_BLOCK_PERM=1000 N_BLOCK_NULL_SPLITS=200 bash submit_coding_axes_dcc.sh
+#    (N_BLOCK_PERM=500 before 2026-11-25; 1000 is the paper's permutation count)
 bash submit_coding_axes_all.sh
 
 # 3. when all six have finished, the comparison figure and table
@@ -247,8 +273,11 @@ trajectory outputs, and are recorded in `run_config.json` only.
 | `ROIS` | `lpfc` | config ROI name(s), comma-separated; `occ` for occipital |
 | `N_SPLITS` | `200` | split halves for the real labels |
 | `N_PERM` | `1000` | shuffles per factor (the null) |
-| `N_NULL_SPLITS` | `20` | split halves per shuffle |
-| `N_BOOT` | `2000` | participant resamples |
+| `N_NULL_SPLITS` | `20` | split halves per shuffle (the paper runs use 200, as many as the real labels) |
+| `N_BOOT` | `2000` | bootstrap resamples |
+| `BOOT_UNIT` | `electrode` | what the bootstrap resamples: `electrode` (electrodes within participant; the main text; folder tag `_bootelectrode`) or `participant` (whole participants; wider; the supplement / reviewer version; no folder tag) |
+| `N_BLOCK_PERM`, `N_BLOCK_NULL_SPLITS` | `0`, `20` | the shuffled-blocks null of the §6 contrasts (draws, splits per draw); the paper runs use 1000 × 200 (folder tag `_blocknull1000x200`; 500 × 200 before 2026-11-25). Every block null except the original 500 × 20 is named in the folder, so a 1000-permutation rerun never overwrites a 500 one |
+| `SUBJECT_SET` | the default set | a set from `src/analysis/config/subjects.py`; the paper uses `good` (folder tag `_subjects-good`) |
 | `ALPHA` | `0.05` | test level; CIs are the central 1 − α |
 | `SEED` | `0` | every random draw derives from it (`run_config.json` → `seeds`) |
 | `K_MAX` | `3` | subspace dimensions compared (k = 1 … `K_MAX`) and tested for reproducibility |
@@ -259,7 +288,10 @@ trajectory outputs, and are recorded in `run_config.json` only.
 ## 5. Outputs
 
 Each run writes to
-`dcc_scripts/subspace/results/<EPOCHS_ROOT_FILE>/coding_axes/windows_<tmin>to<tmax>s_w<size>s<step>_<electrodes>_<rois>_mean_diff_splits<N>_perm<N_PERM>x<N_NULL_SPLITS>_seed<SEED>[_remove_mean][_rt_adjust|_rt_match<bins>|_rt_random<bins>]/`:
+`dcc_scripts/subspace/results/<EPOCHS_ROOT_FILE>/coding_axes/windows_<tmin>to<tmax>s_w<size>s<step>_<electrodes>_<rois>_mean_diff_splits<N>_perm<N_PERM>x<N_NULL_SPLITS>_seed<SEED>[_interaction][_remove_mean][_rt_adjust|_rt_match<bins>|_rt_random<bins>][_blocknull<N>x<splits>][_bootelectrode][_subjects-<set>]/`.
+The paper run is `windows_0.0to1.5s_w64s16_all_lpfc_no_insula_mean_diff_splits200_perm1000x200_seed0_blocknull1000x200_bootelectrode_subjects-good`
+under the power epochs (from 2026-11-25; earlier paper runs were `…lpfc-dlpfc…_blocknull500x200…`)
+(its participant-bootstrap twin drops `_bootelectrode`):
 
 | File | Contents |
 |---|---|
@@ -297,16 +329,22 @@ windows with CI, the stretch it is shared and not one code, electrode counts).
 
 ## 6. Reading the results
 
-**A run's figure** (`coding_axis_cosines.png`) uses the same layout as the A4
-cross-decoding panel:
+**A run's figure** (`coding_axis_cosines.png`, restyled 2026-11-09 to match
+the decoding figures; [walkthrough §12.4](walkthroughs/subspace_math_walkthrough.md#124-what-every-band-and-bar-in-the-figures-is)
+has the full key):
 
-- top panel: **cross** (solid blue) against the **ceiling** (orange). The grey
-  band is the shuffle null, and its top edge is the test's threshold under
-  whichever of the two shuffles is stricter. The dashed blue line is the Pearson
-  version of cross. Bars above the curves: blue where something is **shared**,
-  orange where it is **not one code**. Grey background: unreliable windows.
-- bottom panel: **alignment** (cross / ceiling) with its participant-bootstrap
-  CI, drawn on reliable windows only.
+- **cross** (reddish purple) with its 95 % bootstrap band, against the
+  **ceiling** (bluish green) with its band. The ceiling is drawn only in
+  reliable windows (both ceilings' CIs exclude 0); before that there is no
+  measurable code, and the caption says so.
+- **shuffle** (grey band, dashed grey line at 0): the 5th–95th percentile of
+  the label-shuffle null, the more extreme edge of the two nulls in each
+  window. Its top edge is the one-sided threshold the test uses.
+- bars above the curves, named at the right: **cross > shuffle** (purple:
+  cross above both nulls, cluster-corrected by run length) and **ceiling > cross**
+  (green: bootstrap CI of ceiling − cross excludes 0, pointwise).
+- the supplementary `coding_axis_cosines_alignment.png`: **alignment**
+  (cross / ceiling) with its bootstrap CI, reliable windows only.
 
 | What you see | Reading |
 |---|---|
@@ -319,6 +357,14 @@ cross-decoding panel:
 The number for the text is `summary.json` → `alignment_reliable_mean` with
 `alignment_reliable_ci`: the share of the ceiling, averaged over the reliable
 windows. Report the cross cosine and ceiling alongside it, not the ratio alone.
+It is the mean of the per-window ratios, not the ratio of the averaged cross
+and ceiling, so the two quoted averages do not divide to it exactly (main run:
+0.26 / 0.35 = 0.73 against 0.71); say so in the Methods. This one CI is the
+"not one code" test (excludes 1); the green bar is descriptive. "Shared" (the
+purple bar) is cluster-corrected, so it supports "shared late in the trial",
+but its edges are not localized: write "a cluster spanning 0.56–1.38 s", not
+"sharing begins at 0.56 s". "Reliable" is also window by window and
+uncorrected: a gate, not a claim.
 
 **The controls figure** (`coding_axes_controls.png`) has three panels: the
 cross cosine per run, the alignment per run (its share of its own ceiling, so
@@ -341,14 +387,17 @@ strip, or `shared_from_s` in the controls table.
 `subspace_test.png`:
 
 - **a, principal angles; b, alignment index.** One column per row of
-  `subspace_test.csv`, labelled by k and component. Blue dot: the raw cross
-  value with its bootstrap CI, filled where it is **shared** (above both shuffle
-  nulls). Orange tick: the ceiling. Grey bar: the stricter null's threshold.
-  Light band: the primary k. Faded: a ceiling not above its own null, so that
-  row is not interpretable.
-- **c, d, how many dimensions.** Held-out variance per dimension (log scale),
-  filled where it is kept; the grey tick is the null's 95th percentile. The
-  panel title gives k.
+  `subspace_test.csv`, labelled by k and component. Purple dot: the raw cross
+  value with its bootstrap CI, filled where it is **shared** (above both
+  shuffle nulls; no cluster correction, the columns are not a time series).
+  Green tick: the ceiling. Pale grey bar from 0: the stricter null's 95th
+  percentile (a dot must clear its top). Light column: the primary k, the
+  pre-specified test; the other columns are descriptive. Faded: a ceiling not
+  above its own variable's shuffle null, so that column is not interpretable.
+- **c, d, how many dimensions.** Each dimension's share (%) of the held-out
+  variance (linear scale), filled where it is kept; the grey tick is the
+  shuffle null's 95th percentile on the same scale. k is the number of filled
+  dots.
 
 | What you see at the primary k | Reading |
 |---|---|
@@ -394,10 +443,17 @@ across runs with different ceilings.
   its own proportion (blue low, orange high), line style = the other (solid
   low, dashed high). The prediction: the colours apart, the line styles
   together.
-- **b, d:** the change with the own proportion (black) and with the other
-  (grey dashed), low − high, with the participant-bootstrap CI. Positive = a
-  larger separation in the low-proportion blocks, the behavioural direction of
-  LWPC and LWPS.
+- **b, d** (`block_separations_<axes>_changes*.png`): the change with each
+  proportion, low − high (incongruent proportion orange, switch proportion
+  blue, as in every figure), each with its bootstrap band. Behind them the
+  block-shuffle null: grey band (its central 95 %, one band for both
+  contrasts, the union of their nearly identical nulls) and dashed median.
+  Bars above: windows inside a cluster of the contrast beyond the block null
+  (two-sided, cluster-corrected by run length), one row per contrast and sign, named at
+  the right ("25% S > 75% S", "own > other"). Positive = a larger separation in
+  the low-proportion blocks, the behavioural direction of LWPC and LWPS. A
+  trace whose band excludes 0 inside the grey band is precise but not beyond
+  chance; the bars are the test.
 - The footer gives the means over windows with CIs; the number to quote is
   `own_minus_other` at `window = -1` in `block_contrasts.csv`.
 
@@ -468,7 +524,10 @@ the change in separation along each axis, mean over windows, with CIs.
 | Block-split separations (plan §6) | `block_separations` (same module) |
 | Proportion trajectories (plan §6) | `proportion_trajectories` (same module); figure `plot_proportion_trajectories` |
 | Job, per-run figure, controls figure | [`dcc_scripts/subspace/coding_axes_dcc.py`](../dcc_scripts/subspace/coding_axes_dcc.py), `run_coding_axes_dcc.py`, `plot_coding_axes_controls.py` |
+| The whole job flattened into cells, on the real data, checked against the saved run | [`dcc_scripts/subspace/subspace_walkthrough_linear.ipynb`](../dcc_scripts/subspace/subspace_walkthrough_linear.ipynb) |
+| Bootstrap draws (participants or electrodes) | `bootstrap_counts` in [`src/analysis/utils/resampling.py`](../src/analysis/utils/resampling.py) |
 | Subspace and trajectory figures | [`dcc_scripts/subspace/subspace_figures.py`](../dcc_scripts/subspace/subspace_figures.py) |
+| Rescore a finished run's cluster tests from its saved nulls (no new shuffles), then redraw | [`dcc_scripts/subspace/rescore_clusters.py`](../dcc_scripts/subspace/rescore_clusters.py), `redraw_figures.py` (§16) |
 
 `coding_axes.py`, `coding_subspaces.py` and `coding_trajectories.py` only
 compute (in-memory tables in, tables out); loading, saving and plotting are in
@@ -512,20 +571,32 @@ They pin:
 
 ## 9. Deviations from the plan, and limits
 
-- **Cluster correction by mass, not A4's run length.** Each null draw is one
-  shuffle scored in every window, so a high draw is high in every window. The
-  null's longest runs then span the whole stretch, and A4's length test can
-  never pass: on a synthetic run it marked nothing where the effect was
-  obvious, and its answer changed with its random seed. The cluster-mass test
-  (Maris & Oostenveld 2007) also counts how far a run sits above the threshold,
-  which a high null draw does not match. Same pointwise step as A4 (the null's
-  95th percentile); say "cluster-mass corrected" in the Methods.
+- **Cluster correction by run length, as in A4 and the decoding figures**
+  (since 2026-11-17; cluster mass before, see §16). Pointwise threshold at the
+  null's 95th percentile; a run of windows above it counts when it is longer
+  than the 95th percentile of the null draws' longest runs, each draw scored
+  against the other draws' thresholds, every draw once (leave-one-out), so the
+  answer does not depend on a seed. Since 2026-11-25 the decoding test runs the
+  same code (it used to draw 100 held-out traces at random). Length assumes the null draws decorrelate
+  across windows (each draw is one shuffle scored in every window). On a
+  synthetic null that is identical in every window it can never pass; the real
+  nulls are far from that (main run: the null's longest run has median 0 and
+  95th percentile 4 of 21 windows; correlation between neighbouring windows
+  0.88, five windows apart 0.25). Say "cluster-corrected (run length)" in the
+  Methods, the same sentence as for decoding.
 - **The null band in the figure is the 5th–95th percentile, not a 95% range.**
   Its top edge is then exactly the one-sided threshold the test uses.
 - **"Shared" needs both nulls:** the cross cosine has to beat both the "no
   congruency code" and the "no switch code" null.
-- **Null draws average 20 splits; the real cross cosine averages 200.** Fewer
-  splits only widen the null, so the test is conservative.
+- **Null draws average `N_NULL_SPLITS` splits; the real cross cosine averages
+  200.** With the default 20, fewer splits only widen the null, so the test is
+  conservative; the paper runs use 200, which removes the mismatch.
+- **The bootstrap resamples electrodes within participant** (main text, as
+  the power traces and the anatomy). It treats electrodes that share trials
+  as independent, so its intervals are narrower than the participant
+  version's and describe "these participants", not new ones. The runs before
+  2026-11-12 resampled participants (their numbers in §10–13 are
+  participant-level). §15 compares the two units on the paper run.
 - **Trials with a missing sample.** The windows need each trial's time course,
   so an electrode's trial is dropped if any sample in 0–1.5 s is missing. The
   0–1.5 s segregation runs average around missing samples, so this analysis
@@ -558,8 +629,9 @@ Subspace test and trajectories:
 - **No correction across rows.** The rows are not a time series. θ₁ and the
   two alignment indices at the primary k are the pre-specified tests; report
   the rest as descriptive.
-- **The bootstrap uses all 200 splits per draw;** the null draws average 20
-  (`N_NULL_SPLITS`), which only widens the null (conservative, as in §3.2).
+- **The bootstrap uses all 200 splits per draw;** the null draws average
+  `N_NULL_SPLITS` (20 by default, which only widens the null; 200 in the paper
+  runs).
 - **Trajectory cells weight the four proportion blocks equally,** which needs
   a trial in each of the 16 congruency × switch × block cells in each half
   (check 6). Electrodes without one are dropped from the trajectories only.
@@ -638,7 +710,7 @@ alignment is `alignment_reliable_mean` (cross / ceiling, averaged over reliable
 windows) with its participant-bootstrap 95 % CI; cross and ceiling are averaged
 over the same windows. Window times are window centres.
 
-| Run | Reliable windows | Cross | Ceiling | Alignment [95 % CI] | Shared (cluster-mass, both nulls) | Not one code (centres) |
+| Run | Reliable windows | Cross | Ceiling | Alignment [95 % CI] | Shared (run length, both nulls; §16) | Not one code (centres) |
 |---|---|---|---|---|---|---|
 | all lPFC, main | 15 / 21 (0.50–1.38 s) | 0.27 | 0.37 | **0.69 [0.57, 0.89]** | 0.56–1.38 s | 0.50, 0.81–1.00 s |
 | all lPFC, `remove_mean` | 16 | 0.24 | 0.35 | 0.67 [0.48, 0.89] | 0.56–1.38 s | 0.50, 0.75–1.19 s |
@@ -649,8 +721,11 @@ over the same windows. Window times are window centres.
 | sig lPFC, main | 16 | 0.32 | 0.50 | 0.61 [0.48, 0.78] | 0.56–1.38 s | 0.44–1.25 s (14 windows) |
 | sig lPFC, `remove_mean` | 16 | 0.24 | 0.37 | 0.62 [0.46, 0.92] | 0.63–1.38 s | 0.44–0.50, 0.75–1.13 s |
 | sig lPFC, `rt_adjust` | 13 | 0.16 | 0.36 | 0.45 [0.17, 0.83] | 0.44–1.13 s | 0.38–0.75, 1.00–1.06 s |
-| sig lPFC, `rt_random10`, seed 0 | 11 | 0.13 | 0.36 | 0.36 [−0.02, 0.80] | 1.13–1.38 s | 0.75–1.19 s |
+| sig lPFC, `rt_random10`, seed 0 | 11 | 0.13 | 0.36 | 0.36 [−0.02, 0.80] | none (1.13–1.38 s by cluster mass) | 0.75–1.19 s |
 | sig lPFC, `rt_match10`, seed 0 | **0** | – | – | – | none | none |
+
+The Shared column was rescored with run length on 2026-11-17 (§16); only the
+sig lPFC `rt_random10` seed-0 row changed.
 
 Main all-lPFC run, per window (`coding_axis_cosines.csv`): the ceiling rises
 from 0.19 at 0.50 s to 0.50 at 1.00 s and falls to 0.36 at 1.38 s; the cross
@@ -681,7 +756,7 @@ All lPFC (368–398 electrodes, 21–22 participants):
 | 1 | 3 | 0.16 | 0.52 [−0.01, 1.01] | 0.75–1.06 s | 1/0 | 11 | 0.24 | 0.88 [0.73, 1.48] | 0.56–1.38 s | 0.78 [0.69, 0.97] sh |
 | 2 | 3 | 0.13 | −0.04 [−1.42, 0.66] | none | 0/1 | 11 | 0.26 | 0.63 [0.47, 1.21] | 0.94–1.38 s | 0.60 [0.36, 0.90] sh |
 | 3 | 6 | 0.13 | 0.50 [−0.21, 1.26] | 0.75–1.00 s | 1/0 | 12 | 0.28 | 0.79 [0.66, 1.24] | 0.62–1.38 s | 0.76 [0.68, 0.96] sh |
-| 4 | 3 | 0.15 | 0.72 [0.02, 1.38] | none | 1/0 | 10 | 0.22 | 0.87 [0.69, 1.47] | 0.69–1.38 s | 0.76 [0.51, 1.18] sh |
+| 4 | 3 | 0.15 | 0.72 [0.02, 1.38] | 0.56–0.81 s (only 0.56 reliable) | 1/0 | 10 | 0.22 | 0.87 [0.69, 1.47] | 0.69–1.38 s | 0.76 [0.51, 1.18] sh |
 | 0, 5 bins | 0 | – | – | none | 1/1 | 11 | 0.27 | 0.64 [0.37, 1.08] | 0.56–1.38 s | 0.67 [0.60, 0.96] sh |
 
 Task-significant lPFC (152–171 electrodes, 20–21 participants; the seed-0
@@ -689,10 +764,10 @@ folders are from the morning batch and have no subspace output):
 
 | Seed | Matched: reliable windows | Ceiling | Alignment [95 % CI] | Shared | θ₁ (k = 1 for both) | Random: reliable windows | Ceiling | Alignment [95 % CI] | Shared | θ₁ |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 0 | 0 | – | – | none | – | 11 | 0.36 | 0.36 [−0.02, 0.80] | 1.13–1.38 s | – |
+| 0 | 0 | – | – | none | – | 11 | 0.36 | 0.36 [−0.02, 0.80] | none | – |
 | 1 | 3 | 0.22 | 0.49 [−0.11, 0.94] | 0.75–0.94 s | 0.76 [0.45, 1.07] sh | 8 | 0.35 | 0.81 [0.69, 1.28] | 0.56–1.38 s | 0.74 [0.62, 0.93] sh |
 | 2 | 0 | – | – | none | 0.66 [0.47, 1.24] | 11 | 0.36 | 0.58 [0.43, 1.08] | 0.88–1.38 s | 0.63 [0.49, 0.94] sh |
-| 3 | 2 | 0.18 | 0.38 [−0.35, 1.92] | none | 0.36 [0.29, 0.93] | 12 | 0.38 | 0.66 [0.45, 1.14] | 0.75–1.38 s | 0.71 [0.55, 0.96] sh |
+| 3 | 2 | 0.18 | 0.38 [−0.35, 1.92] | 0.75–0.94 s (no reliable window) | 0.36 [0.29, 0.93] | 12 | 0.38 | 0.66 [0.45, 1.14] | 0.75–1.38 s | 0.71 [0.55, 0.96] sh |
 | 4 | 4 | 0.19 | 0.74 [0.09, 1.55] | none | 0.54 [0.38, 1.12] | 9 | 0.33 | 0.64 [0.49, 1.00] | 0.75–1.38 s | 0.68 [0.49, 0.90] sh |
 | 0, 5 bins | 7 | 0.16 | 0.31 [−0.23, 1.09] | none | 0.51 [0.35, 1.18] | 11 | 0.42 | 0.59 [0.45, 0.94] | 0.50–1.38 s | 0.54 [0.42, 0.84] sh |
 
@@ -800,8 +875,8 @@ switch axis points?), orange the ceiling (how well each axis reproduces itself
 across halves), dashed blue the Pearson version. The grey band is the 5th–95th
 percentile of the label-shuffle null, so a cross cosine above its top edge
 beats the "no congruency code" or "no switch code" null in that window; the
-blue bar marks windows that do so against both nulls and survive cluster-mass
-correction over windows. Orange bars mark windows where the participant
+blue bar marks windows that do so against both nulls and survive cluster
+correction over windows (run length). Orange bars mark windows where the participant
 bootstrap CI of ceiling − cross excludes 0 ("not one code"). Grey background:
 unreliable windows, where nothing should be read. Bottom panel: alignment with
 its 95 % participant-bootstrap CI, 0 = separate, 1 = as shared as noise allows.
@@ -968,11 +1043,14 @@ stimulus-locked counterparts (§10.2) are in the last column.
 | Run | Electrodes / participants | Reliable windows | Cross | Ceiling | Alignment [95 % CI] | Shared | Not one code | Stimulus-locked alignment |
 |---|---|---|---|---|---|---|---|---|
 | all lPFC, main | 398 / 22 | 16 / 37 (−0.875 to +0.06) | 0.25 | 0.41 | **0.59 [0.42, 0.83]** | −0.875 to −0.06 | −0.81 to −0.125; 0.0–0.06 | 0.69 [0.57, 0.89] |
-| `remove_mean` | 398 / 22 | 20 (−0.875 to +0.125; 0.69–0.81) | 0.17 | 0.32 | 0.45 [0.25, 0.67] | −0.875 to −0.06 | −0.875 to +0.125; 0.75–0.81 | 0.67 [0.48, 0.89] |
+| `remove_mean` | 398 / 22 | 20 (−0.875 to +0.125; 0.69–0.81) | 0.17 | 0.32 | 0.45 [0.25, 0.67] | −0.875 to −0.06; 1.06–1.38 (no reliable window there) | −0.875 to +0.125; 0.75–0.81 | 0.67 [0.48, 0.89] |
 | `rt_adjust` | 398 / 22 | 13 (−0.75 to 0.0) | 0.14 | 0.26 | 0.52 [0.30, 0.80] | −0.75 to −0.25 | −0.375 to −0.125; 0.0 | 0.58 [0.37, 0.96] |
 | `rt_random10`, seed 0 | 398 / 22 | 8 (−0.56 to −0.125) | 0.09 | 0.24 | 0.36 [−0.04, 0.93] | −0.75 to −0.375 | −0.375 to −0.19 | 0.36 [0.06, 0.90] |
 | `rt_match10`, seed 0 | 397 / 22 | **3** (−0.5, −0.375, −0.31) | 0.10 | 0.14 | not interpretable (three windows) | none | none | one window |
-| occipital | 83 / 14 | **0** | – | – | – | none | none | not run |
+| occipital | 83 / 14 | **0** | – | – | – | −0.44 to −0.375 (no reliable window) | none | not run |
+
+Shared column rescored with run length on 2026-11-17 (§16): `remove_mean` and
+occipital gained windows, all where no code is reliable, so nothing to read.
 
 Main run, per window (`coding_axis_cosines.csv`): the ceiling is 0.42 at
 −0.875 s, 0.47–0.49 from −0.81 to −0.375 s, then falls to 0.26 at −0.06 s and
@@ -1103,9 +1181,11 @@ own ceiling, in both frames.
 - `coding_axes_controls.png` (`Response_…/coding_axes/`): top, each run's
   cross cosine; middle, each run's alignment with its participant-bootstrap
   CI, on its reliable windows only; bottom strip, thin line = reliable
-  windows, thick line = shared (cluster-mass corrected, both nulls). Read
+  windows, thick line = shared (run-length cluster corrected, both nulls). Read
   `rt_match10` against `rt_random10`, not against the main run. The occipital
-  row is empty because no window is reliable.
+  row has no reliable window; its short thick segment (−0.44 to −0.375 s,
+  since the 2026-11-17 rescore, §16) is in windows without a code and means
+  nothing.
 - `subspace_test.png`: as §6.1. The grey band is at k = 3 because k was capped.
 - `trajectories_-1.0-0.0s.png`: as §6.2, with axes fit on the second before
   the response and b, c in s from the response. Compare
@@ -1559,3 +1639,114 @@ What existed when this doc was written (2026-10-14):
 - **§1's channel-space trajectories**, which are descriptive and not
   cross-validated. They are not the plan's trajectories (§4 of the plan fits the
   axes on half A and projects half B).
+
+## 15. Bootstrap unit: participants vs electrodes (2026-11-13)
+
+*Drafted by Claude; not yet reviewed.*
+
+**Decision (2026-11-13):** the main text keeps the **electrode** bootstrap
+(electrodes resampled within participant, `BOOT_UNIT=electrode`, the default),
+the same unit as the power traces and the anatomy, so one Methods sentence
+covers them all. The **participant** bootstrap is kept ready for the
+supplement or a reviewer, as the anatomy's participant-level versions are in
+S-N4. (Earlier the same day the default briefly became `participant`; it was
+switched back for consistency across figures.) Why the two differ, and why a
+t-test over the 200 splits is not an option:
+[walkthrough §12](walkthroughs/subspace_math_walkthrough.md#12-uncertainty-and-the-figures).
+
+**Participant-bootstrap reruns:** the two paper runs with `BOOT_UNIT=participant` and everything
+else unchanged (`SUBJECT_SET=good RT_CONTROL=none ROIS=lpfc,dlpfc
+N_NULL_SPLITS=200 N_BLOCK_PERM=500 N_BLOCK_NULL_SPLITS=200`): job 61760083 (all
+lPFC, new folder
+`windows_0.0to1.5s_w64s16_all_lpfc-dlpfc_mean_diff_splits200_perm1000x200_seed0_blocknull500x200_subjects-good`)
+and 61760084 (sig lPFC; rewrites the 2026-11-12 participant folder of the same
+name with the current code, which adds the block null's band columns). The
+seeds are unchanged, so the halves, effects, nulls, point estimates and
+"shared" windows are identical to the electrode runs; only intervals and the
+marks built on them move.
+
+**The cosine and subspace numbers, recomputed now** from the electrode run's
+saved `per_split_windows.csv` and nulls with both units (2000 draws, the run's
+seeds; all lPFC, 371 electrodes, 20 participants):
+
+| | Participant bootstrap | Electrode bootstrap |
+|---|---|---|
+| Reliable windows (both ceilings' CIs > 0) | 15, 0.50–1.38 s | 16, 0.44–1.38 s |
+| Shared (cross > both shuffles, run length; cluster mass gives the same, §16) | 0.56–1.38 s | the same |
+| Not one code (CI of ceiling − cross > 0, pointwise) | 0.81–1.00 s (4 windows) | 0.50–0.56 and 0.75–1.31 s (12) |
+| Alignment over the reliable windows | 0.72 [0.58, 0.97] | 0.71 [0.62, 0.83] |
+| θ₁ at the primary k = 2: cosine, share of ceiling | 0.45 (63°); 0.75 [0.67, 0.94] | 0.75 [0.68, 0.84] |
+| Alignment index at k = 2, C→S / S→C, share of ceiling | 0.60 [0.46, 0.93] / 0.55 [0.46, 0.87] | 0.60 [0.50, 0.74] / 0.55 [0.46, 0.68] |
+
+Reading: "partly shared" stands at both levels (shared from 0.56 s; θ₁ and
+both alignment indices below their ceilings). At the participant level "not
+one code" in the time-resolved figure shrinks to 0.81–1.00 s and the
+window-averaged alignment's CI reaches 0.97. In the text, rest "not one code"
+on the averaged alignment and the subspace test and call the pointwise stretch
+descriptive; that sentence then holds at either level.
+
+**Which participants the interval depends on** (alignment over the 16
+electrode-bootstrap reliable windows, 0.71 with everyone; notebook step 7f):
+leaving any one participant out gives 0.65–0.75. D0063 (36 electrodes) pushes
+it up most (0.65 without), D0121 (55) and D0133 (39) pull it down most (0.74,
+0.75 without). No one participant carries the result; the participant
+interval is wider because its draws drop and double these people at random.
+
+## 16. Cluster statistic: run length, not mass (2026-11-17)
+
+*Drafted by Claude; not yet reviewed.*
+
+**Decision:** `shared_windows` (the "cross > shuffle" bar, and through it the
+block-contrast clusters of `coding_trajectories.contrast_clusters`) judges a
+run of windows by its **length**, as the decoding figures and the
+task-significant-electrode test do, instead of its mass. Reason: one cluster
+statistic for every time-resolved test in the paper, and one Methods sentence.
+
+**Why the change was safe.** §9 used to say length "can never pass" on this
+null, because a synthetic null that is identical in every window makes the
+null's longest run span the whole stretch. The real nulls are not like that.
+On the saved nulls (scratch analysis 2026-11-17; leave-one-out over all draws):
+
+| Null | Windows | Longest null run: median / 95th pct | Draws spanning all windows | Correlation, neighbouring windows / 5 apart |
+|---|---|---|---|---|
+| Cross cosine, main run (both factors) | 21 | 0 / 4 | 0 % | 0.88–0.89 / 0.25–0.26 |
+| Decoding, jobs 60508450–53 (16 comparison × ROI traces) | 37 | 1 / 3 | 0 % | ~0.56 / ~0.04 |
+
+On the main run, length and mass mark the same windows under both nulls
+(shared 0.56–1.38 s), and the decoding traces come out identical under either
+statistic (16 / 16).
+
+**What was rescored.** All 100 coding-axes runs with a saved null, by
+`rescore_clusters.py` from their `null_cross.npz` / `null_block.npz` (no new
+shuffles). It rewrites only `shared_<factor>`, `shared` (and
+`summary.json`'s `shared_windows`) and the block tables' `cluster`, after
+checking every other column is reproduced exactly. The mass-based files are
+backed up under
+`dcc_scripts/subspace/results/_backup_mass_clusters_2026-11-17/` (same
+relative paths); every changed decision is listed in
+`dcc_scripts/subspace/results/cluster_length_rescore_2026-11-17.csv`. Figures
+of the changed runs were redrawn with `redraw_figures.py`, and the
+response-locked `coding_axes_controls.png` with `plot_coding_axes_controls.py`
+from its six runs.
+
+**What changed** (16 of 100 runs; full list in the CSV):
+
+- **Paper runs** (`…perm1000x200_seed0_blocknull500x200_{bootelectrode_,}subjects-good`):
+  the cosine test is unchanged. In the unique-axis block contrasts
+  (`block_contrasts_unique.csv`), switch type, 0.6–1.4 s axis, `own_minus_other`
+  gains a positive cluster over windows 5–10 (0.44–0.75 s). The window-averaged
+  numbers and their p-values (`block_summary_unique.json`) are untouched.
+- **Controls reported in §10–11:** sig lPFC `rt_random10` seed 0 loses its
+  shared stretch (1.13–1.38 s → none). Matched subsets gain short stretches
+  (all lPFC seed 4: 0.56–0.81 s; sig lPFC seed 3: 0.75–0.94 s), and
+  response-locked `remove_mean` and occipital gain windows (1.06–1.38 s;
+  −0.44 to −0.375 s). Every gained stretch lies where the codes are not
+  reliable (at most one reliable window), so none of it is read.
+- **Interaction, `acc70` / `rawacc70` and other unreported runs:** changes in
+  either direction, listed in the CSV.
+
+**Caveat.** Length can miss a short, strong run that mass would keep, and
+mass can miss a long, weak run that length keeps. Where they disagree above,
+the windows are unreliable (or, for the block contrast, the window-averaged
+test is the one the text uses), so no claim in the paper changes. Re-check
+the null's longest-run distribution if the window grid or the null changes.

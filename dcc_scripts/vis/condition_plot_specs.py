@@ -198,6 +198,10 @@ N_SUBJECTS_IN_ANOVA = 24
 # the make_epoched_data baseline-significance files and the power-trace ANOVA.
 _FULL_RUN = anova_run("stimulus_experiment_conditions", N_SUBJECTS_IN_ANOVA)
 ANOVA_LABELS_CSV = os.environ.get("ANOVA_LABELS_CSV", "")
+# How the *_labels sets threshold that table: 'flags' uses its saved S/F flags
+# (whatever correction produced the CSV); 'none' re-flags at raw p < .05;
+# 'fdr_bh' at q < .05.
+ANOVA_LABELS_CORRECTION = os.environ.get("ANOVA_LABELS_CORRECTION", "flags")
 
 LPFC_ROIS = {"lpfc": rois_dict["lpfc"]}
 
@@ -236,18 +240,39 @@ ELECTRODE_PLOT_SETS = OrderedDict([
     ("both", power_trace_set(
         _FULL_RUN, color=(0.0, 0.0, 0.0),
         include_effects=("C(congruency)", "C(switchType)"))),
-    # Alternative A1/window-mean definitions. These read the source labels CSV,
-    # not the power-trace figures generated after applying that selection.
+    # Alternative window-mean definitions. These read a source labels CSV --
+    # A1's anova_labels.csv or the segregation run's permutation labels.csv,
+    # which share the S/F columns -- not the power-trace figures generated after
+    # applying that selection. congruency/switch_type names are for a
+    # condition-mode table, lwpc/lwps names for a proportion-mode one;
+    # both_labels (S and F) fits either.
     ("congruency_labels", anova_label_set(
-        ANOVA_LABELS_CSV, "congruency", color=(1.0, 0.0, 0.0))),
+        ANOVA_LABELS_CSV, "congruency", color=(1.0, 0.0, 0.0),
+        correction=ANOVA_LABELS_CORRECTION)),
     ("switch_type_labels", anova_label_set(
-        ANOVA_LABELS_CSV, "switch_type", color=(0.0, 0.0, 1.0))),
+        ANOVA_LABELS_CSV, "switch_type", color=(0.0, 0.0, 1.0),
+        correction=ANOVA_LABELS_CORRECTION)),
     ("congruency_only_labels", anova_label_set(
-        ANOVA_LABELS_CSV, "congruency_only", color=(1.0, 0.0, 0.0))),
+        ANOVA_LABELS_CSV, "congruency_only", color=(1.0, 0.0, 0.0),
+        correction=ANOVA_LABELS_CORRECTION)),
     ("switch_type_only_labels", anova_label_set(
-        ANOVA_LABELS_CSV, "switch_type_only", color=(0.0, 0.0, 1.0))),
+        ANOVA_LABELS_CSV, "switch_type_only", color=(0.0, 0.0, 1.0),
+        correction=ANOVA_LABELS_CORRECTION)),
     ("both_labels", anova_label_set(
-        ANOVA_LABELS_CSV, "both", color=(0.0, 0.0, 0.0))),
+        ANOVA_LABELS_CSV, "both", color=(0.0, 0.0, 0.0),
+        correction=ANOVA_LABELS_CORRECTION)),
+    ("lwpc_labels", anova_label_set(
+        ANOVA_LABELS_CSV, "lwpc", color=(1.0, 0.0, 0.0),
+        correction=ANOVA_LABELS_CORRECTION)),
+    ("lwps_labels", anova_label_set(
+        ANOVA_LABELS_CSV, "lwps", color=(0.0, 0.0, 1.0),
+        correction=ANOVA_LABELS_CORRECTION)),
+    ("lwpc_only_labels", anova_label_set(
+        ANOVA_LABELS_CSV, "lwpc_only", color=(1.0, 0.0, 0.0),
+        correction=ANOVA_LABELS_CORRECTION)),
+    ("lwps_only_labels", anova_label_set(
+        ANOVA_LABELS_CSV, "lwps_only", color=(0.0, 0.0, 1.0),
+        correction=ANOVA_LABELS_CORRECTION)),
 ])
 
 PLOT_CONDITION_SETS = {

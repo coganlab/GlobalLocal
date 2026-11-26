@@ -73,6 +73,7 @@ from src.analysis.utils.general_utils import (
 )
 from src.analysis.power.power_traces import load_significant_electrodes
 from src.analysis.utils.anova_label_selection import load_anova_label_electrodes
+from src.analysis.utils.panel_layout import save_legend
 
 # Regex that strips leading zeros from a subject id: 'D0057' -> 'D57', 'D0107A' -> 'D107A'.
 _SUBJECT_PATTERN = re.compile(r"^D(0*)(\d+)([A-Za-z]*)$")
@@ -472,14 +473,7 @@ def plot_color_legend(entries, save_stem, formats=("svg", "pdf", "png", "tif")):
     handles = [Line2D([], [], linestyle="none", marker="o", markersize=8,
                       markerfacecolor=color, markeredgecolor="none", label=label)
                for label, color in entries]
-    with plt.rc_context({"svg.fonttype": "none", "pdf.fonttype": 42}):
-        fig = plt.figure(figsize=(3, 0.3 * len(entries) + 0.2))
-        fig.legend(handles=handles, loc="center", frameon=False)
-        for fmt in formats:
-            fig.savefig(f"{save_stem}.{fmt}", dpi=TIFF_DPI, bbox_inches="tight",
-                        transparent=True,
-                        **({"pil_kwargs": {"compression": "tiff_lzw"}} if fmt == "tif" else {}))
-        plt.close(fig)
+    save_legend(handles, save_stem, formats=formats, dpi=TIFF_DPI)
     print(f"  Saved legend -> {save_stem}.{{{','.join(formats)}}}")
 
 

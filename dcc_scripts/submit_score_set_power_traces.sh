@@ -7,14 +7,16 @@
 # identical results). Run after the selection job has finished: this cluster's
 # sbatch ignores SBATCH_DEPENDENCY.
 #
-#   SUBJECT_SET=good bash dcc_scripts/submit_score_set_power_traces.sh <score_selection.json>
+#   SUBJECT_SET=good LPFC=lpfc_no_insula bash dcc_scripts/submit_score_set_power_traces.sh <score_selection.json>
+# LPFC must be the ROI the selection was made in (--rois of the selection job).
 set -eo pipefail
 SEL=${1:?give the score_selection.json}
 [ -f "$SEL" ] || { echo "no such file: $SEL" >&2; exit 1; }
 export SUBJECT_SET=${SUBJECT_SET:-all24}
+LPFC=${LPFC:-lpfc}
 cd "$(dirname "$0")/power"
 for SET in lwpc lwps lwpc_only lwps_only adaptation_overlap congruency switch_type; do
-    ROIS=lpfc ELECTRODE_SETS_JSON="$SEL" ELECTRODE_SET=$SET ELECTRODES=all \
+    ROIS="$LPFC" ELECTRODE_SETS_JSON="$SEL" ELECTRODE_SET=$SET ELECTRODES=all \
         CONDITIONS="stimulus_lwpc_block_balanced_conditions stimulus_lwps_block_balanced_conditions" \
         bash submit_specific_conditions_power_traces_dcc.sh
 done

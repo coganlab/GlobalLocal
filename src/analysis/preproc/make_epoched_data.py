@@ -61,7 +61,7 @@ from src.analysis.preproc.epoch_helpers import trial_ieeg_rand_offset, shuffle_a
 def bandpass_and_epoch_and_find_task_significant_electrodes(sub, task='GlobalLocal', times=(-1, 1.5),
                       within_base_times=(-1, 0), base_times_length=0.5, baseline_event="Stimulus", pad_length = 3, LAB_root=None, channels=None, dec_factor=8, 
                       outlier_policy='drop_and_impute', outliers=10, threshold_percent=2.0, max_abs_z=None, passband=(70,150), filter_method='filterbank_hilbert', method='fir', fir_design='firwin',
-                      stat_func=ttest):
+                      stat_func=ttest, sig_test_measure='power'):
     """
     Bandpass the filtered data, epoch around Stimulus and Response onsets, and find electrodes with significantly different activity from baseline for a given subject.
 
@@ -86,6 +86,7 @@ def bandpass_and_epoch_and_find_task_significant_electrodes(sub, task='GlobalLoc
     - method (str, optional): The bandpass method to use if you use bandpass as the filter_method. Default is to use fir but can use iir.
     - fir_design (str, optional): The fir design for the bandpass filter if you use bandpass as the filter_method. Default is firwin but can use firwin2 or other things.
     - stat_func (function, optional): The statistical function to use for significance testing. Default is ieeg.calc.fast.ttest, time_perm_cluster's own default.    
+    - sig_test_measure (str, optional): What the task-responsive test compares with the baseline: 'power' (the squared high-gamma envelope, the measure every analysis reads) or 'amplitude' (the envelope itself, which the first runs used). 'power' is tagged '_sigtest_power' in the output names, so the amplitude-tested epochs keep theirs. Default 'power'.
     
     This function will process the provided event for a given subject and task.
     Bandpassed and epoched data will be computed, and statistics will be calculated and plotted.
@@ -248,7 +249,23 @@ def bandpass_and_epoch_and_find_task_significant_electrodes(sub, task='GlobalLoc
 
     if max_abs_z is not None:
         output_name_base += f"_zmax_{max_abs_z:g}"
-        
+
+    # The default baseline (a random 0.5 s window per trial within the 1 s before
+    # Stimulus) stays out of the name so the existing epochs keep their filenames.
+    # Any other baseline is tagged, so it can never overwrite them. A window as
+    # long as within_base_times (e.g. -0.5 to 0 s, length 0.5) is a fixed baseline.
+    if (tuple(within_base_times), base_times_length, baseline_event) != ((-1, 0), 0.5, "Stimulus"):
+        output_name_base += (f"_base_{baseline_event}_{within_base_times[0]:g}to"
+                             f"{within_base_times[1]:g}s_len{base_times_length:g}s")
+
+    # Same idea for the task-responsive test: the first runs tested the
+    # amplitude envelope and keep their names; a test on power is tagged, so the
+    # two sets of sig_chans files sit side by side.
+    if sig_test_measure not in ('amplitude', 'power'):
+        raise ValueError(f"sig_test_measure must be 'amplitude' or 'power', not {sig_test_measure!r}")
+    if sig_test_measure == 'power':
+        output_name_base += "_sigtest_power"
+
     for event in ["Stimulus", "Response"]:
         print(f"--- Processing Event: {event} ---")
         output_name_event = f'{event}_{times[0]}to{times[1]}sec_{output_name_base}'
@@ -479,20 +496,26 @@ def bandpass_and_epoch_and_find_task_significant_electrodes(sub, task='GlobalLoc
         HG_ev1_evoke_power_rescaled.save(f'{save_dir}/{sub}_{output_name_event}_HG_ev1_evoke_power_rescaled-ave.fif', overwrite=True)
         
         ###
-        print(f"Shape of HG_ev1._data: {HG_ev1._data.shape}")
-        print(f"Shape of HG_base_event._data: {HG_base_event._data.shape}")
+        # Task-responsive test: every trial's signal against the baseline
+        # windows, in the same measure.
+        if sig_test_measure == 'power':
+            sig_test_signal, sig_test_base = HG_ev1_power, HG_base_power_event
+        else:
+            sig_test_signal, sig_test_base = HG_ev1, HG_base_event
+        print(f"Task-responsive test on {sig_test_measure}: signal {sig_test_signal._data.shape}, "
+              f"baseline {sig_test_base._data.shape}")
 
         # time_perm_cluster compares these channel by channel, so they have to
         # line up (rescale picks the baseline in place, so this catches it if
         # a non-data channel ever slips through again).
-        if HG_ev1.ch_names != HG_base_event.ch_names:
+        if sig_test_signal.ch_names != sig_test_base.ch_names:
             raise RuntimeError(
-                f"HG_ev1 ({len(HG_ev1.ch_names)} channels) and HG_base_event "
-                f"({len(HG_base_event.ch_names)} channels) are on different channel sets; "
+                f"The {sig_test_measure} signal ({len(sig_test_signal.ch_names)} channels) and "
+                f"baseline ({len(sig_test_base.ch_names)} channels) are on different channel sets; "
                 "time_perm_cluster would compare mismatched channels.")
 
-        # oh this changed and returns both the significant clusters matrix and the p values now
-        mat, _ = time_perm_cluster(HG_ev1._data, HG_base_event._data, 0.05, n_jobs=6, ignore_adjacency=1, stat_func=stat_func) # TODO: rerun with HG_ev1_power and HG_base_power instead.
+        # Returns the significant-cluster mask (channels x times) and the p values.
+        mat, _ = time_perm_cluster(sig_test_signal._data, sig_test_base._data, 0.05, n_jobs=6, ignore_adjacency=1, stat_func=stat_func)
 
         #save channels with their indices 
         task_and_event = f"{task}_{event}"
@@ -518,7 +541,7 @@ def bandpass_and_epoch_and_find_task_significant_electrodes(sub, task='GlobalLoc
 def main(subjects=None, task='GlobalLocal', times=(-1, 1.5),
          within_base_times=(-1, 0), base_times_length=0.5, baseline_event="Stimulus", pad_length=3, LAB_root=None, channels=None, dec_factor=8, outlier_policy='drop', 
          outliers=10, threshold_percent=5.0, max_abs_z=30, passband=(70,150), filter_method='filterbank_hilbert', method='fir', fir_design='firwin',
-         stat_func=ttest):
+         stat_func=ttest, sig_test_measure='power'):
     """
     Main function to bandpass filter and compute time permutation cluster stats and task-significant electrodes for chosen subjects.
     """
@@ -532,7 +555,8 @@ def main(subjects=None, task='GlobalLocal', times=(-1, 1.5),
                           baseline_event=baseline_event, pad_length=pad_length, LAB_root=LAB_root, channels=channels,
                           dec_factor=dec_factor, outlier_policy=outlier_policy, outliers=outliers, 
                           threshold_percent=threshold_percent, max_abs_z=max_abs_z, passband=passband, filter_method=filter_method, 
-                          method=method, fir_design=fir_design, stat_func=stat_func)
+                          method=method, fir_design=fir_design, stat_func=stat_func,
+                          sig_test_measure=sig_test_measure)
         
 if __name__ == "__main__":
     import argparse
@@ -556,6 +580,7 @@ if __name__ == "__main__":
     parser.add_argument('--method', type=str, default='fir', help='The bandpass method to use if you use bandpass as the filter_method. Default is to use fir but can use iir.')
     parser.add_argument('--fir_design', type=str, default='firwin', help='The fir design for the bandpass filter if you use bandpass as the filter_method. Default is firwin but can use firwin2 or other things.')
     parser.add_argument('--stat_func', default=ttest, help="Statistical function to use for significance testing. Default is ieeg.calc.fast.ttest, which is time_perm_cluster's own default: the same Welch t statistic as scipy's ttest_ind(equal_var=False), but vectorized over NaNs instead of falling into scipy's per-slice nan_policy='omit' loop.")
+    parser.add_argument('--sig_test_measure', choices=('power', 'amplitude'), default='power', help="What the task-responsive test compares with the baseline: 'power' (default; tagged '_sigtest_power' in the output names) or 'amplitude' (the envelope, as the first runs did).")
     args=parser.parse_args()
 
     # Convert the string 'None' to a proper None object
@@ -580,6 +605,7 @@ if __name__ == "__main__":
     print(f"args.filter_method: {args.filter_method}")
     print(f"args.method: {args.method}")
     print(f"args.fir_design: {args.fir_design}")
+    print(f"args.sig_test_measure: {args.sig_test_measure}")
     
     main(subjects=args.subjects, 
         task=args.task, 
@@ -598,4 +624,5 @@ if __name__ == "__main__":
         filter_method=args.filter_method,
         method=args.method,
         fir_design=args.fir_design,
-        stat_func=args.stat_func)
+        stat_func=args.stat_func,
+        sig_test_measure=args.sig_test_measure)

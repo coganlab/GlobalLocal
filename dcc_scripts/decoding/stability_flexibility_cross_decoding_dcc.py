@@ -1348,7 +1348,7 @@ def main(args):
     else:
         print("DATA SOURCE: real epoched data")
         from src.analysis.utils.general_utils import (
-            resolve_lab_root, resolve_electrodes_to_keep, load_HG_ev1_rescaled_per_subject)
+            resolve_lab_root, resolve_electrodes_to_keep, load_epochs_per_subject)
 
         print(f"ELECTRODE DEFINITION: {definition}")
         LAB_root = resolve_lab_root(args.LAB_root)
@@ -1363,7 +1363,7 @@ def main(args):
             labels = _resolve_labels(args)
         else:
             from dcc_scripts.stats.stability_flexibility_segregation_dcc import assemble_long_df
-            subjects_epochs = load_HG_ev1_rescaled_per_subject(
+            subjects_epochs = load_epochs_per_subject(
                 subjects=args.subjects, epochs_root_file=args.epochs_root_file,
                 task=args.task, LAB_root=LAB_root, acc_trials_only=args.acc_trials_only)
             if getattr(args, 'electrode_selection_split', False):

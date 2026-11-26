@@ -11,6 +11,10 @@ To add a new condition:
    - 'comparisons' (required): used by build_condition_comparisons
    - 'pooled_shuffle' (optional): used by process_bootstrap for pooled shuffle distributions
    - 'context_comparison' (optional): used by run_context_comparisons for true-vs-true overlays
+   - 'block_permutation' (optional): the context comparison's permutation null
+     (decoding/block_permutation.py): 'column', the metadata column holding the
+     block label that is permuted, and 'strata', the columns it is permuted
+     within, in each participant
    - 'subtraction_pairs' (optional): used by power_traces_dcc to compute (cond1 - cond2) evokeds
    - 'anova_factors' (optional): list of factor column names for ANOVA over the conditions
    - 'anova_interactions' (optional): list of dicts describing 2-way interactions to plot/test
@@ -775,6 +779,12 @@ CONDITION_REGISTRY = {
             'i_vs_c_at_inc75': '75% I',
         },
     },
+    # Which block a trial came from is shuffled among trials that share every
+    # other design factor, so each condition keeps its trial count and mix.
+    'block_permutation': {
+        'column': 'incongruent_proportion',
+        'strata': ['congruency', 'task_sequence', 'switch_proportion'],
+    },
 },
 
 # =========================================================================
@@ -851,6 +861,10 @@ CONDITION_REGISTRY = {
             's_vs_r_at_sw25': '25% S',
             's_vs_r_at_sw75': '75% S',
         },
+    },
+    'block_permutation': {
+        'column': 'switch_proportion',
+        'strata': ['task_sequence', 'congruency', 'incongruent_proportion'],
     },
 },
 
@@ -1066,6 +1080,10 @@ def get_context_comparison_kwargs(condition_name):
     if entry is None:
         return None
     return entry.get('context_comparison')
+
+def get_block_permutation_settings(condition_name):
+    """``{'column', 'strata'}`` of the set's block permutation, or None."""
+    return CONDITION_REGISTRY.get(condition_name, {}).get('block_permutation')
 
 def get_trace_labels(condition_name):
     """``{comparison key: short legend label}`` for figures, possibly empty.

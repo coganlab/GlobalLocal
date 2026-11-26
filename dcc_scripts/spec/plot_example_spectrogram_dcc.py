@@ -48,9 +48,15 @@ TASK = 'GlobalLocal'
 # onset, of the 418 lPFC channels across the 24 subjects.
 # SUBJECT_ID = 'D0057'
 # CHANNEL = 'RAI7'
+# D0094 LFPM12 and D0139A LIA15 both peak early (~0.2-0.3 s), unlike the lPFC
+# power trace, which peaks near 0.5 s.
 
-SUBJECT_ID = 'D0139A'
-CHANNEL = 'LIA15'
+# D0133 LFAI9 (ctx_lh_G_front_middle; task-significant, in lpfc_no_insula), chosen
+# 2026-11-19 to match the lPFC power trace: its wavelet 70-150 Hz response peaks at
+# 0.53 s (group mean of the 130 task-sig lpfc_no_insula channels: 0.55 s), with
+# a quiet baseline and little early (0.1-0.3 s) activity.
+SUBJECT_ID = 'D0133'
+CHANNEL = 'LFAI9'
 
 # Stimulus_c + Stimulus_i together are all correct trials (stimulus_congruency_conditions).
 CONDITION_NAMES = ['Stimulus_c', 'Stimulus_i']
@@ -59,7 +65,7 @@ SPEC_TYPE = 'wavelet'  # multitaper's linear 2 Hz bins resolve high gamma; wavel
 TIMES = (-0.5, 1.5)    # display window (s); trims wavelet edge artifacts
 FREQ_RANGE = (None, 200.)  # Hz; None -> lowest computed frequency
 HG_BAND = (70., 150.)  # marked with dotted lines
-VLIM = (-3., 3.)       # dB; LFPM12's 70-150 Hz response peaks near +3 dB
+VLIM = (-2., 2.)       # dB; LFAI9's 0.4-0.8 s 70-150 Hz mean is ~2.5 dB, so +-2 saturates the response
 YSCALE = 'linear'
 XTICKS = (-0.5, 0, 0.5, 1.0, 1.5)  # s; the power traces' 0.5-s spacing (28-pt labels collide at 0.25 s)
 

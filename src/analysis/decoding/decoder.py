@@ -51,6 +51,17 @@ class Decoder(PcaEstimateDecoder, MinimumNaNSplit):
             raise ValueError(f"feature_mode must be one of {FEATURE_MODES}, got {feature_mode!r}")
         self.feature_mode = feature_mode
 
+    def fit(self, X, y):
+        """Fit pca -> clf on a float64 copy of ``X``.
+
+        The epochs are float32, and scipy's default SVD driver (LAPACK gesdd)
+        can fail to converge on a float32 matrix that is not ill-conditioned
+        (LDA's within-class SVD; reproduced on a saved failing training matrix,
+        claude_debug/svd_crash, 2026-11-20). The same matrix in float64 fits.
+        The failure is deterministic for a given seed, so a crashed run crashes
+        again on resubmission. Casting here covers every fit call site."""
+        return super().fit(np.asarray(X, dtype=np.float64), y)
+
     def _predict_trials(self, x_samples, n_per_trial):
         """One predicted label per trial from ``n_per_trial`` consecutive rows
         of ``x_samples`` each (a trial's time points, ``feature_mode='channels'``).

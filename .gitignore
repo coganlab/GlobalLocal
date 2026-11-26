@@ -15,4 +15,16 @@ __pycache__/
 *.csv
 *.out
 *.err
+*.tif
 
+
+# analysis outputs (regenerate from code; don't push)
+*.tif
+*.tiff
+*.npy
+*.log
+.coverage
+dcc_scripts/**/figs/**/*.txt
+dcc_scripts/**/results/**/*.txt
+dcc_scripts/**/out/**/*.txt
+review/**/*.txt

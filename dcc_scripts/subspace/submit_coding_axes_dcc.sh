@@ -21,7 +21,9 @@
 # ---------------------------------------------------------------------------
 # Epochs file (high-gamma, rescaled). Match one you actually have on disk.
 # ---------------------------------------------------------------------------
-EPOCHS_ROOT_FILE=${EPOCHS_ROOT_FILE:-"Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20"}
+# EPOCHS_ROOT_FILE from BASELINE=fixed|random (default fixed); an explicit
+# EPOCHS_ROOT_FILE in the environment wins. See dcc_scripts/epochs_root.sh.
+source "$(dirname "${BASH_SOURCE[0]}")/../epochs_root.sh"
 
 # Data source: 'real' loads epoched data; 'synthetic' validates the pipeline.
 DATA_SOURCE=${DATA_SOURCE:-real}
@@ -42,13 +44,13 @@ RT_MATCH_BINS=${RT_MATCH_BINS:-10}            # quantile RT bins (match / random
 ELECTRODES=${ELECTRODES:-all}                 # 'all' or 'sig'
 # sbatch --export splits on commas, so a comma-containing ROIS reaches the job
 # through `export` + --export=ALL instead (as in the segregation submit script).
-export ROIS=${ROIS:-lpfc}
+export ROIS=${ROIS:-lpfc_no_insula}
 
 N_SPLITS=${N_SPLITS:-200}                     # split halves, real labels
 N_PERM=${N_PERM:-1000}                        # shuffles per factor
 N_NULL_SPLITS=${N_NULL_SPLITS:-20}            # split halves per shuffle
 N_BOOT=${N_BOOT:-2000}                        # bootstrap resamples
-BOOT_UNIT=${BOOT_UNIT:-electrode}             # electrode (within participant) | participant
+BOOT_UNIT=${BOOT_UNIT:-electrode}             # electrode (within participant; main text) | participant (reviewer version)
 N_BLOCK_PERM=${N_BLOCK_PERM:-0}               # shuffled-blocks null of the §6 contrasts; 0 = off
 N_BLOCK_NULL_SPLITS=${N_BLOCK_NULL_SPLITS:-20}  # split halves per block shuffle
 ALPHA=${ALPHA:-0.05}

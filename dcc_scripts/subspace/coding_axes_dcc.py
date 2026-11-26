@@ -135,8 +135,8 @@ def load_time_courses(args, LAB_root):
                                n_time=n_time)
         return df, args.windows_tmin + np.arange(n_time) / args.synthetic_sfreq
 
-    from src.analysis.utils.general_utils import load_HG_ev1_rescaled_per_subject
-    subjects_epochs = load_HG_ev1_rescaled_per_subject(
+    from src.analysis.utils.general_utils import load_epochs_per_subject
+    subjects_epochs = load_epochs_per_subject(
         subjects=args.subjects, epochs_root_file=args.epochs_root_file,
         task=args.task, LAB_root=LAB_root, acc_trials_only=args.acc_trials_only)
     # One time axis for everyone, or the same window index would mean different
@@ -341,7 +341,8 @@ def main_effect_extras(args, labels, hg_windows, axis_hg, axis_labels, grid, see
 
 def main(args):
     effect = getattr(args, 'effect', 'main')
-    # callers that do not set it get the paper's unit
+    # callers that do not set it get the paper's main-text unit (electrodes
+    # within participant; 'participant' is the reviewer version, 2026-11-13)
     args.boot_unit = getattr(args, 'boot_unit', 'electrode')
     if args.boot_unit not in BOOT_UNITS:
         raise ValueError(f"boot_unit must be one of {BOOT_UNITS}, not {args.boot_unit!r}")

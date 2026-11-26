@@ -151,7 +151,8 @@ def get_confusion_matrices_for_rois_time_window_decoding_jim(
         The number of time samples to slide the window by. Default is 1.
     n_perm : int, optional
         Number of permutations for the shuffled label decoding (effectively the
-        n_repeats for the shuffle decoder). Default is 100.
+        n_repeats for the shuffle decoder). Default is 100. 0 skips the
+        shuffled-label decode, and 'cm_shuffle' is None.
     sampling_rate : int or float, optional
         The sampling rate of the data in Hz. Used to convert sample-based
         window parameters to time. Default is 256.
@@ -228,7 +229,6 @@ def get_confusion_matrices_for_rois_time_window_decoding_jim(
         
         # Create Decoder instances
         decoder_true = Decoder(cats, explained_variance, oversample=True, clf=clf, n_splits=n_splits, n_repeats=n_repeats, clf_params={}, random_state=random_state, feature_mode=feature_mode)
-        decoder_shuffle = Decoder(cats, explained_variance, oversample=True, clf=clf, n_splits=n_splits, n_repeats=n_perm, clf_params={}, random_state=random_state, feature_mode=feature_mode)
 
         # Run decoding with true labels
         cm_true = decoder_true.cv_cm_jim_window_shuffle(
@@ -236,11 +236,16 @@ def get_confusion_matrices_for_rois_time_window_decoding_jim(
             window=effective_window_size, step_size=effective_step_size, shuffle=False, folds_as_samples=folds_as_samples
         )
 
-        # Run decoding with shuffled labels
-        cm_shuffle = decoder_shuffle.cv_cm_jim_window_shuffle(
-            concatenated_data, labels, normalize=None, obs_axs=obs_axs, time_axs=time_axs,
-            window=effective_window_size, step_size=effective_step_size, shuffle=True, folds_as_samples=folds_as_samples
-        )
+        # Run decoding with shuffled labels. n_perm=0 skips it: the block
+        # permutation (block_permutation.py) re-runs only the true decode,
+        # hundreds of times, and the shuffles would be ten times its cost.
+        cm_shuffle = None
+        if n_perm:
+            decoder_shuffle = Decoder(cats, explained_variance, oversample=True, clf=clf, n_splits=n_splits, n_repeats=n_perm, clf_params={}, random_state=random_state, feature_mode=feature_mode)
+            cm_shuffle = decoder_shuffle.cv_cm_jim_window_shuffle(
+                concatenated_data, labels, normalize=None, obs_axs=obs_axs, time_axs=time_axs,
+                window=effective_window_size, step_size=effective_step_size, shuffle=True, folds_as_samples=folds_as_samples
+            )
 
         # Store the confusion matrices and time info
         cm_true_per_roi[roi] = {

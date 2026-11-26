@@ -11,6 +11,12 @@ in the margin notes on the plan.
 - **How to run the job and read its outputs:** [`coding_axes.md`](../coding_axes.md).
 - **The code:** `src/analysis/stats/coding_subspaces.py` (§3.4) and
   `src/analysis/stats/coding_trajectories.py` (§4).
+- **The code, flattened and run on the real data:**
+  [`dcc_scripts/subspace/subspace_walkthrough_linear.ipynb`](../../dcc_scripts/subspace/subspace_walkthrough_linear.ipynb)
+  takes every function of the job apart, in the order the job runs them, and
+  checks each step against the paper run's saved outputs.
+- **Uncertainty, and what every band and bar in the figures is:**
+  [§12](#12-uncertainty-and-the-figures).
 
 Every number below was computed with numpy; [§11](#11-reproduce-the-numbers)
 has the code.
@@ -29,6 +35,7 @@ has the code.
 9. [Noise: halves, ceiling, null, bootstrap](#9-noise-halves-ceiling-null-bootstrap)
 10. [The trajectories](#10-the-trajectories)
 11. [Reproduce the numbers](#11-reproduce-the-numbers)
+12. [Uncertainty, and the figures](#12-uncertainty-and-the-figures)
 
 ---
 
@@ -502,10 +509,16 @@ when it beats its own variable's shuffle null, not when its CI excludes 0. A
 cosine of principal angles is above 0 even for pure noise, so a CI that
 excludes 0 says nothing.
 
-**Not one code.** Participants are resampled with replacement (a participant
-drawn twice contributes its electrodes twice), and everything is recomputed
-2000 times. **Not one code** means the 95 % CI of ceiling − cross excludes 0:
-the codes are less alike than noise alone would make them.
+**Not one code.** Electrodes are resampled with replacement within each
+participant (each participant keeps its number of electrodes; the main-text
+unit), and everything is recomputed 2000 times. The reviewer version resamples
+whole participants instead (a participant drawn twice contributes its
+electrodes twice). **Not one code** means the 95 % CI of ceiling − cross excludes 0:
+the codes are less alike than noise alone would make them. Window by window
+this mark is uncorrected and descriptive; the claim rests on one CI, that of
+the alignment averaged over the reliable windows, excluding 1 (§12.3). Why a bootstrap,
+why participants and not electrodes, and why not a t-test over the 200 splits:
+[§12](#12-uncertainty-and-the-figures).
 
 **"Partly shared"** = shared (above both nulls) and not one code (below the
 ceiling), at the primary k. That mirrors A4's "above chance, below the
@@ -627,3 +640,180 @@ On the real data, after the job has run, everything is in its output
 directory: `per_split_windows.csv` holds C and S for every split, so
 `coding_subspaces.subspace_stats(pd.read_csv(...))` recomputes the point
 estimates without reloading epochs.
+
+## 12. Uncertainty, and the figures
+
+The three kinds of uncertainty in this analysis answer different questions,
+and the figures draw them differently:
+
+| Mark | What it is | Question it answers |
+|---|---|---|
+| coloured band around a trace | bootstrap CI (electrodes resampled within participant; participants for the reviewer version) | how precisely is this estimated? |
+| grey band | label-shuffle (or block-shuffle) null | what does chance look like? |
+| bar above the axes, filled dot | a test | is this beyond chance (or below the ceiling)? |
+
+The 200 splits are none of these: they remove noise, and their average is one
+estimate (§9, §12.1).
+
+### 12.1 Why a bootstrap, and not a t-test over the 200 splits
+
+The splits are not independent observations. Every split cuts **the same
+trials of the same electrodes** differently, so their spread says how much the
+answer depends on where you cut, which is noise to average away, not
+uncertainty about the result. A t-test over them treats 200 cuts as 200
+experiments, and its SEM shrinks with however many splits you choose to run.
+
+On the paper run (all lPFC, 371 electrodes, 20 participants), for ceiling −
+cross:
+
+| Window (s) | Ceilings (C, S) | ceiling − cross | t-test over 200 splits | t-test over 20 splits | Electrode bootstrap CI | Participant bootstrap CI |
+|---|---|---|---|---|---|---|
+| 0.25 | −0.03, −0.01 (no code) | undefined | p < 0.0001 | p < 0.0001 | [0.009, 0.130] | [−0.018, 0.143] |
+| 0.69 | 0.36, 0.19 | 0.061 | p < 0.0001 | p = 0.07 | [−0.015, 0.124] | [−0.048, 0.156] |
+| 1.00 | 0.54, 0.42 | 0.145 | p < 0.0001 | p < 0.0001 | [0.081, 0.204] | [0.038, 0.220] |
+| 1.375 | 0.43, 0.29 | 0.018 | p < 0.0001 | p = 0.56 | [−0.040, 0.074] | [−0.051, 0.066] |
+
+The split t-test is "significant" everywhere, including where there is no
+code (0.25 s) and where the gap is 0.018 (1.375 s), and the same data give a
+different answer with 20 splits. This is the known problem with t-tests across
+repeated train/test splits of one dataset (Nadeau & Bengio 2003; Bouckaert &
+Frank 2004). What a test has to answer is "with other participants (or other
+electrodes), would the ceiling still beat the cross?", so it has to resample
+those. The notebook's step 7e recomputes this table.
+
+**What a bootstrap draw is.** Not a re-split. The splits are computed once;
+a draw says how many times each electrode counts, and every cosine is
+recomputed on the same 200 splits with those weights and averaged. Because a
+cosine is a ratio of sums over electrodes, a draw is just a weighted sum of
+the per-electrode products (`coding_axes._pair_products`), which is why 2000
+draws take seconds. The subspace numbers need an SVD per split per draw, so
+there an electrode drawn twice is put into the matrices twice.
+
+**Why there is no permutation test for "ceiling > cross".** Its null, "one
+code", gives nothing to shuffle: congruency and switch type are not
+exchangeable labels (their effects differ in size and reliability), so the gap
+is tested by its bootstrap CI. Only "cross > shuffle" has a permutation null.
+
+### 12.2 What the bootstrap resamples: electrodes, or participants
+
+**A toy example.** Three participants: A has electrodes a1, a2; B has b1, b2,
+b3; C has c1. The statistic is a cosine across all six electrodes.
+
+- **Electrode bootstrap** (the main text). Each draw keeps every participant
+  and resamples electrodes inside each one: from A draw 2 with replacement
+  (say a1, a1), from B draw 3 (b2, b3, b3), from C draw 1 (c1). Every person is
+  in every draw with their usual number of electrodes; draws differ only in
+  *which* of a person's electrodes count. Question: with other electrodes in
+  these same people, how much would the number move?
+- **Participant bootstrap** (the reviewer version). Each draw picks 3
+  participants with replacement, say A, A, C: A's electrodes count twice, B is
+  missing, C counts once. Question: with other people, how much would the
+  number move?
+
+Either way the cosine is recomputed with the draw's weights, 2000 times, and
+the CI is the middle 95 % of the 2000 values (`utils.resampling.bootstrap_counts`
+makes the weights, `unit='electrode'` or `'participant'`).
+
+**Why the participant version is wider.** (1) If a few participants pull the
+number in different directions, draws that drop or double them move it a lot;
+the electrode bootstrap never drops anyone. (2) A participant's electrodes are
+recorded on the same trials, so their noise moves together; the electrode
+bootstrap counts them as independent pieces of evidence. The same is true of
+the SEM across electrodes in the power traces and of the anatomy's intervals.
+
+**Decision (2026-11-13).** The main text uses the **electrode** bootstrap, as
+the power traces (SEM across electrodes) and the anatomy (electrode bootstrap
+within participant) do, so one Methods sentence covers every figure:
+participants are fixed effects, and intervals resample electrodes within
+participant. The **participant** bootstrap is kept ready for the supplement or
+a reviewer (`BOOT_UNIT=participant`; the paper runs were rerun with it), as the
+anatomy's participant-level versions are in S-N4. The decoding bands are a
+third kind (resamples of the same trials; `docs/decoding.md` §2.3), checked at
+the participant level by leaving each subject out.
+
+What the unit changes on the paper run (only the intervals and the marks built
+on them; the point estimates, the nulls and the "shared" windows are
+identical):
+
+| | Electrode bootstrap (main text) | Participant bootstrap (reviewer) |
+|---|---|---|
+| Reliable windows | 16 (0.44–1.38 s) | 15 (0.50–1.38 s) |
+| "Not one code" (pointwise) | 0.50–0.56 and 0.75–1.31 s (12 windows) | 0.81–1.00 s (4) |
+| Alignment over reliable windows | 0.71 [0.62, 0.83] | 0.72 [0.58, 0.97] |
+| θ₁ at the primary k (2), share of ceiling | 0.75 [0.68, 0.84] | 0.75 [0.67, 0.94] |
+| Alignment index C→S / S→C, share of ceiling | 0.60 [0.50, 0.74] / 0.55 [0.46, 0.68] | 0.60 [0.46, 0.93] / 0.55 [0.46, 0.87] |
+
+Leaving one participant out at a time moves the alignment between 0.65 and
+0.75 (0.71 with everyone; notebook step 7f): no one person carries it, but
+D0063 pushes it up and D0121 and D0133 pull it down, which is what widens the
+participant interval. A claim that rests on the averaged alignment and the
+subspace test, with the pointwise "not one code" stretch called descriptive
+(§12.3), holds at either level.
+
+### 12.3 Windows without a code: the reliability gate
+
+A window is **reliable** when both ceilings' CIs exclude 0. The gate matters
+for the numbers built on the ceiling, and only for those:
+
+- **Ceiling, alignment and "not one code" need it.** A between-half cosine can
+  be negative from noise (−0.03 at 0.25 s), and the ceiling is the geometric
+  mean √(ceiling_C × ceiling_S), which does not exist then. The bootstrap
+  misbehaves there too: the code computes the gap's CI with `nanpercentile`,
+  which silently drops every draw in which a ceiling came out ≤ 0, so the
+  draws left are a biased subset. That is how the electrode bootstrap's CI
+  "excludes 0" at 0.25–0.38 s, where there is no code at all.
+- **"CI excludes 0" is the right gate for the per-window cosine.** With no
+  code, the two halves' effect vectors are independent noise, so their cosine
+  averages 0. The subspace numbers are different (principal-angle cosines and
+  alignment indices are positive even for noise), so there a ceiling counts as
+  reliable when it beats its own variable's shuffle null.
+- **The cross cosine and its shuffle test need no gate.** The shuffle null
+  already covers "no code", so the cross line and the "cross > shuffle" bar are
+  drawn in every window.
+- **Caveat.** Windows that pass the gate because their ceilings came out high
+  by chance also get a larger gap, so the edges of the reliable stretch lean
+  slightly toward "not one code", and the pointwise test is not corrected over
+  the 15 windows. Lean on the window-averaged alignment and the subspace test
+  for the claim, and treat the stretch as descriptive.
+
+Open (display only): the cosine figure hides the ceiling outside reliable
+windows; drawing it everywhere with its band, and gating only the alignment
+and "not one code", would let a reader see that there is no code early.
+
+### 12.4 What every band and bar in the figures is
+
+**Cosine over time** (`coding_axis_cosines.png`, `subspace_figures.plot_coding_axes`):
+
+| Element | What it is |
+|---|---|
+| purple line and band | cross cosine, with its 95 % bootstrap CI (2.5–97.5 percentiles) |
+| green line and band | ceiling, √(ceiling_C × ceiling_S), with its CI; drawn only in reliable windows |
+| grey band, dashed line at 0 | shuffle null: 5th–95th percentile, the more extreme edge of the two nulls per window. Its top edge is the one-sided 95 % threshold. The line is at 0 because the null medians are all within ±0.03 of 0 |
+| "Cross > shuffle" bar | cross above **both** nulls, cluster-corrected over windows by run length, the decoding figures' test (`coding_axes.shared_windows`; runbook §9 and §16 say why length is safe on this null) |
+| "Ceiling > cross" bar | the bootstrap CI of ceiling − cross excludes 0, **pointwise** (no cluster correction; `subspace_figure_todos.md` §1.6) |
+| supplementary `_alignment` | cross / ceiling with its bootstrap CI, reliable windows only |
+
+**Subspace test** (`subspace_test.png`, supplement):
+
+| Element | What it is |
+|---|---|
+| dot | cross value (principal-angle cosine in a, alignment index in b); filled = above both shuffle nulls' 95th percentile (no cluster correction: the columns are not a time series) |
+| vertical line | its bootstrap CI |
+| green tick | ceiling |
+| pale grey bar from 0 | the stricter null's 95th percentile; a dot must clear its top |
+| light column | the primary k: θ₁ and the two alignment indices there are the pre-specified tests; the rest are descriptive |
+| faded column | a ceiling not above its own variable's shuffle null |
+| c, d | each dimension's share of the held-out variance; filled = kept (beats the shuffle null, in order); grey tick = the null's 95th percentile |
+
+**Trajectory strips** (x(t), y(t)): bootstrap bands, **descriptive**, no test.
+
+**Block-separation changes** (`block_separations_*_changes*.png`): coloured
+bands = bootstrap CIs (precision); grey band and dashed line = the
+block-shuffle null's central 95 % and median (one band for both contrasts, the
+union of their nearly identical nulls); bars = clusters beyond that null,
+two-sided, cluster-corrected by run length (`coding_trajectories.contrast_clusters`).
+A trace whose band excludes 0 inside the grey band is precise but not beyond
+chance.
+
+**The rule across figures:** coloured band = precision (bootstrap), grey band =
+chance (shuffle), bars and filled dots = the tests.

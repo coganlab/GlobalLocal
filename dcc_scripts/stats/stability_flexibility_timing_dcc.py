@@ -341,13 +341,13 @@ def main(args):
         print("DATA SOURCE: real epoched data")
         from src.analysis.utils.general_utils import (
             resolve_lab_root, resolve_electrodes_to_keep,
-            load_HG_ev1_rescaled_per_subject)
+            load_epochs_per_subject)
         # reuse the SAME long-format assembly as the sibling A1/A2/A3 jobs
         from dcc_scripts.stats.stability_flexibility_segregation_dcc import assemble_long_df
 
         LAB_root = resolve_lab_root(args.LAB_root)
         print(f"LAB_root: {LAB_root}")
-        subjects_epochs = load_HG_ev1_rescaled_per_subject(
+        subjects_epochs = load_epochs_per_subject(
             subjects=args.subjects, epochs_root_file=args.epochs_root_file,
             task=args.task, LAB_root=LAB_root, acc_trials_only=args.acc_trials_only)
         keep = resolve_electrodes_to_keep(args, LAB_root)

@@ -473,6 +473,11 @@ WINDOW_MEAN_MATCH_ELECTRODES=false WINDOW_MEAN_N_PERM=0    bash submit_window_me
 (20 bootstraps, 10 subsets per count, lPFC and DLPFC, seed 42 are the
 launcher's defaults; matched jobs take 1-3.5 h, unmatched 0.5-3.5 h.)
 
+**Fig 2 version with the univariate line** (congruency-only + switch-type-only
++ both as one group, `univariate`): add `ANOVA_LABELS_CSV=<labels.csv>` to the
+unmatched command; the command and the output folder are in
+[`decoding.md`](decoding.md) §3.6.
+
 ### 11.2 LWPC–LWPS scatter (Fig B)
 
 **Where:** `dcc_scripts/stats/results/<EPOCHS>/anatomy_a1_lpfc_window_0.0to1.5s_all/continuous/section19_paper_2026-10-30/fig5_height_scatter.png/.pdf`
@@ -531,7 +536,11 @@ folder name: `lpfc,dlpfc` gives `..._lpfc-dlpfc_...`.)
 ### 11.4 Schematic (not in the paper)
 
 `python dcc_scripts/subspace/schematic_figure.py --out <stem>` writes
-`<stem>.png/.pdf`.
+`<stem>.svg/.pdf/.png`. The pipeline kind (`--kind pipeline`) also writes each
+row alone (`<stem>_main`, `<stem>_adaptation`) and each row's legend alone
+(`<stem>_main_legend`, `<stem>_adaptation_legend`: cropped, transparent, text
+kept as text), for placing the legends separately in Illustrator. Current
+outputs: `dcc_scripts/subspace/figs/schematic/`.
 
 ### 11.5 Fig 2 coverage brain
 

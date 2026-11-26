@@ -92,6 +92,7 @@ decodable in one block type than the other?).
 | Sliding-window decode per ROI | `src/analysis/decoding/roi_confusion.py` (`get_confusion_matrices_for_rois_time_window_decoding_jim`) |
 | Pooling across bootstraps, the percentile cluster test | `src/analysis/decoding/accuracy_stats.py` (`compute_pooled_bootstrap_statistics`) |
 | The two-condition comparison (e.g. LWPC) | `src/analysis/decoding/context_comparison.py` (`run_context_comparison_analysis`) |
+| Its block-permutation test (§2.5) | `src/analysis/decoding/block_permutation.py`; job side `dcc_scripts/decoding/block_permutation_dcc.py`, launcher `submit_block_permutation_dcc.sh` |
 | Saved-table selection | `src/analysis/utils/anova_label_selection.py` |
 | Re-plotting from the saved pickle | `src/analysis/decoding/plots/replot.py` (`replot_master_results`, `replot_all`) |
 
@@ -183,34 +184,41 @@ Each of `BOOTSTRAPS` (5) samples, in parallel:
    matrices of the folds in a repeat are summed, giving one accuracy trace per
    repeat.
 4. **Shuffle.** The same, with the training labels permuted and the model refit,
-   `N_SHUFFLE_PERMS` (50) times: 50 null traces.
-5. **Pooled shuffle.** For condition sets with `pooled_shuffle`, a further 50 null
+   `N_SHUFFLE_PERMS` (200) times: 200 null traces (50 before 2026-11-25).
+5. **Pooled shuffle.** For condition sets with `pooled_shuffle`, a further 200 null
    traces on the classes pooled over block levels.
 6. **Time-averaged confusion matrix** for each comparison (no windows).
 
 #### 2.3 Statistics
 
 With `UNIT_OF_ANALYSIS='repeat'`, the pooled samples per comparison × ROI are
-`BOOTSTRAPS × N_REPEATS` = 25 true traces and `BOOTSTRAPS × N_SHUFFLE_PERMS` = 250
-shuffle traces.
+`BOOTSTRAPS × N_REPEATS` = 25 true traces and `BOOTSTRAPS × N_SHUFFLE_PERMS` = 1000
+shuffle traces, the paper's permutation count (250 before 2026-11-25).
 
 - **True vs shuffle** (`compute_pooled_bootstrap_statistics`): a window is a
   candidate when the **mean** true accuracy exceeds the `PERCENTILE` (95th)
-  percentile of the 250 shuffle values at that window. Runs of consecutive
+  percentile of the 1000 shuffle values at that window. Runs of consecutive
   candidate windows form clusters, and a cluster survives if it is longer than the
-  `CLUSTER_PERCENTILE` (95th) percentile of the longest run found when one shuffle
-  trace is held out and tested against the rest, `N_CLUSTER_PERMS` (100) times.
-  The surviving windows are the `> shuffle` bar on every figure.
+  `CLUSTER_PERCENTILE` (95th) percentile of the longest runs found when **each**
+  of the 1000 shuffle traces is held out once and tested against the other 999.
+  No random draws, so no seed; this is the same code as `coding_axes.shared_windows`
+  and the block-permutation test. (Before 2026-11-25 it drew `N_CLUSTER_PERMS` (100)
+  held-out traces at random with replacement, about 82 distinct ones; runs before
+  then used that rule.) The surviving windows are the `> shuffle` bar on every figure.
 - **Condition A vs condition B** (`run_context_comparison_analysis`): the 25 true
   traces of each comparison go into two one-tailed `time_perm_cluster` tests
   (A > B, then B > A), with `STAT_FUNC='ttest'`, `PERMUTATION_TYPE='independent'`,
   `P_THRESH_FOR_TIME_PERM_CLUSTER_STATS=0.025`, `P_CLUSTER=0.025` and
-  `N_CLUSTER_PERMS` (100) permutations.
+  `N_CLUSTER_PERMS` (100) permutations. **For the paper's LWPC and LWPS claims
+  use the block-permutation test (§2.5) instead**; this one is kept on the
+  battery's figures as a quick look.
 
 > **What the samples are.** The 25 samples are CV repeats and bootstraps of the
 > same trials, not subjects, so every p-value here is a within-dataset reliability
-> check. `submit_loo_decoding_dcc.sh` (§5.5) is the check that no single subject
-> carries a result.
+> check. For A vs B that is worse than conservative: the t-test treats the 25
+> traces as independent, so its p-value shrinks as `N_REPEATS` or `BOOTSTRAPS`
+> grows, with no new data. §2.5 replaces it. `submit_loo_decoding_dcc.sh` (§5.5)
+> is the check that no single subject carries a result.
 
 #### 2.4 What one sample is: `FEATURE_MODE`
 
@@ -286,6 +294,123 @@ conditions the mean-removed paths are mirror images through the origin (the
 two states are ±half their difference). The held-out version is §4 of the
 [subspace trajectory plan](analysis_plans.md#subspace-trajectory-plan), which is
 not built.
+
+#### 2.5 Block-permutation test of the context comparison (2026-11-17)
+
+**The question.** Is a contrast decoded better in one block type than the other,
+e.g. congruency in the 25 %- vs the 75 %-incongruent blocks (LWPC), or switch
+type in the 25 %- vs the 75 %-switch blocks (LWPS)? The paper claims both, in the
+direction of the power traces (F4).
+
+**Why not the §2.3 A-vs-B test.** Its 25 samples per block are CV repeats and
+pseudo-trial draws of the same trials. A t-test across them gets more
+significant the more of them are run. The window-mean group comparison (§3.6)
+dropped that test for the same reason; this is the same fix applied to blocks.
+
+**The null.** "The block a trial came from does not change how well the
+contrast is decoded." For each permutation, in each participant, the block
+label (`incongruent_proportion` for LWPC, `switch_proportion` for LWPS) is
+shuffled among trials that share every other design factor (LWPC: congruency,
+task sequence, switch proportion; LWPS: task sequence, congruency, incongruent
+proportion). The column and strata are the registry's `block_permutation`
+entry. Every condition keeps its trial count and its mix of the other factors.
+Only which block a trial belongs to is random. The same shuffle applies to all
+of a participant's electrodes, because the label belongs to the trial.
+
+**The statistic.** Mean accuracy of the first comparison minus the second, per
+window, averaged over `BOOTSTRAPS` (5) pseudo-trial draws × `N_REPEATS` (5) CV
+repeats. This is the battery's own decode (`process_bootstrap` with
+`shuffles=False`), with the same seeds. The real labels (permutation −1) go
+through the same path, so they reproduce the figure's difference trace exactly,
+and the observed and null statistics are computed identically.
+
+**The test.** Two-sided, α = 0.05, with α/2 per tail. Each tail uses
+`coding_axes.shared_windows`, the rule of every time-resolved test in the paper:
+a window is a candidate where the observed difference passes the null's 97.5th
+(or 2.5th) percentile, and a run of candidates counts when it is longer than the
+97.5th percentile of the null draws' longest runs. Pointwise p doubles the
+smaller tail. **The null need not be centred on zero.** The two blocks' decodes
+differ in more than the label. For example, in the good set there are fewer
+incongruent trials in the 25 %-incongruent blocks, so those blocks decode from
+fewer pseudo-trials (24 vs 36 per class in job 60508450's dlpfc). The permutation keeps
+those counts, so the null carries the same handicap and the test does not
+mistake it for an effect.
+
+**What it does not do.**
+- The test is conditional on these electrodes and these trials. It removes the
+  pseudo-replication but does not make the test participant-level. The
+  leave-one-subject-out runs (§5.5) are still that check.
+- Trials are shuffled one at a time, not as whole blocks. Anything that differs
+  slowly between blocks, such as time on task or drift, counts as part of the
+  effect. Permuting whole blocks would remove that, but each participant has
+  only a few blocks per type, too few for a useful null.
+
+**How to run it.**
+
+```bash
+cd dcc_scripts/decoding
+bash submit_block_permutation_dcc.sh                       # LWPC and LWPS, 1000 permutations
+CONDITIONS="stimulus_lwpc_block_balanced_conditions" BLOCK_PERM_N=2000 \
+    bash submit_block_permutation_dcc.sh
+BLOCK_PERM_COMBINE_ONLY=1 bash submit_block_permutation_dcc.sh   # redo the combine
+```
+
+Per condition set, the script submits an array of `BLOCK_PERM_N / BLOCK_PERM_COUNT`
+tasks (default 1000 / 20 = 50, the paper's permutation count; 500 / 20 = 25 before
+2026-11-25; 5 cores, 64 GB each). Task *k* decodes permutations
+*k*·20 … *k*·20 + 19, and task 0 also decodes the real labels. A combine job
+(`BLOCK_PERM_COMBINE=1`, 1 core, no epochs) waits for the array (`afterany`) and
+writes the test. If a task failed, the combine still runs and reports the
+missing permutations in `summary.json`; rerun those tasks with
+`sbatch --array=<k> …`, then `BLOCK_PERM_COMBINE_ONLY=1`. The defaults are the
+Figure 4 runs' settings: `ROIS=dlpfc,lpfc` (in that order, which sets the
+pseudo-trial seeds), `ELECTRODES=sig`, the `good` subjects, and every decoding
+constant in `run_decoding_dcc.py`. One permutation decodes 2 comparisons × 2
+ROIs × 5 bootstraps × 5 repeats at 37 windows, with no shuffles. The 2026-11-17
+smoke test (job 61972075: one task, the real labels plus one permutation) took
+17 min including loading, and peaked at 31 GB. Its real-label trace matched
+Figure 4's LWPC difference (job 60508450) to 7 × 10⁻⁸ in both ROIs.
+
+**Outputs**, in
+`figs/<EPOCHS>_subjects-good/block_permutation/<condition>_<sig|all>_elecs_<rois>_<B>bts_<S>splts_<R>rps_<feature mode>_seed<seed>/`:
+
+| File | Contents |
+|---|---|
+| `chunk_<first>-<last>.npz` | one array task's difference traces (`ids`, `centres`, `diff_<roi>`: permutations × windows; id −1 is the real labels) |
+| `params.json` | every setting the statistic depends on |
+| `test_<roi>.csv` | per window: `time_s`, observed `difference`, the null's `null_lo` / `null_mid` / `null_hi` (2.5, 50, 97.5 %), pointwise `p`, `cluster` (+1 first > second, −1 second > first) |
+| `clusters_<roi>.csv` | one row per cluster: direction, first and last window centre, windows, smallest pointwise p |
+| `difference_<roi>.png`/`.pdf` | the observed difference over the null band, solid bar for first > second, dashed for the reverse |
+| `summary.json` | the clusters of every ROI, `n_perm`, missing permutations |
+
+**Results (2026-11-17; arrays 61972544 LWPC and 61972546 LWPS, combines
+61972545 and 61972547; 500 permutations each, none missing).** Sig electrodes,
+good set, the Figure 4 settings. Windows are labelled by their centres.
+
+| | Old A-vs-B test (§2.3, jobs 60508450–51) | Block permutation |
+|---|---|---|
+| LWPC lpfc, 25 % I > 75 % I | 0.56–1.38 s | **0.62–1.38 s** (13 windows) |
+| LWPC dlpfc | 0.56–1.38 s | **0.81–1.38 s** (10) |
+| LWPS lpfc, 25 % S > 75 % S | 0.31–1.38 s | **0.69–1.38 s** (12) |
+| LWPS dlpfc | 0.38–1.38 s | **0.75–1.38 s** (11) |
+
+- **Both claims hold**, in the direction of the power traces. No window goes
+  the other way, and nothing passes before stimulus onset.
+- **The onsets are later**, by 0.06 s (LWPC lpfc) to 0.38 s (LWPS lpfc). The
+  null's central 95 % band is about ±0.12–0.18 in accuracy. The old test's
+  spread was over CV repeats of the same trials and was much narrower, so it
+  passed smaller early differences.
+- **LWPS lpfc, 0.50–0.56 s:** two windows pass pointwise (p = 0.012, 0.020),
+  but 0.62 s does not (p = 0.06). Two windows are shorter than the null's
+  critical run length, so the cluster starts at 0.69 s.
+- **The null's offset is small.** Its median is between −0.04 and +0.01 in every
+  window. It is most negative in LWPC lpfc around 0.6–0.8 s (−0.03 to −0.04),
+  where the 25 %-I blocks' fewer pseudo-trials cost accuracy under the null.
+- Minor: the window threshold is the null's 97.5th percentile, but the pointwise
+  p uses the +1 correction. So a window just over the threshold can show p up to
+  about 0.052 (LWPS lpfc 0.75 s).
+
+Figures and tables: the folders in **Outputs** above, `difference_lpfc.png` first.
 
 ---
 
@@ -512,6 +637,49 @@ to a finished run without redoing the permutations,
 `0perm`). Cost: about 12,000 decodes per contrast and ROI, roughly 10 min on
 5 cores.
 
+**A fourth group: the univariate electrodes (added 2026-11-19, for Fig 2).**
+`ANOVA_LABELS_CSV=<condition-mode labels.csv>` adds a group `univariate`: the
+table's `ANOVA_LABEL_EFFECT` selection, by default `union` (congruency-only +
+switch-type-only + both, the electrodes on the Fig 2 brain plot), restricted
+to each ROI. It gets its own line on the curve, its own bar, and pairwise
+tests with the other three (six pairs, Holm). Matched, it counts towards the
+smallest group's size, so use it unmatched (curve only):
+
+```bash
+ANOVA_LABELS_CSV="$PWD/../stats/results/$EPOCHS_ROOT_FILE/segregation_results/window_0.0to1.5s_sig_lpfc_no_insula_condition_cohens_d_fdr_bh_subjects-good/labels.csv" \
+  ROIS=lpfc_no_insula WINDOW_MEAN_MATCH_ELECTRODES=false WINDOW_MEAN_N_PERM=0 \
+  bash submit_window_mean_groups_dcc.sh
+```
+
+(`$EPOCHS_ROOT_FILE` must be set in your shell to the launcher's value.)
+Output: `figs/<EPOCHS>_subjects-good/anova_label_selections/<table>__effect-union__.../<condition>/window_mean_groups/<tag>/`;
+`params.json` records the table, effect and correction. The table was fitted
+on the same trials, on the congruency and switch-type effects these jobs
+decode, so the `univariate` line is inflated by selection: descriptive only.
+The `sig` line has the same problem to a smaller degree (task-vs-baseline
+selection, not the contrast).
+
+**Held-out version (no circularity).** Select the univariate electrodes with
+the segregation test on 30 % of each subject's trials, then decode every group
+on the other 70 %:
+
+```bash
+SUBJECT_SET=good sbatch --job-name=score_sel_univariate_heldout sbatch_score_electrode_selection_dcc.sh \
+  --rois lpfc_no_insula --electrodes sig --method labels --frac-select 0.3
+ELECTRODE_SETS_JSON=figs/$EPOCHS_ROOT_FILE/score_selections/lpfc_no_insula_sig_sel0.3_labels_fdr_bh_alpha0.05_10000perm_0to1.5s_seed0_subjects-good/score_selection.json \
+  ROIS=lpfc_no_insula WINDOW_MEAN_MATCH_ELECTRODES=false WINDOW_MEAN_N_PERM=0 \
+  bash submit_window_mean_groups_dcc.sh
+```
+
+`--method labels` runs `per_electrode_labels` (condition mode, Cohen's d,
+10,000 label permutations, FDR across the ROI's candidates) on the selection
+trials and writes `selection_labels.csv` beside the JSON; `ELECTRODE_SETS`
+picks the set (default `union`). Output:
+`figs/<EPOCHS>_subjects-good/score_selections/<selection>/<condition>/window_mean_groups/<tag>/`.
+With less power at 30 %, fewer electrodes pass FDR, and every group is decoded
+on 70 % of the trials, so compare the `univariate` line with the `sig` and
+`all` lines of the same run, not with the circular run's lines.
+
 **Reading it.**
 - To use non-sig or all electrodes for the anatomy, the claim is "they decode
   *at least as well as* sig". A non-significant p is not evidence of
@@ -652,9 +820,9 @@ and 3 had not finished.
 | `BOOTSTRAPS` | `5` | Independent pseudo-trial draws. |
 | `BALANCE_METHOD` | `'subsample'` | Equal classes by subsampling. |
 | `WINDOW_SIZE` / `STEP_SIZE` | `64` / `16` | Samples at 256 Hz: 250 ms windows every 62.5 ms. |
-| `N_SHUFFLE_PERMS` | `50` | Shuffle refits per bootstrap. |
+| `N_SHUFFLE_PERMS` | `200` | Shuffle refits per bootstrap: × 5 bootstraps = 1000 null traces (50 before 2026-11-25). |
 | `UNIT_OF_ANALYSIS` | `'repeat'` | What one sample is: `'repeat'`, `'fold'` (folds kept separate) or `'bootstrap'` (one mean per bootstrap). Changes the sample count and so every error band and test. |
-| `PERCENTILE` / `CLUSTER_PERCENTILE` / `N_CLUSTER_PERMS` | `95` / `95` / `100` | The true-vs-shuffle test (§2.3). `N_CLUSTER_PERMS` is also the permutation count of the context test. |
+| `PERCENTILE` / `CLUSTER_PERCENTILE` / `N_CLUSTER_PERMS` | `95` / `95` / `100` | `PERCENTILE` and `CLUSTER_PERCENTILE` set the true-vs-shuffle test (§2.3), which holds out every shuffle trace and has no permutation count. `N_CLUSTER_PERMS` is only the permutation count of the A-vs-B context t-test. |
 | `STAT_FUNC_CHOICE`, `P_THRESH_FOR_TIME_PERM_CLUSTER_STATS`, `P_CLUSTER`, `PERMUTATION_TYPE` | `'ttest'`, `0.025`, `0.025`, `'independent'` | The context-comparison test. |
 | `RANDOM_STATE` | `42` | Bootstrap *b* uses `42 + b`. |
 | `RUN_VISUALIZATION_DEBUG` | `False` | Plot trials and the decision boundary on the first two PCs. |
@@ -709,9 +877,10 @@ above guarantee. A missing table is made by
 #### 5.4 Cost
 
 Per comparison × ROI × bootstrap: `N_REPEATS × N_SPLITS` true fits and
-`N_SHUFFLE_PERMS × N_SPLITS` shuffle fits at every window, so the shuffle is ten
-times the true decode. A `pooled_shuffle` adds another 50 × 5 per ROI. The wrapper
-asks for 48 h and 225 GB; the memory is for loading every subject's epochs. The
+`N_SHUFFLE_PERMS × N_SPLITS` shuffle fits at every window, so the shuffle is 40
+times the true decode. A `pooled_shuffle` adds another 200 × 5 per ROI. At 50
+shuffles a block-balanced set took about 1.5 h; expect roughly 4× that at 200. The
+wrapper asks for 48 h and 225 GB; the memory is for loading every subject's epochs. The
 selection launchers add the ANOVA permutations (§3.3) on top.
 
 #### 5.5 Leave one subject out
@@ -769,7 +938,7 @@ r['metadata']['n_electrodes'], r['metadata']['electrodes']   # {roi: {subject: [
 r['metadata']['args']                          # every setting of the run
 s = r['stats']['i_vs_c_at_inc25']['lpfc']
 s['repeat_true_accs']                          # (25, n_windows)
-s['repeat_shuffle_accs']                       # (250, n_windows)
+s['repeat_shuffle_accs']                       # (1000, n_windows); 250 in runs before 2026-11-25
 s['significant_clusters']                      # bool per window: the > shuffle bar
 r['stats']['pooled_shuffles']['lpfc']['lwpc_block_balanced']      # the context null
 r['comparison_clusters']['lpfc']['lwpc_block_balanced']['1_over_2']['clusters']   # 25% > 75%
@@ -820,6 +989,9 @@ sets with a `context_comparison`.
 - **Compare, do not count.** "Decodable in 25% blocks, not in 75% blocks" is not a
   difference; only the between-trace bar is. Read the difference figure for its
   size.
+- **For anything you report, use the block-permutation test (§2.5),** not these
+  bars. Its `difference_<roi>` figure shows the null band, which can sit away from
+  zero.
 - **Which condition set.** Use the `_block_balanced` sets (§2.1). A difference on
   the 4-cell sets can come from their block mix.
 
@@ -879,6 +1051,7 @@ same trials (§2.3); the leave-one-subject-out runs (§5.5) are the protection.
 |---|---|
 | `test_decoding.py` | balancing, windowing, the bootstrap and pooling, `main` end to end on mocked data, `sig` vs `all` electrodes |
 | `test_decoding_figures.py` | significance strip layout, legends and titles from the registry, replotting from the pickle |
+| `test_block_permutation.py` | the block shuffle keeps each condition's count and mix and stays within subject; the real labels return the original trials; the test finds planted clusters against an offset null; a planted block effect decoded end to end |
 | `test_trial_splitting.py` | the responsiveness split: disjointness, stratification, the selector |
 | `test_anova_electrode_selection.py`, `..._integration.py` | the ANOVA-set split across condition sets, set algebra, a planted interaction on synthetic data |
 | `test_coupling_electrode_selection.py` | coupled sets and matched draws |

@@ -222,8 +222,6 @@ def run_decoding_for_one_electrode_set(
         rois,
         percentile=args.percentile,
         cluster_percentile=args.cluster_percentile,
-        n_cluster_perms=args.n_cluster_perms,
-        random_state=args.random_state,
         unit_of_analysis=args.unit_of_analysis
     )
 
@@ -379,7 +377,13 @@ def main(args):
         save_dir = os.path.join(LAB_root, 'BIDS-1.1_GlobalLocal', 'BIDS', 'derivatives', 'decoding', 'figs', f"{args.epochs_root_file}")
     os.makedirs(save_dir, exist_ok=True)
     print(f"Save directory created or already exists at: {save_dir}")
-    
+
+    # The block permutation's combine step reads the saved chunks; no epochs.
+    if getattr(args, 'block_permutation', False) and getattr(args, 'block_perm_combine', False):
+        from dcc_scripts.decoding.block_permutation_dcc import combine_block_permutation
+        combine_block_permutation(args, save_dir)
+        return
+
     sig_chans_per_subject = get_sig_chans_per_subject(args.subjects, args.epochs_root_file, task=args.task, LAB_root=LAB_root)
 
     rois = list(args.rois_dict.keys())
@@ -418,9 +422,12 @@ def main(args):
     # Its own analysis, in place of the battery: every group decoded at a
     # matched size, pairs tested by membership permutation. See
     # window_mean_groups_dcc.py and docs/decoding.md §3.6.
+    # anova_labels_csv or electrode_sets_json is allowed: it adds a 'univariate'
+    # group (the table's or file's selection) beside sig / nonsig / all instead
+    # of narrowing the electrodes; a held-out file also cuts the trials.
     if getattr(args, 'window_mean_groups', False):
-        for flag in ('anova_labels_csv', 'electrode_definition_split', 'anova_electrode_selection',
-                     'coupling_electrode_selection', 'electrode_sets_json'):
+        for flag in ('electrode_definition_split', 'anova_electrode_selection',
+                     'coupling_electrode_selection'):
             if getattr(args, flag, None):
                 raise ValueError(f"window_mean_groups compares the sig, nonsig and all electrodes "
                                  f"of the ROI; it cannot be combined with {flag}")
@@ -430,6 +437,21 @@ def main(args):
             filter_electrode_lists_against_subjects_mne_objects(
                 rois, all_electrodes_per_subject_roi, subjects_mne_objects),
             sig_electrodes_per_subject_roi, subjects_mne_objects, save_dir)
+        return
+
+    # --- Optional: block-permutation test of the context comparison ---
+    # Its own analysis, in place of the battery: the true decode repeated with
+    # each participant's block labels permuted. See block_permutation_dcc.py and
+    # docs/decoding.md §2.5.
+    if getattr(args, 'block_permutation', False):
+        for flag in ('anova_labels_csv', 'electrode_definition_split', 'anova_electrode_selection',
+                     'coupling_electrode_selection', 'electrode_sets_json'):
+            if getattr(args, flag, None):
+                raise ValueError(f"block_permutation decodes the ROI's {args.electrodes} "
+                                 f"electrodes; it cannot be combined with {flag}")
+        from dcc_scripts.decoding.block_permutation_dcc import run_block_permutation_chunk
+        run_block_permutation_chunk(args, rois, condition_names, electrodes,
+                                    subjects_mne_objects, save_dir)
         return
 
     if getattr(args, 'anova_labels_csv', None):

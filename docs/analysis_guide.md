@@ -55,7 +55,8 @@ figure's file and the code that makes it.
 |---|---|
 | [`walkthroughs/segregation_walkthrough.md`](walkthroughs/segregation_walkthrough.md) | The A1/A2 segregation statistics (§14), step by step; its notebook `src/analysis/stats/stability_flexibility_segregation_tutorial.ipynb` runs each function's body on a planted demo electrode |
 | [`walkthroughs/n4_code_walkthrough.md`](walkthroughs/n4_code_walkthrough.md) | The N4 code, mostly §19, with comprehension questions; its notebook `dcc_scripts/stats/n4_code_walkthrough.ipynb` steps through it on the real all-lPFC outputs |
-| [`walkthroughs/subspace_math_walkthrough.md`](walkthroughs/subspace_math_walkthrough.md) | The math behind the subspace test and trajectories, from "what is a vector" to the numbers the job writes |
+| [`walkthroughs/subspace_math_walkthrough.md`](walkthroughs/subspace_math_walkthrough.md) | The math behind the subspace test and trajectories, from "what is a vector" to the numbers the job writes; §12: the bootstrap, the reliability gate, and every band and bar in the figures. Its notebook `dcc_scripts/subspace/subspace_walkthrough_linear.ipynb` flattens the whole coding-axes job into cells in the order it runs and checks each step against the paper run |
+| `dcc_scripts/stats/fig5_scatter_walkthrough_linear.ipynb` | The LWPC–LWPS scatter (Figure 5 / 4a) rebuilt from the trial table as flat code: split-half scores, the separate-half r, pooled scaling, height bands, centroid ellipses; checked against the saved runs |
 | [`walkthroughs/stability_flexibility_battery.md`](walkthroughs/stability_flexibility_battery.md) | The shape of the data at every step of A1–A7, one fake dataset followed end to end (backed by `docs/examples/stability_flexibility_data_flow_demo.py`), and what each output file means |
 | [`learning_assignments/segregation_bootstrap/README.md`](learning_assignments/segregation_bootstrap/README.md) | A7, a build-a-feature self-check with a pytest grader (§20) |
 
@@ -488,13 +489,17 @@ python dcc_scripts/spec/plot_example_spectrogram_dcc.py
 - **Parameters** (top of the script): `SUBJECT_ID`, `CHANNEL`,
   `CONDITION_NAMES`, `SPEC_TYPE`, `TIMES` (display window), `FREQ_RANGE`,
   `HG_BAND`, `VLIM`, `YSCALE`, `FIGSIZE`, `FONT_SIZE`.
-- **Default electrode:** D0057 RAI7, the electrode from the original panel
-  (`src/analysis/spec/multitaper_spec.ipynb`, cell 7). Its anatomical label is
-  `Right-Cerebral-White-Matter`, so it isn't in the lPFC ROI. The strongest
-  in-ROI alternative is D0094 LFPM12 (`ctx_lh_S_front_inf`, in both the lPFC
-  and dlPFC ROIs). Of the 418 lPFC channels across all subjects, it had the
-  largest mean 70–150 Hz response 0.1–0.8 s after onset, with a quiet baseline.
-  The original panel's TFR (`multitaper/D0057/Stimulus_fixationCrossBase_0.2sec-tfr.h5`)
+- **Default electrode (since 2026-11-19):** D0133 LFAI9 (`ctx_lh_G_front_middle`),
+  wavelet, `VLIM` ±2 dB. It was picked from the 130 task-significant
+  `lpfc_no_insula` channels of the good set (D0130 has no wavelet TFRs) to match
+  the lPFC power trace. Its wavelet 70–150 Hz response peaks at 0.53 s (the
+  channels' mean trace peaks at 0.55 s), its baseline is quiet, and it has little
+  0.1–0.3 s activity. Earlier choices: D0057 RAI7, the electrode from the original panel
+  (`src/analysis/spec/multitaper_spec.ipynb`, cell 7), whose label is
+  `Right-Cerebral-White-Matter`, so it isn't in the lPFC ROI; D0094 LFPM12
+  (`ctx_lh_S_front_inf`), which had the largest mean 70–150 Hz response
+  0.1–0.8 s after onset of the 418 lPFC channels across all subjects, but peaks
+  early (~0.3 s), as does D0139A LIA15 (~0.2 s). The original panel's TFR (`multitaper/D0057/Stimulus_fixationCrossBase_0.2sec-tfr.h5`)
   no longer loads in the current MNE, so the panel is remade from the
   `Stimulus_c` / `Stimulus_i` multitaper TFRs.
 - **Units:** rescaled TFRs are dB relative to baseline: `20·log10` of the ratio
@@ -838,13 +843,19 @@ Fig 4 decoding panels at one size and style. All panels share the x range
 - **Fig 4** and its cross-effect supplement come from the decoding results files
   via `context_comparison_panel`, plus a 25 % − 75 % accuracy-difference panel.
 
-Which runs it reads (the decoding job ids, the subject set) is set at the top of
-the script. Every number it used is written to `paper_panels_config.json`
-beside the panels:
+Which runs it reads is set at the top of the script: the ROI (`ROI`,
+`lpfc_no_insula` since 2026-11-20) and the decoding job ids per (baseline,
+subject set) (`DECODING_JOBS`, the 2026-11-19 runs). `--baseline` picks the
+epochs (default `$BASELINE`, else fixed). Every number it used is written to
+`paper_panels_config.json` beside the panels:
 
 ```bash
-python dcc_scripts/vis/paper_panels.py --subject-set good   # → dcc_scripts/vis/paper_panels/
+python dcc_scripts/vis/paper_panels.py --baseline fixed    # → dcc_scripts/vis/paper_panels_lpfc_no_insula_fixed/
+python dcc_scripts/vis/paper_panels.py --baseline random   # → dcc_scripts/vis/paper_panels_lpfc_no_insula_random/
 ```
+
+The older `paper_panels/`, `paper_panels_three_way/` and `paper_panels_four_way/`
+folders are the all-lPFC panels from the 10-29 runs (random baseline).
 
 **Brain figures (`plot_sig_electrodes_dcc.py`).** `run_plot_sig_electrodes_dcc.py`
 now renders `HEMI = "split"` at `BRAIN_PANEL_PX = 1600` pixels per hemisphere.
@@ -1106,8 +1117,8 @@ the saved HG epochs (§4) — nothing else:
 subject | electrode (= subject-channel) | hg | congruency | switchType | incongruent_proportion | switch_proportion
 ```
 
-For each subject, `load_HG_ev1_rescaled_per_subject` returns one
-accuracy-filtered `HG_ev1_rescaled` Epochs object. The job window-averages HG
+For each subject, `load_epochs_per_subject` returns one
+accuracy-filtered `HG_ev1_power_rescaled` Epochs object (high-gamma power; amplitude up to 2026-11-24). The job window-averages HG
 over `[WINDOW_TMIN, WINDOW_TMAX]` seconds and reads the per-trial `congruency`
 (`c`/`i`) and `task_sequence` (`s`/`r`, first-of-block `n` dropped) from the
 epochs metadata, plus the block proportions `incongruent_proportion` and

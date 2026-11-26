@@ -54,7 +54,8 @@ the primary k is the smaller of the two, so both subspaces are signal at it.
     one factor shuffled at a time (`coding_axes.null_draws`); "shared" needs
     both.
   * not one code? A bootstrap of ceiling - cross (electrodes resampled within
-    participant, the paper's unit; `boot_unit`): its CI excludes 0.
+    participant by default, the paper's main-text unit, as in `coding_axes`;
+    `boot_unit='participant'` for the reviewer version): its CI excludes 0.
   * reliable? Each variable's own ceiling above its shuffle null. Cosines of
     principal angles and alignment indices are never negative, so "CI
     excludes 0" (§3.2's rule) would pass even for noise; the null is the

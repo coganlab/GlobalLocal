@@ -2384,6 +2384,12 @@ def _ellipse(ax, x, y, cov, color, n_sd=np.sqrt(5.991)):
                          linewidth=0.9, zorder=3))
 
 
+# The scatter alone is Figure 4a, placed at about 70 % with the coding-axes
+# panels: its text is scaled up by this factor (as the coding-axes figures'
+# FONT_SIZE) and its size set so the saved PDF stays 2.2 x 2.24 in, the
+# layout's slot (2026-11-12).
+FIG5_SCATTER_FONT_SCALE = 1.4
+FIG5_SCATTER_SIZE = (2.34, 2.18)
 _FIG5_RC = {'font.size': 6.5, 'axes.labelsize': 6.5, 'axes.labelcolor': _INK,
             'xtick.labelsize': 6, 'ytick.labelsize': 6, 'xtick.color': _INK,
             'ytick.color': _INK, 'axes.edgecolor': _INK, 'axes.linewidth': 0.6,
@@ -2462,8 +2468,11 @@ def plot_figure5_scatter(points, out_stem, pair='adaptation', stat=None):
 
     x_name, y_name = FIG5_PAIRS[pair]['x_name'], FIG5_PAIRS[pair]['y_name']
     d = points.dropna(subset=['x_plot', 'y_plot'])
-    with plt.rc_context(_FIG5_RC):
-        fig, ax = plt.subplots(figsize=(2.3, 2.3))
+    rc = {**_FIG5_RC, **{k: _FIG5_RC[k] * FIG5_SCATTER_FONT_SCALE
+                         for k in ('font.size', 'axes.labelsize', 'xtick.labelsize',
+                                   'ytick.labelsize')}}
+    with plt.rc_context(rc):
+        fig, ax = plt.subplots(figsize=FIG5_SCATTER_SIZE)
         ax.scatter(d['x_plot'], d['y_plot'], s=5, color=_INK, alpha=0.45, linewidths=0,
                    rasterized=True, zorder=2)
         _overlap_axes(ax, d, x_name, y_name, identity=False)
@@ -2472,7 +2481,7 @@ def plot_figure5_scatter(points, out_stem, pair='adaptation', stat=None):
             # the r goes in the text
             star = '*' if stat['p'] < 0.05 else ''
             ax.text(1.0, 1.01, f"{star}p = {_fmt_p(stat['p'])}", transform=ax.transAxes,
-                    va='bottom', ha='right', fontsize=5, color=_INK)
+                    va='bottom', ha='right', fontsize=rc['xtick.labelsize'], color=_INK)   # as the ticks
         from src.analysis.utils.panel_layout import save_figure
         paths = save_figure(fig, out_stem, formats=('png', 'pdf', 'tif'), dpi=450,
                             bbox_inches='tight', pad_inches=0.03)

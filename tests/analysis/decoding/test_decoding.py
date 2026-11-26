@@ -83,19 +83,21 @@ class TestComputeSigTfrMasksForSpecifiedChannels:
         }
         condition_names = ['cond1', 'cond2']
         
-        with patch('src.analysis.decoding.decoding.time_perm_cluster') as mock_perm:
+        with patch('src.analysis.decoding.tfr_cluster.time_perm_cluster') as mock_perm:
             # Mock the permutation test to return a boolean mask
             mock_perm.return_value = (np.random.rand(8, 40) > 0.5, np.array([0.01]))
             
-            masks = compute_sig_tfr_masks_for_specified_channels(
+            masks, t_values = compute_sig_tfr_masks_for_specified_channels(
                 n_channels, train_data_by_condition, condition_names,
                 obs_axs=0, chans_axs=1, stat_func=stat_func,
                 p_thresh=0.05, n_perm=10
             )
-            
+
             assert len(masks) == n_channels
             assert all(isinstance(masks[i], np.ndarray) for i in range(n_channels))
-            assert all(masks[i].shape == (8, 40) for i in range(n_channels))
+            assert all(masks[i].shape == (8, 40) for i in range(n_channels))  # the mocked mask
+            # t values come from stat_func on the real data: (freqs, times)
+            assert all(t_values[i].shape == (8, 25) for i in range(n_channels))
     
     def test_insufficient_data(self, stat_func):
         """Test handling of channels with insufficient data."""
@@ -106,14 +108,16 @@ class TestComputeSigTfrMasksForSpecifiedChannels:
         }
         condition_names = ['cond1', 'cond2']
         
-        masks = compute_sig_tfr_masks_for_specified_channels(
+        masks, t_values = compute_sig_tfr_masks_for_specified_channels(
             n_channels, train_data_by_condition, condition_names,
             obs_axs=0, chans_axs=1, stat_func=stat_func,
             p_thresh=0.05, n_perm=10
         )
-        
-        # Should return zero masks for channels with no data
+
+        # Should return zero masks, and no t values, for channels with no data
         assert all(not masks[i].any() for i in range(n_channels))
+        assert all(masks[i].shape == (8, 40) for i in range(n_channels))
+        assert t_values == {}
 
 
 class TestComputeSigTfrMasksFromConcatenatedData:

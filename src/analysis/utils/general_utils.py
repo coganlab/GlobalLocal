@@ -720,31 +720,30 @@ def create_subjects_mne_objects_dict(subjects, epochs_root_file, conditions, tas
 
     return subjects_mne_objects
 
-def load_HG_ev1_rescaled_per_subject(
+def load_epochs_per_subject(
     subjects, epochs_root_file, task, LAB_root=None,
-    acc_trials_only=True
+    acc_trials_only=True, mne_object_type='HG_ev1_power_rescaled'
 ):
+    """One Epochs object per subject (every condition together), with its
+    metadata CSV attached, for the analyses that split trials themselves.
+
+    mne_object_type names the saved object: 'HG_ev1_power_rescaled' (high-gamma
+    power z-scored to the baseline, the measure every analysis uses) or
+    'HG_ev1_rescaled' (the amplitude envelope, z-scored; the per-electrode
+    analyses read this up to 2026-11-24).
+
+    Returns {subject: Epochs}, correct trials only if acc_trials_only.
     """
-    Basically create subjects mne objects dict but a SINGLE  Epochs object per subject (so no longer one per condition) with an attached metadata Dataframe.
-    
-    Returns:
-    -------
-    HG_ev1_rescaled_per_subject (dict) : a dictionary with subjects as keys and HG_ev1_rescaled Epochs objects as values
-    """
-    HG_ev1_rescaled_per_subject = {}
+    layout = get_data(task, root=resolve_lab_root(LAB_root))
+    epochs_per_subject = {}
     for sub in subjects:
-        mne_objects = load_mne_objects(sub, epochs_root_file, task, 
-                                       just_HG_ev1_rescaled=True,
-                                       LAB_root=LAB_root)
-        
-        epochs = mne_objects['HG_ev1_rescaled'] # already has metadata CSV attached
-        
+        save_dir = os.path.join(layout.root, 'derivatives', 'freqFilt', 'figs', sub)
+        epochs = _load_epochs_with_metadata(save_dir, sub, epochs_root_file, mne_object_type)
         if acc_trials_only:
             epochs = epochs['Accuracy1.0']
-        HG_ev1_rescaled_per_subject[sub] = epochs
-        
-    return HG_ev1_rescaled_per_subject
-    
+        epochs_per_subject[sub] = epochs
+    return epochs_per_subject
+
 def load_acc_arrays(npy_directory, skip_subjects=None):
     """
     Loads accuracy arrays from .npy files for each subject within a specified directory, 

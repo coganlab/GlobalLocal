@@ -43,7 +43,8 @@ from src.analysis.config import experiment_conditions
 from src.analysis.config.rois import select_rois
 from src.analysis.utils.anova_label_selection import anova_label_run_slug
 from src.analysis.config.subjects import resolve_subject_set
-from src.analysis.config.plotting_parameters import TRACE_FIGURE_STYLE
+from src.analysis.config.epochs import DEFAULT_BASELINE, EPOCHS_ROOT_FILES
+from src.analysis.config.plotting_parameters import POWER_TRACE_AXES, TRACE_FIGURE_STYLE
 
 # ============================================================================
 # ANALYSIS PARAMETERS
@@ -183,15 +184,15 @@ if ANOVA_UNIT is None:
 #       'insula_ant': ["G_insular_short", "S_circular_insula_ant"]
 # }
 
-# ROIS_DICT = {
-#   'lpfc': ["G_front_inf-Opercular", "G_front_inf-Orbital", "G_front_inf-Triangul", "G_front_middle", "G_front_sup", "Lat_Fis-ant-Horizont", "Lat_Fis-ant-Vertical", "S_circular_insula_ant", "S_circular_insula_sup", "S_front_inf", "S_front_middle", "S_front_sup"]
-# }
-
 ROIS_DICT = {
-      'lpfc': ["G_front_inf-Opercular", "G_front_inf-Orbital", "G_front_inf-Triangul", "G_front_middle", "G_front_sup", "Lat_Fis-ant-Horizont", "Lat_Fis-ant-Vertical", "S_circular_insula_ant", "S_circular_insula_sup", "S_front_inf", "S_front_middle", "S_front_sup"],
-      'occ': ["G_cuneus", "G_and_S_occipital_inf", "G_occipital_middle", "G_occipital_sup", "G_oc-temp_lat-fusifor", "G_oc-temp_med-Lingual", "Pole_occipital", "S_calcarine", "S_oc_middle_and_Lunatus", "S_oc_sup_and_transversal", "S_occipital_ant"],
-      'dlpfc': ["G_front_middle", "G_front_sup", "S_front_inf", "S_front_middle", "S_front_sup"],
+    'lpfc_no_insula': ["G_front_inf-Opercular", "G_front_inf-Orbital", "G_front_inf-Triangul", "G_front_middle", "G_front_sup", "Lat_Fis-ant-Horizont", "Lat_Fis-ant-Vertical", "S_front_inf", "S_front_middle", "S_front_sup"],
 }
+
+# ROIS_DICT = {
+#       'lpfc': ["G_front_inf-Opercular", "G_front_inf-Orbital", "G_front_inf-Triangul", "G_front_middle", "G_front_sup", "Lat_Fis-ant-Horizont", "Lat_Fis-ant-Vertical", "S_circular_insula_ant", "S_circular_insula_sup", "S_front_inf", "S_front_middle", "S_front_sup"],
+#       'occ': ["G_cuneus", "G_and_S_occipital_inf", "G_occipital_middle", "G_occipital_sup", "G_oc-temp_lat-fusifor", "G_oc-temp_med-Lingual", "Pole_occipital", "S_calcarine", "S_oc_middle_and_Lunatus", "S_oc_sup_and_transversal", "S_occipital_ant"],
+#       'dlpfc': ["G_front_middle", "G_front_sup", "S_front_inf", "S_front_middle", "S_front_sup"],
+# }
 
 # ROIS in the environment (comma-separated names from config/rois.py) replaces
 # the dict above, e.g. ROIS=lpfc to measure a score selection made in lPFC.
@@ -244,18 +245,17 @@ PLOT_STYLE = {
     'legend_font_size': 14,
     
     # Tick customization
-    'xticks': [ -1.0, -0.5, 0, 0.5, 1.0, 1.5, 2.0],       # None = auto, or pass array
-    # 'yticks': [-0.3, 0, 0.3, 0.6, 0.9],
-    'yticks': [-0.1, 0, 0.1, 0.2, 0.3, 0.4],
+    'xticks': [-0.5, 0, 0.5, 1.0, 1.5],       # None = auto, or pass array
+    # ylim, yticks and sig_cluster_height come from POWER_TRACE_AXES, below.
+    # sig_cluster_height is in data units, inside ylim and above the traces;
+    # the 2-way interaction figure draws a second (negative-direction) bar 4 %
+    # of the y span lower.
     'xtick_labels': None, # Custom labels for xticks (like 'baseline', 'onset', etc), which are placed at the xtick locations.
     'ytick_labels': None,
-    'xlim': (-1.0, 1.5),
-    # 'ylim': (-0.35, 0.9),
-    'ylim': (-0.15, 0.4),
-    
+    'xlim': (-0.5, 1.5),
+
     # Other
     'text_color': 'black',
-    'sig_cluster_height': 0.8,
 
     # Electrode-level context. Drawing all ~170 electrodes is an unreadable
     # gray mat, so draw only the most deviant few, each in its own color.
@@ -275,7 +275,16 @@ PLOT_STYLE_BY_CONDITION = {
     # F2c: every stimulus-locked trial, over the example spectrogram's -0.5 to 1.5 s window
     'stimulus_all_conditions': {'xlim': (-0.5, 1.5), 'y_label': 'HG power (z)'},
 }
-PLOT_STYLE = {**PLOT_STYLE, **PLOT_STYLE_BY_CONDITION.get(CONDITION_LABEL, {})}
+# y axes by baseline, shared with the paper panels (POWER_TRACE_AXES in
+# plotting_parameters.py). Epochs that are not one of EPOCHS_ROOT_FILES (e.g.
+# response-locked) get the default baseline's axes.
+BASELINE_OF_EPOCHS = {epochs: name for name, epochs in EPOCHS_ROOT_FILES.items()}
+POWER_AXES = POWER_TRACE_AXES[BASELINE_OF_EPOCHS.get(EPOCHS_ROOT_FILE, DEFAULT_BASELINE)]
+PLOT_STYLE = {**PLOT_STYLE, **POWER_AXES['raw'], **PLOT_STYLE_BY_CONDITION.get(CONDITION_LABEL, {})}
+
+# The difference-wave figure ((i-c) per block for lwpc, (s-r) per block for
+# lwps), which carries the interaction bar.
+SUBTRACTION_PLOT_STYLE = {**PLOT_STYLE, **POWER_AXES['difference']}
 
 # # # # testing params (comment out)
 # SUBJECTS = ['D0103']
@@ -351,6 +360,7 @@ def run_analysis():
         n_perm=N_PERM,
         tails=TAILS,
         plot_style=PLOT_STYLE,
+        subtraction_plot_style=SUBTRACTION_PLOT_STYLE,
         save_dir=SAVE_DIR
     )
 
@@ -393,6 +403,8 @@ def run_analysis():
     
     print('plotting parameters:')
     print(f"\n{PLOT_STYLE}")
+    print(f"subtraction figure ylim / yticks / bar height: {SUBTRACTION_PLOT_STYLE['ylim']} / "
+          f"{SUBTRACTION_PLOT_STYLE['yticks']} / {SUBTRACTION_PLOT_STYLE['sig_cluster_height']}")
     print("=" * 70)
 
     

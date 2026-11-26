@@ -1,5 +1,8 @@
 # Paper draft: figure plan, Methods and Results
 
+*2026-11-16: the to-do list from the 2026-11-13 advisor meeting is filed in
+§1.7. The figure plan in §1.1–§1.6 has not been updated to it yet.*
+
 *2026-11-12: F4 decisions (§1.1, §1.5; draft text in §3.4 and §5.2). The
 anatomy panel is the LWPC–LWPS scatter; its overlap is shown in the text to go
 with the base effects (controls and matched-vs-crossed), which motivates the
@@ -74,6 +77,7 @@ the paper.
   - [1.4 F3 — Both adaptations in power and in decoding](#14-f3--both-adaptations-in-power-and-in-decoding)
   - [1.5 F4 — One population, partly shared codes, adapting to block proportion](#15-f4--one-population-partly-shared-codes-adapting-to-block-proportion)
   - [1.6 Not in this story](#16-not-in-this-story)
+  - [1.7 To-do from the advisor meeting, 2026-11-13](#17-to-do-from-the-advisor-meeting-2026-11-13)
 - [2. Methods](#2-methods)
 - [3. Results](#3-results)
 - [4. Discussion sentences](#4-discussion-sentences)
@@ -130,7 +134,7 @@ by switch proportion (LWPS). Made outside this repo.
 | Panel | Content | Figure | Code |
 |---|---|---|---|
 | a | All analyzed lPFC electrodes and the task-significant ones, on the brain (the render also draws every localized contact in grey) | `dcc_scripts/vis/figs_subjects-good/brain_all_recon_elecs__all_lpfc_elecs__sig_lpfc_elecs.png` / `.tif`, electrode counts in the `electrode_counts_*.json` beside it | `dcc_scripts/vis/plot_sig_electrodes_dcc.py` (sets and colours: `condition_plot_specs.py`, `ELECTRODE_SET_COLORS`) |
-| b | Example spectrogram, one lPFC electrode: D0094 LFPM12 (`ctx_lh_S_front_inf`), wavelet, correct trials, −0.5 to 1.5 s | `dcc_scripts/spec/figs/example_spectrogram_D0094_LFPM12_Stimulus_c+Stimulus_i_wavelet_-0.5to1.5s_vlim3.0dB.png` / `.pdf` | `dcc_scripts/spec/plot_example_spectrogram_dcc.py` |
+| b | Example spectrogram, one task-significant lPFC (no-insula) electrode: D0133 LFAI9 (`ctx_lh_G_front_middle`), wavelet, correct trials, −0.5 to 1.5 s, ±2 dB. Chosen 2026-11-19 because its 70–150 Hz response peaks at 0.53 s, like the lPFC power trace (c) | `dcc_scripts/spec/figs/example_spectrogram_D0133_LFAI9_Stimulus_c+Stimulus_i_wavelet_-0.5to1.5s_vlim2.0dB.png` / `.pdf` / `.tif` | `dcc_scripts/spec/plot_example_spectrogram_dcc.py` |
 | c | High-gamma power trace over every stimulus-locked trial, all task-significant lPFC electrodes, mean ± SEM | `dcc_scripts/power/figs/<E>/anova_within_roi_subjects-good/lpfc/lpfc_stimulus_all_conditions_23_subjects_sig_elecs_sem_shading.png` | `dcc_scripts/power/power_traces_dcc.py`, condition label `stimulus_all_conditions` (one condition, so no test is run) |
 | S | Task (global/local) and big-letter decoding in lPFC and occipital cortex, to motivate lPFC (read the result off the runs before writing the claim) | Window-mean bars: `dcc_scripts/decoding/figs/<E>_subjects-good/window_mean_groups/stimulus_{task,big_letter}_conditions_0to1.5s_20bts_1000perm_seed42/{Task,BigLetter}/{lpfc,occ}/group_bars.png`. Time-resolved: submitted 2026-11-10 (jobs 61504712 / 61504713; `ELECTRODES=sig`, `ROIS=lpfc,occ`, `FEATURE_MODE=channels_x_time`); results will be `*_MASTER_RESULTS_job6150471{2,3}_*.pkl` in `dcc_scripts/decoding/figs/<E>_subjects-good/` | `dcc_scripts/decoding/decoding_dcc.py`; window-mean: `submit_window_mean_groups_dcc.sh` |
 
@@ -139,8 +143,7 @@ by switch proportion (LWPS). Made outside this repo.
 ```bash
 # a: re-render (the launcher hard-codes PLOT_SETS; the full command is in
 #    figure_editing_guide.md §11.5)
-# b: set SUBJECT_ID='D0094', CHANNEL='LFPM12', SPEC_TYPE='wavelet' at the top
-#    of the script (its defaults are D0057 RAI7, multitaper), then
+# b: the script's defaults are the panel (D0133 LFAI9, wavelet, VLIM ±2 dB)
 python dcc_scripts/spec/plot_example_spectrogram_dcc.py
 # c (from dcc_scripts/power):
 CONDITIONS=stimulus_all_conditions ELECTRODES=sig bash submit_specific_conditions_power_traces_dcc.sh
@@ -288,6 +291,112 @@ These analyses are out of the main text. Their docs stay as the record:
 
 Any of them can come back as a supplement or for reviewers.
 
+### 1.7 To-do from the advisor meeting, 2026-11-13
+
+Meeting notes, filed 2026-11-16 in their original wording. Nothing in
+§1.1–§1.6 has been changed to match them yet.
+
+Figure numbers are the ones used in the notes. They do not all match F1–F4
+above: "Figure 1" covers the behavior and the brain panels (F1 and F2 a–b
+above), "Figure 2" is a new figure, and "Figure 4" becomes two figures (this
+mapping is Claude's reading; confirm).
+
+**Open decision**
+
+- Decide whether to restrict behavior to the 19 subs with sig lpfc elecs or
+  the 20 with lpfc elecs or all good subs.
+  - Oh I forgot to ask about this.
+  - I would think only the subs that we analyze.
+
+**Narrative**
+
+- Just show the stuff I found, no need for a clean narrative. Go to 75% of
+  Kumar. Show more stuff and don't worry about reviewers attacking. Readers
+  might think stuff I found is cool that doesn't really fit into the main
+  narrative. And reviewers like that too. For example, the decoding by
+  electrode count curves are good for the field, since defining task
+  significant as 20% over baseline with no stats is in use, and this shows
+  that our approach for defining task sig is good.
+- I did a lot of work and I should show the world rather than trying to make a
+  compact, efficient narrative.
+  - The quality of the data merits this per reviewers.
+- Throughout the paper, I can show both main and adaptation effect results. Go
+  a, b, a, b. Back and forth. This applies to the previous results too, not
+  just Figure 4.
+
+**Writing**
+
+- Greg likes doing methods, results, intro, discussion. But Zac does intro
+  first.
+- Greg doesn't like hiding results.
+- Aim for around 5 figures.
+- I can write bullet points too and send them. I can bullet point out the
+  intro after I actually write up the methods and results (though check with
+  them again on the story before doing results in depth).
+- Look at Kumar's paper and recent Nature Neuro / Nature Human Behaviour
+  papers to get a feel for the figures.
+
+**Figure 1**
+
+- Behavior stuff
+  - Delete the coloring for the props.
+- Brain stuff
+  - Make the brain dots bigger - like the same size as the supplement.
+  - Pick a more characteristic electrode for the wavelet with later high gamma
+    activity, in line with the power traces.
+    - And lower the power scale so it's more obvious (3 is high).
+  - Include the univariate electrodes (congruency, switch type, both main
+    effects, lwpc, lwps, both adaptation effects) as brain plots, as reviewers
+    will ask for these.
+    - I really need to figure out how to make svg or pdf of these!!
+
+**Figure 2**
+
+- This can be a standalone if I include the univariate electrodes too as well
+  as the decoding curves by counts, with all the univariate electrodes grouped
+  as another line.
+  - Leave off task and big letter and occ stuff for now, can cross that bridge
+    when we come to it.
+  - This will justify why we then focus on task sig elecs, since they have the
+    best decoding.
+
+**Figure 3**
+
+- Crop out the white space more - go from -0.1 on y, and from -0.5 on the x.
+  This will shrink the figure a bit.
+- Decoding accuracy is a fine term to use.
+- Add some titles differentiating a and b, since it's hard to tell them apart
+  right now. Like, "power traces" and "decoding".
+- Fonts are a bit small but Nature wants font size of 8.
+
+**Figure 4**
+
+- Greg really wants a schematic. Since it's a complicated analysis and I jump
+  right into it.
+- This can be turned into two figures, since it's a lot of stuff. This will
+  help with spacing too.
+  - Fig 1 - schematic, anatomy scatterplot for main effects, main effect
+    cosine similarity, main effect trajectories, main effect subspaces (as
+    supp I think).
+  - Fig 2 - anatomy scatterplot for adaptation effects, adaptation effect
+    congruency and task seq separation, adaptation effect trajectories.
+
+**Where each item lives in the code** (added by Claude, 2026-11-16: locations
+and current values only, no proposed changes)
+
+| Item | Code | Current state |
+|---|---|---|
+| Behavior participants; proportion colouring | F1 is made outside this repo (§1.2). Proportion colours used by the neural figures: `PROPORTION_COLORS` in `src/analysis/config/plotting_parameters.py` | Participant sets: [`analysis_guide.md`](analysis_guide.md) §3 |
+| Brain dot size | `MARKER_SIZE` and `BRAIN_PANEL_PX` in `dcc_scripts/vis/run_plot_sig_electrodes_dcc.py` | 0.2; 1600 px per panel |
+| Wavelet example electrode and power scale | `SUBJECT_ID`, `CHANNEL`, `VLIM` at the top of `dcc_scripts/spec/plot_example_spectrogram_dcc.py` | Done 2026-11-19: D0133 LFAI9 (task-sig, `lpfc_no_insula`, 70–150 Hz peak 0.53 s vs the group's 0.55 s), ±2 dB. The earlier D0094 LFPM12 and D0139A LIA15 peak at ~0.2–0.3 s |
+| Univariate electrodes on the brain | Sets: `ELECTRODE_PLOT_SETS` and `PLOT_CONDITION_SETS` in `dcc_scripts/vis/condition_plot_specs.py`. Chosen with `PLOT_SETS` in `dcc_scripts/vis/submit_plot_sig_electrodes_dcc.sh`. Drawn by `dcc_scripts/vis/plot_sig_electrodes_dcc.py` | Defined already: `congruency_only`, `switch_type_only`, `both` (and `*_labels` versions), `lwpc_vs_lwps`, `congruency_vs_switchType`. They read the ANOVA run named by `N_SUBJECTS_IN_ANOVA` (24). Since 2026-11-19 also `lwpc_labels`, `lwps_labels`, `lwpc_only_labels`, `lwps_only_labels`, which read any `labels.csv` / `anova_labels.csv` thresholded by `ANOVA_LABELS_CORRECTION`; LWPC/LWPS electrodes are not shown in the paper ([`analysis_plans.md`](analysis_plans.md#per-electrode-lwpclwps-labels-none-reported-2026-11-19)) |
+| SVG / PDF of the brain plots | `save_brain_image` and `save_print_copies` in `plot_sig_electrodes_dcc.py`; legend: `plot_color_legend` | The brain is a screenshot, so its PDF holds a raster image; only the legend is vector |
+| Decoding by electrode count | Groups: `electrode_groups` in `dcc_scripts/decoding/window_mean_groups_dcc.py`. Computation: `accuracy_by_electrode_count`, `compare_electrode_groups` in `src/analysis/decoding/window_mean_decoding.py`. Plot: `src/analysis/decoding/plots/electrode_curve.py`. Redraw: `dcc_scripts/decoding/redraw_window_mean_figures.py` | Groups are `sig`, `nonsig`, `all`; colours from `ELECTRODE_SET_COLORS`, then `_SERIES`. Since 2026-11-19 `ANOVA_LABELS_CSV` adds `univariate` (congruency-only + switch-type-only + both, reddish purple) for Fig 2: [`decoding.md`](decoding.md) §3.6 |
+| Figure 3 axis limits, titles, fonts | `XLIM`, `DECODING_YLIM`, `BASE_FONTSIZE`, `common_power_ylim` in `dcc_scripts/vis/paper_panels.py`; panel variants: `save_panel_variants` in `src/analysis/utils/panel_layout.py` | x −1.0 to 1.5 s; decoding y 0.3 to 0.95; power y set from the data; 8 pt; no panel titles; y label already "Decoding accuracy" |
+| Figure 4 schematic | `plot_schematic` in `dcc_scripts/subspace/schematic_figure.py` | Kept but marked "not in the paper" ([`subspace_figure_todos.md`](subspace_figure_todos.md) item 1.10) |
+| Figure 4 scatters | `plot_figure5_scatter` in `src/analysis/stats/stability_flexibility_anatomy.py` (`pair='adaptation'` or `'main_effects'`); launcher `dcc_scripts/stats/fig5_scatter.py` | Both scatters exist (§1.5, rows a and S-N4) |
+| Figure 4 cosine, trajectories, subspaces, separations | `plot_coding_axes`, `plot_trajectories`, `plot_subspace_test`, `plot_block_separations`, `plot_proportion_trajectories` in `dcc_scripts/subspace/subspace_figures.py`; redraw with `dcc_scripts/subspace/redraw_figures.py` | Sizes in `SIZES`, style block at the top of the file |
+
 ---
 
 ## 2. Methods
@@ -421,12 +530,22 @@ parameter against the reported run.*
 > permuted training labels (50 permutations per draw). A window was
 > significant when the mean true accuracy exceeded the 95th percentile of the
 > null, and runs of significant windows were kept when longer than the 95th
-> percentile of the longest run under the null. The two block types' accuracy
-> traces were compared with a cluster-based permutation test in each
-> direction (α = 0.025 each). The samples entering these tests are
-> cross-validation repeats of the pseudopopulation, not participants, so the
-> p-values measure within-dataset reliability; a leave-one-participant-out
-> analysis checked that no participant carried a result.
+> percentile of the longest run under the null. To test whether a contrast was
+> decoded better in one block type than in the other, we permuted block
+> membership. Within each participant, the block label (incongruent proportion
+> for LWPC, switch proportion for LWPS) was shuffled among trials that shared
+> the other three design factors, so that every condition kept its trial count
+> and composition. The full decoding procedure was then repeated (500
+> permutations). The test statistic was the difference between the two block
+> types' accuracies, averaged over cross-validation repeats and pseudopopulation
+> draws. A window was a candidate when the observed difference fell outside the
+> central 95 % of the permutation null (two-sided, 2.5 % per tail), and runs of
+> candidate windows were kept when longer than the 97.5th percentile of the
+> longest run under the null, for each direction separately. Because the null
+> was built by repeating the whole procedure, it absorbs differences between the
+> block types that are not due to the label, such as unequal trial counts. A
+> leave-one-participant-out analysis checked that no participant carried a
+> result.
 
 ### 2.5 Anatomy: segregation and continuous anatomy (F5, S-N4)
 
@@ -623,6 +742,22 @@ supplementary methods with S-N4.
 > step (10,000 permutations each), and with each participant left out
 > (1,000 permutations per fold).
 
+*2026-11-19, drafted by Claude, not yet reviewed: the per-electrode test behind
+the null result in §3.4 (decision and numbers:
+[`analysis_plans.md`](analysis_plans.md#per-electrode-lwpclwps-labels-none-reported-2026-11-19)).
+Settings from the good-set all-lPFC segregation run.*
+
+> **Per-electrode tests.** We also tested each electrode for each adaptation
+> effect. The statistic was the electrode's LWPC or LWPS Cohen's *d* computed
+> as above from all of its trials. Its null distribution came from shuffling
+> the block-proportion labels among the trials of each congruency (or switch
+> type) level, which holds the cell sizes and the base effect fixed and removes
+> only the interaction (10,000 shuffles). The two-sided *p* was the proportion
+> of shuffles, counting the observed value, whose |*d*| was at least as large
+> as the observed one. *P*-values were corrected across electrodes by the
+> Benjamini–Hochberg procedure, separately for LWPC and LWPS, and an electrode
+> was called selective at *q* < 0.05.
+
 ### 2.6 Coding axes, subspace test and trajectories (F5 d–e, S5) ✏️
 
 *Drafted 2026-10-16 from [`coding_axes.md`](coding_axes.md) §1, §4 and §9 and
@@ -651,19 +786,28 @@ here, so the cross-decoding and brain–behavior sections are now §2.7 and
 > switch-type axis from the other, averaged over both pairings (cross), and the
 > cosine between the two halves of each variable (its ceiling). Alignment was
 > the cross cosine divided by the geometric mean of the two ceilings: 0 for
-> separate codes, 1 for codes as shared as noise allows. Windows were
-> interpreted only where both ceilings' 95 % CIs excluded 0.
+> separate codes, 1 for codes as shared as noise allows. A window counted as
+> reliable where both ceilings' 95 % CIs excluded 0; this criterion selects
+> the windows in which the ceiling and alignment are defined and is applied
+> window by window. We summarize alignment as the mean of the per-window
+> alignments over the reliable windows.
 >
 > **Tests.** To test whether anything was shared, we shuffled the congruency
 > labels within each participant's switch type × proportion cells (one
 > permutation per participant, applied to all of its electrodes), rescored the
 > data and recorded the cross cosine, and did the same for switch type
 > (**[1,000]** permutations per factor, each averaged over **[20]** splits). A
-> window was shared where the cross cosine exceeded both nulls, cluster-mass
-> corrected across windows (Maris & Oostenveld, 2007). To test whether the two
-> codes were one, we resampled participants with replacement (**[2,000]**
-> resamples) and marked the windows where the 95 % CI of ceiling − cross
-> excluded 0 (pointwise).
+> window was shared where, for each null, the cross cosine exceeded the null's
+> 95th percentile within a run of windows longer than the 95th percentile of
+> the longest run under that null, the cluster correction used for decoding.
+> To test whether the two
+> codes were one, we resampled electrodes with replacement within each
+> participant (**[2,000]** resamples), recomputed the alignment averaged over
+> the reliable windows in each resample, and asked whether its 95 % CI
+> excluded 1. Resampling whole participants instead gave the same conclusion.
+> For display, Fig. 4b also marks the windows where the 95 % CI of
+> ceiling − cross excluded 0; these marks are pointwise, not corrected across
+> windows, and descriptive.
 >
 > **Subspace test.** On each half we stacked each variable's per-window axes
 > into an electrode × window matrix and took its leading left singular vectors
@@ -673,7 +817,8 @@ here, so the cross-decoding and brain–behavior sections are now §2.7 and
 > smallest principal angle θ₁ between the congruency and switch-type subspaces
 > (from different halves) and the alignment index in both directions (Elsayed
 > et al., 2016), each against the same shuffles, as a fraction of its
-> split-half ceiling, and with participant-bootstrap CIs. The ceiling
+> split-half ceiling, and with CIs from an electrode bootstrap within
+> participant. The ceiling
 > normalization is exact at k = 1 and approximate above it, so raw values are
 > given with their ceilings.
 >
@@ -684,7 +829,8 @@ here, so the cross-decoding and brain–behavior sections are now §2.7 and
 > window, each cell the equal-weight mean of its four proportion blocks,
 > subtracted the mean of the four cells, and projected each cell onto x and y.
 > We swapped the halves, averaged over both directions and the 200 splits, and
-> obtained CIs by participant bootstrap. Electrodes without a trial in every
+> obtained CIs by an electrode bootstrap within participant. Electrodes
+> without a trial in every
 > congruency × switch type × block cell of each half were left out of the
 > trajectories (362 of 371 electrodes, 19 participants). The
 > fraction of the centred cells' reproducible variance that lies in the plane
@@ -932,6 +1078,17 @@ last one below, drafted from [`coding_axes.md`](coding_axes.md) §10.2–10.5 an
 §10.7. A4 (§3.6) stays in S5. The gradient paragraph points to Fig. 5a–c, the
 layout since 2026-10-10.*
 
+*2026-11-19: the per-electrode sentence in the first paragraph (Claude, not yet
+reviewed) reports task-responsive electrodes only, as decided that day. Sources
+(good set, `segregation_results/`, `labels.csv`): LWPC/LWPS 0 / 0 from
+`window_0.0to1.5s_sig_lpfc_proportion_cohens_d_fdr_bh_main_effects_subjects-good`
+(152 electrodes; the no-insula set, 130, also 0 / 0). The main-effect counts
+(42 / 32 / 16) are from `..._sig_lpfc_no_insula_condition_cohens_d_fdr_bh_subjects-good`
+(130 electrodes), the only good-set condition-mode run. **Pick one electrode set
+for both numbers before submission:** either run the condition mode on `lpfc`
+(152) or quote the no-insula set (130) for both. See
+[`analysis_plans.md`](analysis_plans.md#per-electrode-lwpclwps-labels-none-reported-2026-11-19).*
+
 *2026-11-12: rewritten on the good set and for the 2026-11-12 argument (§1.5):
 overlap, then "it goes with the base effects", then the base codes. Sources:
 the all-lPFC anatomy run's `continuous/summary.txt`, `score_anatomy.json`,
@@ -949,7 +1106,11 @@ the figures say "task seq.", so pick one name for the paper.*
 > *d* = 0.00 for LWPC and 0.03 for LWPS; 47 % and 55 % of electrodes
 > positive), and single-electrode estimates were noisy (full-data split-half
 > reliability 0.34 for LWPC and 0.09 for LWPS), so we tested only
-> population-level summaries. LWPC and LWPS scores from separate halves of the
+> population-level summaries. Consistent with this, testing each
+> task-responsive electrode separately (Methods; 152 electrodes,
+> 19 participants) found none selective for LWPC or LWPS after FDR correction,
+> whereas 42 and 32 were selective for the congruency and switch-type main
+> effects, 16 of them for both. LWPC and LWPS scores from separate halves of the
 > trials were positively correlated within participants (Spearman *r* = 0.11,
 > 95 % CI [0.06, 0.16], *p* < 0.001; 370 electrodes, 19 participants;
 > Fig. 4a), and electrodes positive for each effect did not differ in location
@@ -1009,22 +1170,25 @@ the figures say "task seq.", so pick one name for the paper.*
 > every 250-ms window as two population coding axes and compared them across
 > separate halves of the trials, against a label-shuffle null and the
 > split-half ceiling that noise sets (all lPFC, 371 electrodes,
-> 20 participants; Methods §2.6). Both codes were reliable from about 0.5 s
-> after the stimulus (15 of 21 windows, 0.50–1.38 s). From 0.56 s on, the
-> congruency axis from one half was more aligned with the switch-type axis from
-> the other than either shuffle allowed (cluster-mass corrected), at about 0.7
-> of the most that noise allows (cross-half cosine 0.27 against a ceiling of
-> 0.36; alignment 0.72, 95 % participant-bootstrap CI [0.59, 0.97]; each
-> averaged over the reliable windows; Fig. 4b).
+> 20 participants; Methods §2.6). Both codes were measurable from about 0.5 s
+> after the stimulus (both ceilings above 0 in 16 of 21 windows, 0.44–1.38 s).
+> In a cluster of windows spanning 0.56–1.38 s, the congruency axis from one
+> half was more aligned with the switch-type axis from the other than either
+> shuffle allowed (cluster-corrected). The alignment was partial: averaged over
+> the reliable windows, the cross-half cosine was 0.26 against a ceiling of
+> 0.35, and the alignment (cross / ceiling in each window, then averaged) was
+> 0.71 (95 % CI [0.62, 0.83]; resampling participants instead, 0.72
+> [0.58, 0.97]; Fig. 4b). Because the interval excludes 1, the two codes share
+> a direction but are not a single code measured twice.
 > Over the whole trial each code was dominated by one pattern (the first
 > dimension held 13–23 % of the held-out variance, the next two about 1 % each),
 > and the smallest principal angle between the two codes' subspaces was 63°
-> (cosine 0.45 against a ceiling of 0.60, or 0.75 [0.67, 0.94] of it): more
+> (cosine 0.45 against a ceiling of 0.60, or 0.75 [0.68, 0.84] of it): more
 > aligned than either shuffle allowed (*p* = 0.001), and below its ceiling. On
 > held-out trials, the switch conditions moved along the congruency axis by
 > about half as much as the congruency conditions did (0.86 against 1.65 at
 > 1.0 s), and the plane of the two axes held about half of the reproducible
-> condition-dependent activity (0.53 [0.39, 0.64]; 362 electrodes,
+> condition-dependent activity (0.53 [0.46, 0.60]; 362 electrodes,
 > 19 participants; Fig. 4c). Subtracting each trial's mean across a
 > participant's electrodes left the alignment unchanged (0.72 [0.55, 1.00]), so
 > it is not a uniform rise in activity. When RT was equated across the four
@@ -1034,6 +1198,11 @@ the figures say "task seq.", so pick one name for the paper.*
 > component by regression instead left the alignment in place (0.61 [0.35,
 > 1.00]; Supplementary **[S5]**). The task-responsive subset gave the same
 > alignment (0.63 [0.49, 0.85]; 152 electrodes, 19 participants).
+> **[The control intervals in this paragraph (remove-mean, RT, task-responsive)
+> come from earlier runs that resampled participants; rerun the controls with
+> the electrode bootstrap (the default again) or label them as
+> participant-level. The main-run numbers above are from the electrode run of
+> 2026-11-12; its participant-level twin is in `coding_axes.md` §15.]**
 > **[Response-locked result, once run (§1.7).]**
 >
 > **[F4d paragraph, to write: the block separations. All lPFC, 0–1.5 s axes
@@ -1431,18 +1600,28 @@ S-N4.*
 > switch-type axis orthogonal to it (*y*). Both axes were fit on the other half
 > of the trials over 0–1.5 s (362 electrodes from the 19 participants with
 > every cell in each half). Open circle, first window; arrow, last. Below, *x*
-> and *y* over time, mean and 95 % participant-bootstrap CI. Where the codes
+> and *y* over time, mean and 95 % CI (electrode bootstrap within
+> participant). Where the codes
 > are shared, the switch conditions also move along *x*. The plane holds 0.53
-> [0.39, 0.64] of the reproducible condition-dependent activity. **e**, Cosine
+> [0.46, 0.60] of the reproducible condition-dependent activity. **e**, Cosine
 > between the congruency axis from one half of the trials and the switch-type
-> axis from the other (cross; blue, with its Pearson version dashed) and the
-> ceiling set by noise (orange), in 250-ms windows every 62.5 ms. Grey band,
-> label-shuffle null (5th–95th percentile; its top edge is the threshold under
-> the stricter of the two shuffles). Bars: windows where the cross cosine
-> exceeds both nulls (blue; cluster-mass corrected) and where the 95 % CI of
-> ceiling − cross excludes 0 (orange; pointwise). Grey background: windows
-> where either ceiling is unreliable. Below, cross / ceiling with its 95 %
-> participant-bootstrap CI.
+> axis from the other (cross; reddish purple) and the ceiling set by noise
+> (bluish green), each with its 95 % CI (electrode bootstrap within
+> participant), in 250-ms windows every 62.5 ms. The ceiling is drawn only
+> where both codes are reliable (from 0.44 s). Grey band and dashed line,
+> label-shuffle null
+> (5th–95th percentile; its top edge is the threshold under the stricter of
+> the two shuffles). Bars: windows where the cross cosine exceeds both nulls
+> (purple; cluster-corrected by run length) and where the 95 % CI of ceiling − cross
+> excludes 0 (green; pointwise and uncorrected, shown descriptively; the test
+> that the codes are not one is the window-averaged alignment, see text).
+> Supplementary: cross / ceiling with its 95 % CI.
+> **[Bootstrap unit (2026-11-13): electrodes within participant in the main
+> text, as the power traces and the anatomy; the participant-level numbers
+> for a reviewer are in `coding_axes.md` §15 (reruns 61760083/84). Two
+> anatomy follow-ups above still quote participant-bootstrap intervals (the
+> inheritance shrinkage, Methods and Results): decide whether to recompute
+> them at the electrode level or label them.]**
 
 **S-N4 (the 2026-10-01 panels):**
 

@@ -28,9 +28,11 @@ across-the-board shift.
 The two tests of §3.2, both needed for "partly shared":
   * Anything shared? `cross_cosine_null` rescored with one factor's labels
     shuffled, tested on the RAW cross cosine, cluster-corrected over windows by
-    cluster mass (`shared_windows`, which says why not A4's run length).
+    run length, the test of the decoding figures (`shared_windows`).
   * Not one code? A bootstrap of ceiling - cross (electrodes resampled within
-    participant, the paper's unit; `boot_unit`): its CI excludes 0.
+    participant, the paper's main-text unit; `boot_unit='participant'`
+    resamples whole participants, the supplement / reviewer version, wider
+    because a participant's electrodes share trials): its CI excludes 0.
 Windows whose ceilings' CIs include 0 carry no reliable code and are flagged.
 `compare_coding_axes` computes all of it from the in-memory tables.
 
@@ -266,51 +268,39 @@ def cross_cosine_null(df, hg_windows, factor, n_perm=1000, n_splits=20, seed=0,
         remove_mean=remove_mean)])
 
 
-def _cluster_masses(series, threshold):
-    """``[(start, end, mass)]`` for each run of windows where `series` is above
-    `threshold`; mass is the summed excess over the threshold."""
-    from src.analysis.decoding.accuracy_stats import find_contiguous_clusters
-    excess = series - threshold
-    return [(s, e, float(excess[s:e + 1].sum()))
-            for s, e in find_contiguous_clusters(np.nan_to_num(excess, nan=-1.0) > 0)]
-
-
 def shared_windows(cross, null, percentile=95, cluster_percentile=95):
     """Boolean per window: inside a run of windows where the cross cosine is above
-    the null's pointwise `percentile`, whose cluster MASS (summed excess over that
-    threshold) is above the `cluster_percentile` of the largest masses the null
-    draws produce, each null draw scored against the other draws' thresholds.
+    the null's pointwise `percentile`, whose LENGTH (number of windows) is above
+    the `cluster_percentile` of the longest runs the null draws produce, each
+    null draw scored once against the other draws' thresholds.
 
-    A4's test (`find_significant_clusters_of_series_vs_distribution_based_on_
-    percentile`) has the same pointwise step but judges a run by its LENGTH.
-    That fails here: each null draw is one shuffle scored in every window, so
-    the draws are strongly correlated across windows, a high draw is high
-    everywhere, the null's longest runs span the whole stretch, and no real run
-    can be longer. Mass also counts how far above the threshold a run sits,
-    which a high draw does not match (Maris & Oostenveld 2007). With a single
-    window there is nothing to cluster, so it is the pointwise test."""
-    cross, null = np.asarray(cross, float), np.asarray(null, float)
-    threshold = np.percentile(null, percentile, axis=0)
-    if len(cross) == 1:
-        return cross > threshold
-    null_max = [max([m for *_, m in _cluster_masses(
-                    draw, np.percentile(np.delete(null, i, axis=0), percentile, axis=0))],
-                    default=0.0)
-                for i, draw in enumerate(null)]
-    critical = np.percentile(null_max, cluster_percentile)
+    The decoding figures' test, called here
+    (`find_significant_clusters_of_series_vs_distribution_based_on_percentile`),
+    so every time-resolved test in the paper judges clusters with the same code.
+
+    Length assumes the null draws decorrelate across windows. Each draw is one
+    shuffle scored in every window; if a draw stayed high everywhere, the null's
+    longest runs would span the whole stretch and no real run could be longer.
+    The real nulls are far from that (docs/coding_axes.md §9: the 95th
+    percentile of the null's longest run is 4 of 21 windows in the main run).
+    With a single window there is nothing to cluster, so it is the pointwise
+    test."""
+    from src.analysis.decoding.accuracy_stats import (
+        find_significant_clusters_of_series_vs_distribution_based_on_percentile as clusters_above)
+    cross = np.asarray(cross, float).reshape(-1)
     mask = np.zeros(len(cross), bool)
-    for start, end, mass in _cluster_masses(cross, threshold):
-        if mass > critical:
-            mask[start:end + 1] = True
+    for start, end in clusters_above(cross, null, percentile=percentile,
+                                     cluster_percentile=cluster_percentile):
+        mask[start:end + 1] = True
     return mask
 
 
 def _bootstrap(products, subjects, n_boot, rng, unit='electrode', chunk=200):
     """Bootstrap draws of (cross, ceil_c, ceil_s), each (n_boot, windows).
-    `unit` as `utils.resampling.bootstrap_counts`: 'electrode' (default)
-    resamples each participant's electrodes, the unit of the paper's other
-    analyses; 'participant' resamples whole participants, the independent
-    units (more conservative; the option for a reviewer)."""
+    `unit` as `utils.resampling.bootstrap_counts`: 'electrode' (default, the
+    paper's main-text unit) resamples each participant's electrodes;
+    'participant' resamples whole participants, the independent units, which
+    gives wider intervals (the supplement / reviewer version)."""
     draws = []
     for start in range(0, n_boot, chunk):
         weights = bootstrap_counts(subjects, min(chunk, n_boot - start), rng, unit).T

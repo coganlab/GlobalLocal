@@ -26,8 +26,10 @@ blocks' accuracies, the pooled shuffle, the contrast and against-chance bars;
 plus each comparison's accuracy difference.
 
 Writes <out>/<panel><variant>.<png|pdf|tif> and <out>/paper_panels_config.json.
+The default <out> is dcc_scripts/vis/paper_panels_<roi>_<baseline>[_<design>].
 
-    python dcc_scripts/vis/paper_panels.py [--subject-set good] [--power-design four_way] [--out DIR]
+    python dcc_scripts/vis/paper_panels.py [--baseline fixed|random] [--subject-set good]
+                                           [--power-design four_way] [--out DIR]
 """
 import argparse
 import glob
@@ -44,17 +46,18 @@ import numpy as np
 import matplotlib
 matplotlib.use('Agg')
 
-from src.analysis.config.plotting_parameters import PROPORTION_COLORS
+from src.analysis.config.plotting_parameters import POWER_TRACE_AXES, PROPORTION_COLORS
 from src.analysis.config.condition_registry import get_conditions_obj
 from src.analysis.decoding.plots.accuracies import plot_accuracies_with_multiple_sig_clusters
 from src.analysis.decoding.plots.replot import context_comparison_panel, load_master_results
 from src.analysis.utils.panel_layout import PANEL_MM, save_panel_variants
 
-EPOCHS = ('Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_'
-          '70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20')
+from src.analysis.config.epochs import DEFAULT_BASELINE, EPOCHS_ROOT_FILES
+
 DCC = os.path.join(project_root, 'dcc_scripts')
 
 # --- choices for these figures -------------------------------------------------
+ROI = 'lpfc_no_insula'                # the paper's electrode set (power and decoding runs of 2026-11-19)
 XLIM = (-1.0, 1.5)                    # s, every panel
 DECODING_YLIM = (0.3, 0.95)              # the highest mean + SD drawn is 0.94
 BASE_FONTSIZE = 8.0                   # pt: axis labels 8, ticks 7, legend 6.5, row labels 7
@@ -84,16 +87,18 @@ POWER_CONDITIONS = {
     'four_way': {t: 'stimulus_experiment_conditions' for t in TERMS},
 }
 PAPER_DESIGN = 'two_way'              # the design the paper's Fig 3 uses; the others are drawn on request
-# Fig 4 and its cross-effect supplement: decoding job per panel, by subject
-# set. all24 has three runs per condition (10-06 twice, 10-07), so each panel
-# names its job instead of globbing.
+# Fig 4 and its cross-effect supplement: decoding job per panel, by (baseline,
+# subject set). Every results folder holds several runs per condition (other
+# ROIs, all vs sig electrodes, reruns), so each panel names its job instead of
+# globbing. All ROI runs, sig electrodes, block-balanced conditions, 2026-11-19.
+# (The earlier lpfc panels used 60508450-53, random baseline, good set.)
 DECODING_JOBS = {
-    'all24': {'fig4_LWPC': 57902167, 'fig4_LWPS': 57902168,
-              'sfig4_congruency_by_switchprop_cross': 57902169,
-              'sfig4_switch_by_incprop_cross': 57902170},
-    'good': {'fig4_LWPC': 60508450, 'fig4_LWPS': 60508451,
-             'sfig4_congruency_by_switchprop_cross': 60508452,
-             'sfig4_switch_by_incprop_cross': 60508453},
+    ('fixed', 'good'): {'fig4_LWPC': 62133498, 'fig4_LWPS': 62133499,
+                        'sfig4_congruency_by_switchprop_cross': 62133500,
+                        'sfig4_switch_by_incprop_cross': 62133501},
+    ('random', 'good'): {'fig4_LWPC': 62133517, 'fig4_LWPS': 62133518,
+                         'sfig4_congruency_by_switchprop_cross': 62133519,
+                         'sfig4_switch_by_incprop_cross': 62133520},
 }
 
 # Legends use the abbreviations the paper defines earlier: c / i / r / s, and
@@ -125,7 +130,7 @@ def abbreviated(panel):
     return out
 
 
-def power_panel(run_dir, condition_label, factors, n_subjects, roi='lpfc'):
+def power_panel(run_dir, condition_label, factors, n_subjects, roi=ROI):
     """One Fig 3 panel's data from a windowed-ANOVA run of ``condition_label``:
     ``(times, traces, mask)``. ``traces`` maps (condition, block), e.g.
     ``('c', '25% S')``, to (electrodes, times): the equal-weight mean of every
@@ -161,10 +166,11 @@ def effect_traces(traces):
     return out
 
 
-def common_power_ylim(panels, symmetric=False):
-    """One y range for a set of Fig 3 panels ``[(times, traces, mask)]``: the
-    mean +- SEM extremes within XLIM, rounded out to 0.1. ``symmetric`` makes
-    it +- the larger extreme, for difference panels centred on zero."""
+def check_power_ylim(panels, ylim, what):
+    """Warn when a set of Fig 3 panels ``[(times, traces, mask)]`` runs outside
+    ``ylim``: their mean +- SEM extremes within XLIM. The y ranges are fixed
+    (`POWER_TRACE_AXES`), so new data can outgrow them; the warning says so
+    instead of a panel silently clipping. Returns the extremes."""
     lo, hi = np.inf, -np.inf
     for times, traces, _ in panels:
         sel = (times >= XLIM[0]) & (times <= XLIM[1])
@@ -172,11 +178,10 @@ def common_power_ylim(panels, symmetric=False):
             m = data.mean(0)[sel]
             sem = data.std(0)[sel] / np.sqrt(len(data))
             lo, hi = min(lo, (m - sem).min()), max(hi, (m + sem).max())
-    lo, hi = np.floor(lo * 10) / 10, np.ceil(hi * 10) / 10
-    if symmetric:
-        hi = max(-lo, hi)
-        lo = -hi
-    return lo, hi
+    if lo < ylim[0] or hi > ylim[1]:
+        print(f"WARNING: {what} mean +- SEM spans {lo:.3f} to {hi:.3f}, outside ylim {ylim}; "
+              "the panels clip. Widen POWER_TRACE_AXES (plotting_parameters.py).")
+    return float(lo), float(hi)
 
 
 def sig_layout(n_rows):
@@ -196,11 +201,12 @@ def n_sig_rows(sig):
     return int(sum(np.asarray(e['clusters']).any() for e in sig.values()))
 
 
-def draw_power(times, traces, mask, ylim, layout, ylabel='High gamma (z)'):
+def draw_power(times, traces, mask, axes, layout, ylabel='High gamma (z)'):
     """``draw(ax)`` for one Fig 3 panel. ``traces`` maps (condition, block) to
     (electrodes, times): colour = block, dashed = i / s, solid otherwise;
     legend 'c, 25% I', or just '25% I' for a difference wave (condition None,
-    `effect_traces`), whose panel also gets a zero line. Plus the interaction bar."""
+    `effect_traces`), whose panel also gets a zero line. Plus the interaction bar.
+    ``axes`` is one `POWER_TRACE_AXES` entry: its ylim and yticks."""
     order = sorted(traces, key=lambda k: (k[1], k[0] not in EASY))
     labels = {k: k[1] if k[0] is None else f'{k[0]}, {k[1]}' for k in order}
     difference = any(k[0] is None for k in order)    # an effect_traces panel
@@ -213,10 +219,11 @@ def draw_power(times, traces, mask, ylim, layout, ylabel='High gamma (z)'):
                 'color': BETWEEN_BLOCK_COLOR, 'kind': 'contrast'}},
             colors={labels[k]: COLORS[k[1]] for k in order},
             linestyles={labels[k]: '-' if k[0] in (*EASY, None) else '--' for k in order},
-            band='sem', ylim=ylim, xlim=XLIM, ylabel=ylabel,
+            band='sem', ylim=axes['ylim'], xlim=XLIM, ylabel=ylabel,
             show_chance_level=False, show_legend=True, legend_loc='right',
             show_sig_legend=True, sig_legend_loc='rows', **layout,
             base_fontsize=BASE_FONTSIZE, linewidth=1.2, ax=ax)
+        ax.set_yticks(axes['yticks'])
         if difference:
             ax.axhline(0, color='#BFBFBF', linewidth=0.8, zorder=0)
     return draw
@@ -268,32 +275,47 @@ def difference_panel(panel):
     # Black bars, no row label: beside a difference wave the curve's sign gives the direction.
     sig = {k: dict(v, label='') for k, v in paper_sig_entries(panel).items()
            if v.get('kind') != 'chance'}
-    return panel['time_points'], {f'{abbreviate(a)} − {abbreviate(b)}': diff}, sig
+    # '25% S − 75% S' runs off the panel canvas; write it '25 − 75% S'
+    ma, mb = (re.fullmatch(r'(\d+)% (\w+)', abbreviate(lab)) for lab in (a, b))
+    label = (f'{ma[1]} − {mb[1]}% {ma[2]}' if ma and mb and ma[2] == mb[2]
+             else f'{abbreviate(a)} − {abbreviate(b)}')
+    return panel['time_points'], {label: diff}, sig
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--subject-set', default='good', help="the power and decoding runs' set: good or all24")
+    p.add_argument('--baseline', default=os.environ.get('BASELINE') or DEFAULT_BASELINE,
+                   choices=EPOCHS_ROOT_FILES,
+                   help=f'the epochs the power and decoding runs used (default $BASELINE, else {DEFAULT_BASELINE})')
+    p.add_argument('--subject-set', default='good',
+                   help="the power and decoding runs' subject set; must have jobs in DECODING_JOBS")
     p.add_argument('--power-design', default=PAPER_DESIGN, choices=POWER_CONDITIONS,
                    help=f'Fig 3 source (default {PAPER_DESIGN}): two_way = one pooled 4-cell run per term, '
                         'three_way = the 8-cell block-balanced runs, four_way = the 16-cell run')
     p.add_argument('--out', default=None,
-                   help='default dcc_scripts/vis/paper_panels for the paper design, paper_panels_<design> otherwise')
+                   help='default dcc_scripts/vis/paper_panels_<roi>_<baseline>, plus _<design> off the paper design')
     args = p.parse_args()
-    out = args.out or os.path.join(
-        DCC, 'vis', 'paper_panels' if args.power_design == PAPER_DESIGN else f'paper_panels_{args.power_design}')
+    if (args.baseline, args.subject_set) not in DECODING_JOBS:
+        p.error(f'no decoding jobs for {(args.baseline, args.subject_set)}; have {sorted(DECODING_JOBS)}')
+    # The decoding jobs belong to one baseline's epochs, so $EPOCHS_ROOT_FILE is
+    # not consulted here (unlike resolve_epochs_root_file).
+    epochs = EPOCHS_ROOT_FILES[args.baseline]
+    out_name = f'paper_panels_{ROI}_{args.baseline}'
+    if args.power_design != PAPER_DESIGN:
+        out_name += f'_{args.power_design}'
+    out = args.out or os.path.join(DCC, 'vis', out_name)
     conditions = POWER_CONDITIONS[args.power_design]
 
-    suffix = '' if args.subject_set == 'all24' else f'_subjects-{args.subject_set}'
-    n_subjects = 24 if args.subject_set == 'all24' else 23
-    power_dir = os.path.join(DCC, 'power', 'figs', EPOCHS, f'anova_within_roi{suffix}')
+    suffix = f'_subjects-{args.subject_set}'
+    n_subjects = 23   # the good set
+    power_dir = os.path.join(DCC, 'power', 'figs', epochs, f'anova_within_roi{suffix}')
     os.makedirs(out, exist_ok=True)
 
-    dec_dir = os.path.join(DCC, 'decoding', 'figs', EPOCHS + suffix)
+    dec_dir = os.path.join(DCC, 'decoding', 'figs', epochs + suffix)
     decoding_files, decoding_panels = {}, {}
-    for name, job in DECODING_JOBS[args.subject_set].items():
+    for name, job in DECODING_JOBS[(args.baseline, args.subject_set)].items():
         decoding_files[name] = glob.glob(os.path.join(dec_dir, f'*_MASTER_RESULTS_job{job}_*.pkl'))[0]
-        decoding_panels[name] = context_comparison_panel(load_master_results(decoding_files[name]), 'lpfc')
+        decoding_panels[name] = context_comparison_panel(load_master_results(decoding_files[name]), ROI)
     # One strip layout per figure, sized for its fullest panel: the main figure
     # (power and fig4) and the cross-effect supplement (sfig4).
     rows = {name: n_sig_rows(paper_sig_entries(panel)) for name, panel in decoding_panels.items()}
@@ -301,14 +323,17 @@ def main():
                for fig in ('fig4_', 'sfig4_')}
 
     power = [power_panel(power_dir, conditions[f'{c}_x_{p}'], (c, p), n_subjects) for _, (c, p) in POWER_PANELS]
-    power_ylim = common_power_ylim(power)
+    # y axes shared with the full-size power-trace figures (run_power_traces_dcc.py)
+    power_axes = POWER_TRACE_AXES[args.baseline]
     effects = [(times, effect_traces(traces), mask) for times, traces, mask in power]
-    effect_ylim = common_power_ylim(effects, symmetric=True)
+    extents = {'raw': check_power_ylim(power, power_axes['raw']['ylim'], 'raw traces'),
+               'difference': check_power_ylim(effects, power_axes['difference']['ylim'], 'difference waves')}
     written = []
     for (name, factors), raw, effect in zip(POWER_PANELS, power, effects):
-        written += save_panel_variants(draw_power(*raw, power_ylim, layouts['fig4_']), os.path.join(out, name))
+        written += save_panel_variants(draw_power(*raw, power_axes['raw'], layouts['fig4_']),
+                                       os.path.join(out, name))
         written += save_panel_variants(
-            draw_power(*effect, effect_ylim, layouts['fig4_'], ylabel=EFFECT_LABEL[factors[0]]),
+            draw_power(*effect, power_axes['difference'], layouts['fig4_'], ylabel=EFFECT_LABEL[factors[0]]),
             os.path.join(out, f'{name}_difference'))
 
     diffs = []
@@ -332,15 +357,16 @@ def main():
             os.path.join(out, name))
 
     with open(os.path.join(out, 'paper_panels_config.json'), 'w') as f:
-        json.dump(dict(subject_set=args.subject_set, power_design=args.power_design,
+        json.dump(dict(roi=ROI, baseline=args.baseline, epochs=epochs,
+                       subject_set=args.subject_set, power_design=args.power_design,
                        power_conditions=conditions, power_run=power_dir,
                        decoding_files=decoding_files, panel_mm=PANEL_MM, xlim=XLIM,
-                       power_ylim=list(map(float, power_ylim)),
-                       power_difference_ylim=list(map(float, effect_ylim)),
+                       power_axes=power_axes, power_data_extents=extents,
                        decoding_ylim=DECODING_YLIM,
                        difference_ylim=list(map(float, diff_ylim)), base_fontsize=BASE_FONTSIZE,
                        sig_layouts=layouts), f, indent=2)
-    print(f"wrote {len(written)} files to {out} (power y {power_ylim}, power difference y {effect_ylim}, difference y {diff_ylim})")
+    print(f"wrote {len(written)} files to {out} (power y {power_axes['raw']['ylim']}, "
+          f"power difference y {power_axes['difference']['ylim']}, decoding difference y {diff_ylim})")
 
 
 if __name__ == '__main__':

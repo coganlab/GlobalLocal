@@ -26,7 +26,9 @@ from src.analysis.utils.panel_layout import save_figure
 
 # ---- the look of every figure in this file ---------------------------------
 # Axis-label size (pt); ticks are 1 pt and legends 1.5 pt smaller (nature_style).
-FONT_SIZE = 7
+# 9.8 = 1.4 x 7 (2026-11-12): Figure 4 is placed at about 70 %, so this prints
+# at about 7 pt (labels) and 6 pt (ticks).
+FONT_SIZE = 9.8
 # Type-42 fonts keep the PDF's text editable in Illustrator.
 RC = {**nature_style(FONT_SIZE), 'pdf.fonttype': 42, 'ps.fonttype': 42}
 LW = 1.2                       # data lines (pt)
@@ -56,13 +58,19 @@ CELL_STYLE = {'incongruent-switch': (INK, LEVEL_LS['s']), 'incongruent-repeat': 
 PROP_COLOR = {prop: {'low': PROPORTION_COLORS[factor][25], 'high': PROPORTION_COLORS[factor][75]}
               for prop, factor in (('incProp', 'incongruentProportion'),
                                    ('switchProp', 'switchProportion'))}
+# Figure 4 assembly (2026-11-12, at FONT_SIZE 9.8): cosines,
+# trajectories_below, separation_changes_stacked and proportion_differences
+# are set so their tight-bbox PDFs come out at 7.75 x 2.25, 2.7 x 4.3,
+# 3.1 x 4.3 and 4.07 x 4.28 in (the Illustrator layout's slots); the figure
+# size differs from the PDF where labels hang outside the axes. Change the
+# font and these must be refitted.
 # Figure sizes in inches, at print size (Nature: 89 mm = 3.5 in single
 # column, 183 mm = 7.2 in double). Change these, not the font size, to fit a
 # panel into a layout.
-SIZES = dict(cosines=(3.4, 2.0), alignment=(3.4, 1.5), subspace_test=(7.2, 4.2),
-             trajectories=(5.2, 2.5), separations=(7.2, 1.8), separation_changes=(5.6, 1.8),
-             separation_change_panel=(2.4, 1.8), separation_changes_stacked=(2.4, 4.6),
-             proportion_trajectories=(4.6, 4.8), proportion_differences=(4.6, 4.8),
+SIZES = dict(cosines=(8.23, 2.28), alignment=(3.4, 1.5), subspace_test=(7.2, 4.2),
+             trajectories=(5.2, 2.5), trajectories_below=(2.5, 4.94), separations=(7.2, 1.8), separation_changes=(5.6, 1.8),
+             separation_change_panel=(2.4, 1.8), separation_changes_stacked=(1.89, 4.94),
+             proportion_trajectories=(4.6, 4.8), proportion_differences=(4.55, 4.68),
              proportion_change_vectors=(2.2, 2.2))
 # Display names: change a name here and every subspace figure follows. The
 # switch-type factor is called "task sequence"; its levels stay switch / repeat.
@@ -305,8 +313,9 @@ def plot_trajectories(traj, fractions, axes_summary, label, out_path, cells='cen
                       first='congruency', time_label=time_axis_label()):
     """The §4 figure for one axis window (main text). Left: the four condition
     means in the plane, time as the path (open circle = first window, arrow =
-    last). To its right, stacked: x(t) and y(t), with the participant-
-    bootstrap CI for centred cells (descriptive; no test).
+    last). To its right, stacked: x(t) and y(t), with the bootstrap CI for
+    centred cells (descriptive; no test). Also writes the same figure with
+    the strips below the plane, ``<stem>_below``.
 
     ``traj`` is the trajectories table with ``window_center`` merged in;
     ``fractions`` and ``axes_summary`` are accepted for callers and not drawn."""
@@ -315,10 +324,24 @@ def plot_trajectories(traj, fractions, axes_summary, label, out_path, cells='cen
     x_name, y_name = {'congruency': (c, f'{s} beyond\n{c}'),
                       'switch': (s, f'{c} beyond\n{s}'),
                       None: (c, s)}[first]
+    stem = _stem(out_path)
+    paths = []
+    # the x(t) and y(t) strips stacked to the right of the plane, then below it
+    layouts = ((stem, SIZES['trajectories'],
+                dict(nrows=1, ncols=2, width_ratios=[1.1, 1], wspace=0.45)),
+               (f'{stem}_below', SIZES['trajectories_below'],
+                dict(nrows=2, ncols=1, height_ratios=[2.6, 2], hspace=0.3)))
+    for out_stem, size, grid in layouts:
+        paths += _trajectory_figure(t_all, x_name, y_name, time_label, out_stem, size, grid)
+    return paths
+
+
+def _trajectory_figure(t_all, x_name, y_name, time_label, out_stem, size, grid):
+    """One `plot_trajectories` figure: the plane in the first cell of `grid`
+    (gridspec keywords), the x(t) and y(t) strips stacked in the second."""
     with plt.rc_context(RC):
-        fig = plt.figure(figsize=SIZES['trajectories'])
-        # the plane on the left, the x(t) and y(t) strips stacked to its right
-        outer = fig.add_gridspec(1, 2, width_ratios=[1.1, 1], wspace=0.45)
+        fig = plt.figure(figsize=size)
+        outer = fig.add_gridspec(**grid)
         strips = outer[1].subgridspec(2, 1, hspace=0.15)
         plane, xt = fig.add_subplot(outer[0]), fig.add_subplot(strips[0])
         yt = fig.add_subplot(strips[1], sharex=xt)
@@ -350,7 +373,7 @@ def plot_trajectories(traj, fractions, axes_summary, label, out_path, cells='cen
         fig.align_ylabels([xt, yt])
         plt.setp(xt.get_xticklabels(), visible=False)
         yt.set_xlabel(time_label)
-        return _save(fig, _stem(out_path))
+        return _save(fig, out_stem)
 
 
 def plot_block_separations(seps, cons, label, out_path, time_label=time_axis_label(),
@@ -463,7 +486,8 @@ def _changes_panel(ax, cons, name, own, other, time_label):
                 label=_PROP_LABEL[con])
     if shuffle is not None:
         shuffle.set_label('shuffle')                 # listed last, as in decoding
-    ax.set(xlabel=time_label, ylabel=f'Change in {name} separation,\n25% − 75% (z)')
+    # '25% − 75%' already says it is a change; the short label fits a stacked panel
+    ax.set(xlabel=time_label, ylabel=_sentence(f'{name} separation,\n25% − 75% (z)'))
     handles, labels = ax.get_legend_handles_labels()
     order = sorted(range(len(labels)), key=lambda i: labels[i] == 'shuffle')
     ax.legend([handles[i] for i in order], [labels[i] for i in order], loc='upper left')

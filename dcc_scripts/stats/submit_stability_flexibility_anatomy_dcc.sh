@@ -29,7 +29,9 @@ ROI=${ROI:-lpfc}
 # Only used by LABEL_SOURCE=a1 — the power_traces route reads finished runs.
 # ---------------------------------------------------------------------------
 # EPOCHS_ROOT_FILE="Stimulus_-1.0to1.5sec_0.5sec_within-1.0-0.0sec_base_decFactor_8_outliers_10_drop_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_ind_equal_var_False_nan_policy_omit"
-EPOCHS_ROOT_FILE="Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20"
+# EPOCHS_ROOT_FILE from BASELINE=fixed|random (default fixed); an explicit
+# EPOCHS_ROOT_FILE in the environment wins. See dcc_scripts/epochs_root.sh.
+source "$(dirname "${BASH_SOURCE[0]}")/../epochs_root.sh"
 
 # ---------------------------------------------------------------------------
 # Analysis window (seconds relative to stimulus onset) and electrode set.
@@ -73,7 +75,7 @@ SUBJECT_SET_SUFFIX=$(cd ../.. && python -c "from src.analysis.config.subjects im
 # anatomy job then writes to its own _rt_adjusted folder.
 RT_ADJUST_HG=${RT_ADJUST_HG:-0}
 RT_TAG=$([ "$RT_ADJUST_HG" = 1 ] && echo _rt_adjusted)
-SEG_RUN="/hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20/segregation_results/window_0.0to1.5s_${ELECTRODES}_${ROI}_proportion_cohens_d_fdr_bh_main_effects${RT_TAG}${SUBJECT_SET_SUFFIX}"
+SEG_RUN="/hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/${EPOCHS_ROOT_FILE}/segregation_results/window_0.0to1.5s_${ELECTRODES}_${ROI}_proportion_cohens_d_fdr_bh_main_effects${RT_TAG}${SUBJECT_SET_SUFFIX}"
 
 ARM=${ARM:-continuous}
 SCORES_CSV=${SCORES_CSV:-"$SEG_RUN/electrodes.csv"}

@@ -285,8 +285,8 @@ def main(args):
         df = make_synthetic_df(rho_true=args.synthetic_rho, effect_measure=EFFECT_MEASURE)
     else:
         print("DATA SOURCE: real epoched data")
-        from src.analysis.utils.general_utils import load_HG_ev1_rescaled_per_subject
-        subjects_epochs = load_HG_ev1_rescaled_per_subject(
+        from src.analysis.utils.general_utils import load_epochs_per_subject
+        subjects_epochs = load_epochs_per_subject(
             subjects=args.subjects, epochs_root_file=args.epochs_root_file,
             task=args.task, LAB_root=LAB_root, acc_trials_only=args.acc_trials_only)
         keep = resolve_electrodes_to_keep(args, LAB_root)

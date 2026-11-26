@@ -328,19 +328,32 @@ def test_rt_match_equalises_rt_and_random_keeps_its_trial_counts():
 # ---------------------------------------------------------------------------
 # cluster correction
 # ---------------------------------------------------------------------------
-def test_cluster_mass_finds_what_a_correlated_null_hides_from_run_length():
-    """Each null draw is one shuffle scored in every window, so a high draw is
-    high everywhere. Then the null's longest runs span all windows and A4's
-    run-length test can never pass; cluster mass still separates a real effect."""
+def test_shared_windows_judges_runs_by_length_like_the_decoding_test():
+    """A run above the null's pointwise threshold survives when it is longer
+    than the null's longest runs, as in the decoding figures' test; a lone
+    window above threshold is too short."""
     from src.analysis.decoding.accuracy_stats import \
         find_significant_clusters_of_series_vs_distribution_based_on_percentile as by_length
+    rng = np.random.default_rng(0)
+    null = 0.1 * rng.normal(size=(400, 12))                       # independent across windows
+    cross = np.where((np.arange(12) >= 3) & (np.arange(12) <= 8), 0.5, 0.0)
+    lone = np.where(np.arange(12) == 5, 0.5, 0.0)
+
+    assert np.flatnonzero(ca.shared_windows(cross, null)).tolist() == list(range(3, 9))
+    assert by_length(cross, null) == [(3, 8)]
+    assert not ca.shared_windows(lone, null).any()
+    assert not ca.shared_windows(np.zeros(12), null).any()
+
+
+def test_shared_windows_needs_null_draws_that_decorrelate_across_windows():
+    """Length's assumption: if each null draw were the same in every window, the
+    null's longest runs would span all windows and no real run could be longer.
+    The real nulls are far from this (docs/coding_axes.md §9)."""
     rng = np.random.default_rng(0)
     null = 0.1 * rng.normal(size=(400, 1)) * np.ones((1, 12))     # perfectly correlated
     cross = np.where((np.arange(12) >= 3) & (np.arange(12) <= 8), 0.5, 0.0)
 
-    assert np.flatnonzero(ca.shared_windows(cross, null)).tolist() == list(range(3, 9))
-    assert by_length(cross, null, None, n_cluster_perms=400, random_state=0) == []
-    assert not ca.shared_windows(np.zeros(12), null).any()
+    assert not ca.shared_windows(cross, null).any()
 
 
 # ---------------------------------------------------------------------------

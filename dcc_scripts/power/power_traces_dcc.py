@@ -431,13 +431,28 @@ def main(args):
                 )
             else:
                 interaction_results = None
+
+            # Bars for the trace figures, which otherwise get none in this mode:
+            # a one-factor design's main effect goes on its condition traces, and
+            # a design's single interaction goes on the difference waves (the
+            # subtraction pairs are that interaction's two simple effects).
+            for roi, by_effect in anova_cluster_results.items():
+                if len(anova_factors) == 1:
+                    significant_clusters[roi] = by_effect[f'C({anova_factors[0]})']['sample_mask']
+                if interaction_results and len(anova_interactions) == 1:
+                    info = interaction_results.get(roi, {}).get(anova_interactions[0]['name'])
+                    if info is not None:
+                        interaction_clusters[roi] = info['mask']
             within_elec_summary = None
             within_elec_skipped = None
 
         else:   # 'electrode'
             print(f"\nRunning within-electrode ANOVA cluster correction across "
                   f"{len(rois)} ROI(s) with {args.n_perm} permutations")
-            run_label = conditions_save_name   # filenames inside the run dir
+            # The run dir holds summary.csv and sig_electrodes_*.json, with the
+            # BH-FDR taken across the ROI's electrodes, so runs on different ROI
+            # definitions must not share it (same tag as the metadata json).
+            run_label = f'{conditions_save_name}_{"-".join(rois)}'
             (anova_cluster_results, window_centers,
              within_elec_summary, within_elec_skipped) = \
                 run_within_electrode_windowed_anova_cluster_correction(
@@ -498,7 +513,9 @@ def main(args):
     plot_power_traces_for_all_rois(
         evks_dict_elecs, rois, condition_names, conditions_save_name, plot_params,
         args.window_size, args.sampling_rate,
-        significant_clusters=significant_clusters or None,
+        # A one-factor design shows its main effect; a 2x2 (lwpc/lwps) shows
+        # its interaction, the effect those four traces are plotted to show.
+        significant_clusters=significant_clusters or interaction_clusters or None,
         save_dir=save_dir,
         error_type='sem',
         plot_style=args.plot_style,
@@ -534,7 +551,9 @@ def main(args):
                 window_size=args.window_size, sampling_rate=args.sampling_rate,
                 significant_clusters=interaction_clusters or None,
                 error_type='sem',
-                plot_style=args.plot_style,
+                # Difference waves are smaller than the raw traces, so the entry
+                # point may give them their own limits; absent that, same style.
+                plot_style=getattr(args, 'subtraction_plot_style', None) or args.plot_style,
                 save_name_suffix=elec_string_to_add_to_filename,
             )
         else:
@@ -659,7 +678,8 @@ def main(args):
         ] if anova_interactions else [],
         # Every entry-point setting (subjects, electrodes, n_perm, thresholds,
         # windows, ...), so the file records what produced the outputs beside it.
-        'run_parameters': {k: v for k, v in vars(args).items() if k != 'plot_style'},
+        'run_parameters': {k: v for k, v in vars(args).items()
+                           if k not in ('plot_style', 'subtraction_plot_style')},
     }
     # One file per condition set and ROI set: runs of the same conditions on
     # other ROIs share save_dir and would otherwise overwrite it.

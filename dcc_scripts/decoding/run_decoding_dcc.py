@@ -46,6 +46,7 @@ from src.analysis.config import experiment_conditions
 from src.analysis.config.condition_registry import get_conditions_obj, get_balance_strata
 from src.analysis.utils.anova_label_selection import anova_label_run_slug
 from src.analysis.config.subjects import resolve_subject_set
+from src.analysis.config.epochs import resolve_epochs_root_file
 # ============================================================================
 # ANALYSIS PARAMETERS
 # ============================================================================
@@ -109,7 +110,7 @@ STEP_SIZE = 16    # Step size in samples (e.g., 16 samples = 62.5 ms at 256 Hz)
 SAMPLING_RATE = 256 # Sampling rate of the data in Hz
 FIRST_TIME_POINT = -1.5 # The time in seconds of the first sample in the epoch
 TAILS = 1 # 1 for one-tailed (e.g., accuracy > chance), 2 for two-tailed
-N_SHUFFLE_PERMS = 50 # how many times to shuffle labels and train decoder to make chance decoding results - this iterates over splits, so end up with N_SHUFFLE_PERMS * N_SPLITS for number of folds
+N_SHUFFLE_PERMS = 200 # label-shuffled refits per bootstrap, each a full N_SPLITS-fold CV with fresh shuffles per fold. x BOOTSTRAPS (5) = 1000 null traces, the paper's permutation count (50 before 2026-11-25)
 
 # whether to do stats across fold, repeat, or bootstrap
 UNIT_OF_ANALYSIS='repeat'
@@ -120,7 +121,7 @@ FOLDS_AS_SAMPLES = True if UNIT_OF_ANALYSIS == 'fold' else False
 # percentile stats parameters
 PERCENTILE=95
 CLUSTER_PERCENTILE=95
-N_CLUSTER_PERMS=100 # how many times to shuffle accuracies between chance and true to do cluster correction
+N_CLUSTER_PERMS=100 # permutations of the A-vs-B context t-test only; the true-vs-shuffle test holds out every shuffle trace once (docs/decoding.md §2.3)
 
 # additional parameters for permutation cluster stats
 STAT_FUNC_CHOICE = 'ttest' # 'ttest_ind', 'ttest_rel', 'mean_diff', or 'ttest' (the ieeg pipelines version)
@@ -160,9 +161,8 @@ CONDITION_LABEL = CONDITION_NAME  # pass this into args for output path naming
 BALANCE_STRATA = get_balance_strata(CONDITION_NAME)
 
 # Epochs file selection
-EPOCHS_ROOT_FILE = os.environ.get(
-    'EPOCHS_ROOT_FILE',
-    "Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20")
+# $EPOCHS_ROOT_FILE, else $BASELINE (fixed | random; src/analysis/config/epochs.py)
+EPOCHS_ROOT_FILE = resolve_epochs_root_file()
 
 # EPOCHS_ROOT_FILE="Stimulus_-1.0to1.5sec_0.5sec_within-1.0-0.0sec_base_decFactor_8_outliers_10_drop_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_ind_equal_var_False_nan_policy_omit"
 # EPOCHS_ROOT_FILE = "Stimulus_-1.0to1.5sec_0.5sec_within-1.0-0.0sec_base_decFactor_8_outliers_10_none_thresh_perc_5.0_70.0-150.0_Hz_padLength_0.5s_stat_func_ttest_ind_equal_var_False_nan_policy_omit"
@@ -391,7 +391,9 @@ FEATURE_MODE = os.environ.get('FEATURE_MODE', 'channels_x_time')
 # pseudo-trial draws; they are cheap here, so more than BOOTSTRAPS.
 # WINDOW_MEAN_CURVE_SUBSETS random subsets per electrode count and bootstrap for
 # the accuracy-by-electrode-count curve (0 skips it). WINDOW_MEAN_N_PERM=0 skips
-# the tests, e.g. to add the curve to a finished run.
+# the tests, e.g. to add the curve to a finished run. With ANOVA_LABELS_CSV set,
+# its ANOVA_LABEL_EFFECT selection (e.g. union) is decoded as a fourth group,
+# 'univariate'.
 WINDOW_MEAN_GROUPS = _env_bool('WINDOW_MEAN_GROUPS', False)
 WINDOW_MEAN_TMIN = float(os.environ.get('WINDOW_MEAN_TMIN', 0.0))
 WINDOW_MEAN_TMAX = float(os.environ.get('WINDOW_MEAN_TMAX', 1.5))
@@ -401,6 +403,17 @@ WINDOW_MEAN_N_MATCH = (int(os.environ['WINDOW_MEAN_N_MATCH'])
                        if os.environ.get('WINDOW_MEAN_N_MATCH') else None)
 WINDOW_MEAN_MATCH_ELECTRODES = _env_bool('WINDOW_MEAN_MATCH_ELECTRODES', True)
 WINDOW_MEAN_CURVE_SUBSETS = int(os.environ.get('WINDOW_MEAN_CURVE_SUBSETS', 10))
+
+# --- Block-permutation test of the context comparison (docs/decoding.md §2.5) ---
+# Replaces the battery: the true decode of the set's two context comparisons is
+# repeated with each participant's block labels permuted. A SLURM array: task k
+# runs permutations k * BLOCK_PERM_COUNT .. (k + 1) * BLOCK_PERM_COUNT - 1 (task 0
+# also the real labels); BLOCK_PERM_COMBINE=1 then reads every task's chunk and
+# writes the test. submit_block_permutation_dcc.sh submits both.
+BLOCK_PERMUTATION = _env_bool('BLOCK_PERMUTATION', False)
+BLOCK_PERM_COUNT = int(os.environ.get('BLOCK_PERM_COUNT', 20))
+BLOCK_PERM_TASK = int(os.environ.get('SLURM_ARRAY_TASK_ID', 0))
+BLOCK_PERM_COMBINE = _env_bool('BLOCK_PERM_COMBINE', False)
 
 # --- Electrode sets from a score-selection file (docs/decoding.md §3.7) ---------
 # score_electrode_selection_dcc.py's score_selection.json: the battery runs once
@@ -531,6 +544,10 @@ def run_analysis():
         window_mean_n_match=WINDOW_MEAN_N_MATCH,
         window_mean_match_electrodes=WINDOW_MEAN_MATCH_ELECTRODES,
         window_mean_curve_subsets=WINDOW_MEAN_CURVE_SUBSETS,
+        block_permutation=BLOCK_PERMUTATION,
+        block_perm_count=BLOCK_PERM_COUNT,
+        block_perm_task=BLOCK_PERM_TASK,
+        block_perm_combine=BLOCK_PERM_COMBINE,
         electrode_sets_json=ELECTRODE_SETS_JSON,
         electrode_sets=ELECTRODE_SETS,
         # cluster_tails=CLUSTER_TAILS,
@@ -588,6 +605,11 @@ def run_analysis():
              + f"; curve: {WINDOW_MEAN_CURVE_SUBSETS or 'off'}"
              + (" subsets per count" if WINDOW_MEAN_CURVE_SUBSETS else "")
              if WINDOW_MEAN_GROUPS else ""))
+    print(f"Block permutation:             {BLOCK_PERMUTATION}"
+          + ((" (combine)" if BLOCK_PERM_COMBINE else
+              f" (task {BLOCK_PERM_TASK}: permutations {BLOCK_PERM_TASK * BLOCK_PERM_COUNT}"
+              f"..{(BLOCK_PERM_TASK + 1) * BLOCK_PERM_COUNT - 1})")
+             if BLOCK_PERMUTATION else ""))
     print(f"Score-selected electrode sets: {ELECTRODE_SETS_JSON or 'off'}"
           + (f" (sets: {ELECTRODE_SETS or 'all'})" if ELECTRODE_SETS_JSON else ""))
     print(f"Explained variance: {EXPLAINED_VARIANCE}")
@@ -618,7 +640,8 @@ def run_analysis():
     print("Percentile Statistical Parameters:")
     print(f"  Percentile: {PERCENTILE}")
     print(f"  Cluster Percentile: {CLUSTER_PERCENTILE}")
-    print(f"  N Cluster Perms: {N_CLUSTER_PERMS}")
+    print(f"  Cluster null: every shuffle trace held out once (leave-one-out)")
+    print(f"  N Cluster Perms (A-vs-B t-test only): {N_CLUSTER_PERMS}")
     print("=" * 70)
     print("=" * 70)
     

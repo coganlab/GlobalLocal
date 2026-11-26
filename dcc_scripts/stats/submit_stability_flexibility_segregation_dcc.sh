@@ -11,19 +11,21 @@
 # ---------------------------------------------------------------------------
 # EPOCHS_ROOT_FILE="Stimulus_-1.0to1.5sec_0.5sec_within-1.0-0.0sec_base_decFactor_8_outliers_10_drop_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_ind_equal_var_False_nan_policy_omit"
 # EPOCHS_ROOT_FILE="Stimulus_-1.0to1.5sec_0.5sec_within-1.0-0.0sec_base_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20"
-EPOCHS_ROOT_FILE="Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20"
+# EPOCHS_ROOT_FILE from BASELINE=fixed|random (default fixed); an explicit
+# EPOCHS_ROOT_FILE in the environment wins. See dcc_scripts/epochs_root.sh.
+source "$(dirname "${BASH_SOURCE[0]}")/../epochs_root.sh"
 
 # ---------------------------------------------------------------------------
 # Analysis window (seconds relative to stimulus onset) and electrode set.
 # ---------------------------------------------------------------------------
 WINDOW_TMIN=0.0
 WINDOW_TMAX=1.5
-ELECTRODES=${ELECTRODES:-all}   # 'all' or 'sig'
+ELECTRODES=${ELECTRODES:-sig}   # 'all' or 'sig'
 # NOTE: sbatch --export separates VAR=VALUE pairs with commas, so a
 # comma-containing value cannot be passed in that list -- it would be truncated
 # at the first comma. ROIS is therefore `export`ed here and reaches the job
 # through --export=ALL instead.
-export ROIS=${ROIS:-dlpfc} # comma-separated config ROI names, or 'all'
+export ROIS=${ROIS:-lpfc_no_insula} # comma-separated config ROI names, or 'all'
 
 # Data source: 'real' loads epoched data; 'synthetic' validates the pipeline.
 DATA_SOURCE=${DATA_SOURCE:-real}

@@ -24,6 +24,7 @@ passband=${15}
 filter_method=${16}
 method=${17}
 fir_design=${18}
+sig_test_measure=${19:-power}
 
 # can't pass in stat_func because it's a function, sadly...manually set this in make_epoched_data_dcc.py
 
@@ -50,4 +51,5 @@ python /hpc/home/$USER/coganlab/$USER/GlobalLocal/src/analysis/preproc/make_epoc
     --passband ${passband} \
     --filter_method "${filter_method}" \
     --method "${method}" \
-    --fir_design "${fir_design}"
+    --fir_design "${fir_design}" \
+    --sig_test_measure "${sig_test_measure}"

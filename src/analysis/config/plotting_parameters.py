@@ -12,7 +12,10 @@ PROPORTION_COLORS = {
 # dark olive (the two differ in lightness, so they stay apart for colour-blind
 # readers and stay clear of the proportion and cross / ceiling colours), the
 # non-significant rest in grey.
-ELECTRODE_SET_COLORS = {'sig': '#F0E442', 'all': '#857300', 'nonsig': '#999999'}
+# univariate (congruency and/or switch-type main-effect electrodes): Wong reddish
+# purple, between the red congruency and blue switch-type brain-plot colours.
+ELECTRODE_SET_COLORS = {'sig': '#F0E442', 'all': '#857300', 'nonsig': '#999999',
+                        'univariate': '#CC79A7'}
 
 plotting_parameters = {
     'Stimulus': {
@@ -300,6 +303,25 @@ plotting_parameters = {
 # text size.
 TRACE_FIGURE_STYLE = {'figsize': (12, 8), 'axis_font_size': 38, 'tick_font_size': 28,
                       'x_label': 'Time from stimulus onset (s)'}
+
+# Fig 3 power-trace y axes (z), by baseline (src/analysis/config/epochs.py),
+# shared by the full-size figures (run_power_traces_dcc.py) and the paper
+# panels (paper_panels.py). 'raw' = the condition traces; 'difference' = the
+# per-block effect (i - c or s - r), which carries the interaction bar.
+# lpfc_no_insula sig electrodes, mean + SEM: raw peaks 0.34 fixed, 0.41 random;
+# difference waves -0.05 to 0.17 fixed, -0.07 to 0.19 random (one range for
+# both). sig_cluster_height (data units, inside ylim, above the traces) places
+# the bar in the full-size figures only; the paper panels draw it above the axes.
+POWER_TRACE_AXES = {
+    'fixed': {'raw': {'ylim': (-0.1, 0.4), 'yticks': [-0.1, 0, 0.1, 0.2, 0.3, 0.4],
+                      'sig_cluster_height': 0.38},
+              'difference': {'ylim': (-0.1, 0.25), 'yticks': [-0.1, 0, 0.1, 0.2],
+                             'sig_cluster_height': 0.22}},
+    'random': {'raw': {'ylim': (-0.1, 0.5), 'yticks': [-0.1, 0, 0.1, 0.2, 0.3, 0.4],
+                       'sig_cluster_height': 0.46},
+               'difference': {'ylim': (-0.1, 0.25), 'yticks': [-0.1, 0, 0.1, 0.2],
+                              'sig_cluster_height': 0.22}},
+}
 
 # Reference lines (stimulus onset at t = 0, zero power) in every trace figure.
 REFERENCE_LINE_STYLE = {'color': 'black', 'linestyle': ':', 'alpha': 0.5}

@@ -27,20 +27,24 @@ def compute_accuracies(cm_true, cm_shuffle):
     cm_true : numpy.ndarray
         Confusion matrices for true labels.
         Expected shape: (n_windows, n_repeats or n_folds, n_classes, n_classes).
-    cm_shuffle : numpy.ndarray
+    cm_shuffle : numpy.ndarray or None
         Confusion matrices for shuffled labels.
         Expected shape: (n_windows, n_perm or n_folds, n_classes, n_classes).
+        None when the shuffled-label decode was skipped.
 
     Returns
     -------
-    tuple of (numpy.ndarray, numpy.ndarray)
+    tuple of (numpy.ndarray, numpy.ndarray or None)
         - accuracies_true : numpy.ndarray
             Accuracies for true labels. Shape: (n_windows, n_repeats or n_folds).
-        - accuracies_shuffle : numpy.ndarray
+        - accuracies_shuffle : numpy.ndarray or None
             Accuracies for shuffled labels. Shape: (n_windows, n_perm or n_folds).
+            None when `cm_shuffle` is None.
     """
     n_windows = cm_true.shape[0]
     n_repeats = cm_true.shape[1]
+    if cm_shuffle is None:
+        return np.trace(cm_true, axis1=-2, axis2=-1) / cm_true.sum(axis=(-2, -1)), None
     n_perm = cm_shuffle.shape[1]
 
     accuracies_true = np.zeros((n_windows, n_repeats))
@@ -245,59 +249,63 @@ def make_pooled_shuffle_distribution(
 
 
 def find_significant_clusters_of_series_vs_distribution_based_on_percentile(
-    series, distribution, time_points,
-    percentile=95,
-    cluster_percentile=95, n_cluster_perms=1000,
-    random_state=None
+    series, distribution, time_points=None,
+    percentile=95, cluster_percentile=95,
 ):
     """
-    Find significant clusters of a single time-series (i.e., mean true decoding accuracies over time) vs. a distribution of time-series (i.e., distribution of shuffled label decoding accuracies over time).
-    Check if min_cluster_size is necessary! I think any two consecutive significant time points should be counted as a cluster.
-    
+    Runs of windows where one series (e.g. the mean true decoding accuracy) is
+    above a null distribution of series (e.g. shuffled-label accuracies),
+    cluster-corrected over windows by run length.
+
+    1. A window is a candidate when `series` is above the null's `percentile`
+       at that window.
+    2. Each run of consecutive candidate windows is a cluster; its size is its
+       length in windows.
+    3. The null of the longest run: every null series is held out once and
+       scored against the `percentile` of the OTHER null series
+       (`get_max_perm_cluster_lengths_based_on_percentile`).
+    4. A cluster survives if it is longer than the `cluster_percentile` of those
+       longest runs.
+
+    Every null series is used exactly once, so the answer has no random draws
+    and needs no seed. Until 2026-11-25 step 3 drew 100 null series at random
+    with replacement, which used only ~1/3 of a 250-trace null. This is the rule
+    of every time-resolved test in the paper: `coding_axes.shared_windows` calls
+    it. With a single window there is nothing to cluster, and it is the
+    pointwise test.
+
     Parameters
     ----------
-    series : np.ndarray
-        Shape: (1, indices) - A series of values, of length indices (make this 2D though so can compare with the distribution). Example is a time series of the mean true decoding accuracies.
-    distribution : np.ndarray
-        Shape: (n, indices) - 2D distribution of series. Example is a distribution of shuffled decoding accuracies. TIMES MUST MATCH BETWEEN THE SERIES AND THE DISTRIBUTION.
-    significant_percentile : float
-        Percentile of the distribution that a value from the series must be to be classified as significant (before cluster correction). For example, a true decoding accuracy timepoint must be in the 95th percentile of the shuffled decoding accuracy distribution.
+    series : np.ndarray, shape (n_windows,) or (1, n_windows)
+        The series to test. A NaN window is never a candidate, so it ends a run.
+    distribution : np.ndarray, shape (n_null, n_windows), n_null >= 2
+        The null series, on the same windows as `series`.
+    time_points : unused
+        Kept so existing calls keep working.
+    percentile : float
+        Pointwise threshold, as a percentile (0-100) of the null at each window.
     cluster_percentile : float
-        Percentile of the cluster size distribution that a significant cluster must be to survive cluster correction. For example, if a cluster's size is in the 95th percentile of all cluster sizes.
-    n_cluster_perms : int
-        Number of permutations to be done to form a null distribution of "significant" cluster sizes.
-         
+        Percentile (0-100) of the null's longest runs that a cluster's length
+        must exceed.
+
     Returns
     -------
-    significant_clusters : list of tuples
-        List of (start_idx, end_idx) for significant clusters of consecutive values in the series that are greater than the significant percentile of the distribution.
+    list of (start_idx, end_idx)
+        Inclusive window indices of each surviving cluster.
     """
-    
-    rng = np.random.RandomState(random_state)
-    times = len(series)
-    
-    # Step 1: Find the percentile threshold values for the distribution
-    pointwise_distribution_threshold = np.percentile(distribution, percentile, axis=0)
-    
-    # Step 2: Find true significant clusters in which consecutive points in the series are above the percentile threshold values of the distribution
-    true_sig_mask = (series > pointwise_distribution_threshold).squeeze()
-    true_clusters = find_contiguous_clusters(true_sig_mask)
-    
-    # Step 3: Find true cluster lengths (in time, this is what we'll use as our measure of cluster size)
-    true_cluster_lengths = find_cluster_lengths(true_clusters)
-    
-    # Step 4: Make null distribution of maximum cluster lengths
-    max_perm_cluster_lengths = get_max_perm_cluster_lengths_based_on_percentile(n_cluster_perms, distribution, percentile, random_state)
+    series = np.asarray(series, dtype=float).reshape(-1)
+    distribution = np.asarray(distribution, dtype=float)
 
-    # Step 5: Apply cluster correction such that true cluster lengths must be greater than cluster_percentile of the maximum cluster sizes across permutations to survive
-    max_perm_cluster_lengths_threshold = np.percentile(max_perm_cluster_lengths, cluster_percentile)
-    significant_clusters = []
-    
-    for true_cluster, true_cluster_length in zip(true_clusters, true_cluster_lengths):
-        if true_cluster_length > max_perm_cluster_lengths_threshold:
-            significant_clusters.append(true_cluster)
-    
-    return significant_clusters
+    threshold = np.percentile(distribution, percentile, axis=0)
+    clusters = find_contiguous_clusters(series > threshold)
+    if len(series) == 1:
+        return clusters
+
+    critical_length = np.percentile(
+        get_max_perm_cluster_lengths_based_on_percentile(distribution, percentile),
+        cluster_percentile)
+    return [cluster for cluster, length in zip(clusters, find_cluster_lengths(clusters))
+            if length > critical_length]
 
 
 def find_cluster_lengths(clusters: list[tuple[int, int]]) -> list[int]:
@@ -328,66 +336,40 @@ def find_cluster_lengths(clusters: list[tuple[int, int]]) -> list[int]:
 
 
 def get_max_perm_cluster_lengths_based_on_percentile(
-    n_cluster_perms: int, 
-    distribution: np.ndarray, 
-    percentile: float, 
-    random_state: int = None
-    ) -> list[int]:
+    distribution: np.ndarray,
+    percentile: float,
+) -> list[int]:
     '''
-    Builds a null distribution of maximum cluster lengths.
-    
-    This function performs permutations to create a distribution of the max cluster size expected by chance. In each permutation, it:
-    1. Randomly selects one time-series form the null 'distribution'.
-    2. Uses the remaining series to calculate a pointwise percentile threshold.
-    3. Finds clusters where the selected series exceeds this threshold.
-    4. Records the length of the largest cluster found.
-    
-    The resulting list of maximum lengths can be used to determine a
-    significance threshold for cluster-based permutation testing.
-    
+    The null distribution of the longest run, leave-one-out.
+
+    Each null series in turn is held out and scored against the pointwise
+    `percentile` of the other series; its longest run of windows above that
+    threshold (0 if none) is one value of the null. Every series is held out
+    exactly once, so there is no seed.
+
     Parameters
     ----------
-    n_cluster_perms : int
-        The number of permutations to run to build the null distribution.
-    distribution : np.ndarray
-        A 2D array of shape (n, time) representing the null distribution (e.g., from shuffled-label decoding)
+    distribution : np.ndarray, shape (n_null, n_windows), n_null >= 2
+        The null series (e.g. shuffled-label decoding accuracies).
     percentile : float
-        The percentile (0-100) used to define pointwise significance when forming clusters within each permutation.
-    random_state : int, optional
-        Seed for the random number generator for reproducibility.
-    
+        Pointwise threshold (0-100), the same one the real series is tested at.
+
     Returns
     -------
     list[int]
-        A list containing the maximum cluster length found in each permutation.
-        The length of this list is equal to 'n_cluster_perms'.
+        One longest-run length (in windows) per null series, in row order.
     '''
-    rng = np.random.RandomState(random_state)
-    max_perm_cluster_lengths = []
-    for _ in range(n_cluster_perms):
-        # randomly select one row of the distribution to act as a series for this permutation
-        perm_row_idx = rng.randint(0, distribution.shape[0])
-        perm_series = distribution[perm_row_idx, :]
-        
-        # use remaining rows as the null distribution
-        remaining_rows = np.delete(distribution, perm_row_idx, axis=0)
-        perm_threshold = np.percentile(remaining_rows, percentile, axis=0)
-        
-        # find clusters in this permutation
-        perm_sig_mask = (perm_series > perm_threshold).squeeze()
-        perm_clusters = find_contiguous_clusters(perm_sig_mask)
-        
-        # find maximum cluster length for this permutation and add it to the list of maximum cluster lengths for all permutations
-        perm_cluster_lengths = find_cluster_lengths(perm_clusters)
-        
-        if perm_cluster_lengths:
-            max_perm_cluster_length = max(perm_cluster_lengths)
-        else:
-            max_perm_cluster_length = 0 # no clusters found, so max length is 0
-            
-        max_perm_cluster_lengths.append(max_perm_cluster_length)
-        
-    return max_perm_cluster_lengths
+    distribution = np.asarray(distribution, dtype=float)
+    if distribution.ndim != 2 or distribution.shape[0] < 2:
+        raise ValueError(
+            "need a 2-D null with at least two series to hold one out; got shape "
+            f"{distribution.shape}")
+    longest_runs = []
+    for i, held_out in enumerate(distribution):
+        others_threshold = np.percentile(np.delete(distribution, i, axis=0), percentile, axis=0)
+        runs = find_contiguous_clusters(held_out > others_threshold)
+        longest_runs.append(max(find_cluster_lengths(runs), default=0))
+    return longest_runs
 
 
 def compute_pooled_bootstrap_statistics(
@@ -395,10 +377,8 @@ def compute_pooled_bootstrap_statistics(
     n_bootstraps,
     condition_comparisons, 
     rois,
-    percentile=95, 
+    percentile=95,
     cluster_percentile=95,
-    n_cluster_perms=1000, 
-    random_state=42, 
     unit_of_analysis='bootstrap'
 ):
     """
@@ -417,11 +397,9 @@ def compute_pooled_bootstrap_statistics(
     percentile : float
         Percentile threshold for pointwise significance
     cluster_percentile : float
-        Percentile threshold for cluster-level correction
-    n_cluster_perms : int
-        Number of permutations for cluster correction
-    random_state : int
-        Random seed for reproducibility
+        Percentile threshold for cluster-level correction (each shuffle trace
+        held out once; see
+        `find_significant_clusters_of_series_vs_distribution_based_on_percentile`)
     unit_of_analysis : str
         'bootstrap': Average within each bootstrap (across repeats/folds)
         'repeat': Each repeat is a sample (average across folds only)
@@ -502,8 +480,6 @@ def compute_pooled_bootstrap_statistics(
                 time_points=time_window_centers,
                 percentile=percentile,
                 cluster_percentile=cluster_percentile,
-                n_cluster_perms=n_cluster_perms,
-                random_state=random_state
             )
             
             # Convert cluster indices to boolean mask

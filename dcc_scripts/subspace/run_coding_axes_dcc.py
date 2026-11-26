@@ -112,10 +112,11 @@ N_PERM = int(os.environ.get('N_PERM', '1000'))              # shuffles per facto
 N_NULL_SPLITS = int(os.environ.get('N_NULL_SPLITS', '20'))  # split halves per shuffle
 N_BOOT = int(os.environ.get('N_BOOT', '2000'))              # bootstrap resamples
 # BOOT_UNIT: what the bootstrap resamples. 'electrode' (default): electrodes
-# within participant, the unit of the paper's other analyses; 'participant':
-# whole participants (utils/resampling.py). Folders of electrode runs end
-# '_bootelectrode', so they are not mistaken for the earlier runs, which
-# resampled participants and have no suffix.
+# within participant, the paper's main-text unit, as for the power traces and
+# the anatomy; 'participant': whole participants (utils/resampling.py), wider
+# intervals, kept for the supplement or a reviewer (decided 2026-11-13).
+# Folders of electrode runs end '_bootelectrode'; participant runs have no
+# suffix.
 BOOT_UNIT = os.environ.get('BOOT_UNIT', 'electrode').strip().lower()
 # The shuffled-blocks null of the §6 block contrasts and proportion changes
 # (`coding_trajectories.block_null`): N_BLOCK_PERM draws of N_BLOCK_NULL_SPLITS
@@ -153,10 +154,12 @@ SAVE_DIR = os.path.join(current_script_dir, 'results', _tag, 'coding_axes',
                         + ('_remove_mean' if REMOVE_MEAN else '')
                         + {'none': '', 'adjust': '_rt_adjust'}.get(
                             RT_CONTROL, f'_rt_{RT_CONTROL}{RT_MATCH_BINS}')
-                        # only when the block null's splits differ from the
-                        # default 20, so earlier runs keep their folder names
+                        # named unless it is the original 500 x 20, so earlier
+                        # runs keep their folder names and a 1000-permutation
+                        # rerun (2026-11-25) cannot overwrite a 500 one
                         + (f'_blocknull{N_BLOCK_PERM}x{N_BLOCK_NULL_SPLITS}'
-                           if N_BLOCK_PERM and N_BLOCK_NULL_SPLITS != 20 else '')
+                           if N_BLOCK_PERM and (N_BLOCK_PERM, N_BLOCK_NULL_SPLITS) != (500, 20)
+                           else '')
                         # electrode runs only (earlier runs were participant runs)
                         + ('' if BOOT_UNIT == 'participant' else f'_boot{BOOT_UNIT}')
                         + SUBJECT_SET_SUFFIX)

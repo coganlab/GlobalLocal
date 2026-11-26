@@ -70,11 +70,17 @@ def run_pooled_shuffle_for_roi(roi, roi_labeled_arrays, strings_to_find, args, r
         feature_mode=getattr(args, 'feature_mode', 'channels_x_time')
     )
     
-def process_bootstrap(bootstrap_idx, subjects_mne_objects, args, rois, condition_names, electrodes, condition_comparisons, save_dir):
+def process_bootstrap(bootstrap_idx, subjects_mne_objects, args, rois, condition_names, electrodes, condition_comparisons, save_dir, shuffles=True):
     """
     Generates and processes a single bootstrap sample for decoding.
     This function is designed to be called in parallel by joblib.
     This is meant to be called in decoding_dcc.py.
+
+    ``shuffles=False`` runs only the true-label decode of each comparison: no
+    time-averaged confusion matrices, no shuffled-label decodes (their
+    accuracies are None) and no pooled shuffles. The block permutation
+    (block_permutation.py) uses it to repeat the decode under permuted block
+    labels. ``save_dir`` may then be None.
     """
     # use a unique random state for each bootstrap to ensure independent and reproducible results
     bootstrap_random_state = args.random_state + bootstrap_idx if args.random_state is not None else None
@@ -126,11 +132,12 @@ def process_bootstrap(bootstrap_idx, subjects_mne_objects, args, rois, condition
         
     # Main code
     # Directory to save confusion matrices
-    cm_save_dir = os.path.join(save_dir, "confusion_matrices")
-    os.makedirs(cm_save_dir, exist_ok=True)
-    
+    if save_dir is not None:
+        cm_save_dir = os.path.join(save_dir, "confusion_matrices")
+        os.makedirs(cm_save_dir, exist_ok=True)
+
     # --- 1. Calculate Time-Averaged CMs (using raw counts) ---
-    for condition_comparison, strings_to_find in condition_comparisons.items():
+    for condition_comparison, strings_to_find in (condition_comparisons.items() if shuffles else []):
         results_for_this_bootstrap['time_averaged_cms'][condition_comparison] = {}
         for roi in rois:
             # Get the 'cats' dictionary for this ROI - pass through balance_strata and bootstrap_random_state 
@@ -181,7 +188,7 @@ def process_bootstrap(bootstrap_idx, subjects_mne_objects, args, rois, condition
             random_state=bootstrap_random_state,
             window_size=args.window_size,
             step_size=args.step_size,
-            n_perm=args.n_shuffle_perms,
+            n_perm=args.n_shuffle_perms if shuffles else 0,
             sampling_rate=args.sampling_rate,
             first_time_point=-1,
             folds_as_samples=args.folds_as_samples,
@@ -189,15 +196,16 @@ def process_bootstrap(bootstrap_idx, subjects_mne_objects, args, rois, condition
         )
         
         # Now compute accuracies and perform time permutation cluster test
-        condition_save_dir = os.path.join(save_dir, f"{condition_comparison}")
-        os.makedirs(condition_save_dir, exist_ok=True)
+        if save_dir is not None:
+            condition_save_dir = os.path.join(save_dir, f"{condition_comparison}")
+            os.makedirs(condition_save_dir, exist_ok=True)
 
         for roi in rois:
             results_for_this_bootstrap['time_window_results'][condition_comparison][roi] = {}
             results_for_this_bootstrap['time_window_results'][condition_comparison][roi]['strings_to_find'] = strings_to_find
 
             cm_true = cm_true_per_roi[roi]['cm_true']
-            cm_shuffle = cm_shuffle_per_roi[roi]['cm_shuffle']
+            cm_shuffle = cm_shuffle_per_roi[roi]['cm_shuffle']   # None without shuffles
             time_window_centers = cm_true_per_roi[roi]['time_window_centers']
             window_size = cm_true_per_roi[roi]['window_size']
             step_size = cm_true_per_roi[roi]['step_size']
@@ -214,7 +222,8 @@ def process_bootstrap(bootstrap_idx, subjects_mne_objects, args, rois, condition
 
             # find average accuracies, either across folds or repeats/perms, depending on whether folds_as_samples is set to true or not
             mean_accuracies_true = np.mean(accuracies_true, axis=1, keepdims=True) # Shape: (n_windows, 1), keeping folds/repeats dimension for compatibility with the percentile function
-            mean_accuracies_shuffle = np.mean(accuracies_shuffle, axis=1, keepdims=True) 
+            mean_accuracies_shuffle = (None if accuracies_shuffle is None
+                                       else np.mean(accuracies_shuffle, axis=1, keepdims=True))
             
             # store accuracies - TODO: average across bootstraps somehow for these
             results_for_this_bootstrap['time_window_results'][condition_comparison][roi]['accuracies_true'] = accuracies_true
@@ -224,7 +233,7 @@ def process_bootstrap(bootstrap_idx, subjects_mne_objects, args, rois, condition
             
     # 1. Determine configuration based on experiment conditions - make sure to update this as you add more conditions
     # pooled_settings is now a LIST of (key, strings_to_find) tuples
-    pooled_settings_list = get_pooled_shuffle_settings(args.condition_label)
+    pooled_settings_list = get_pooled_shuffle_settings(args.condition_label) if shuffles else []
 
     # 2. Execute logic for ALL pooled settings
     for pooled_settings in pooled_settings_list:

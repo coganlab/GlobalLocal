@@ -6,6 +6,236 @@ the owning docs linked from each block.
 
 ---
 
+## 2026-11-25: decoding nulls raised to 1000 (submitted, results pending)
+
+Drafted by Claude; not yet reviewed.
+
+**Why:** one permutation count across the paper. `N_SHUFFLE_PERMS` 50 → 200
+per bootstrap, so the chance test has 5 × 200 = 1000 null traces (was 250);
+the pooled shuffle follows. `submit_block_permutation_dcc.sh` defaults to
+1000 permutations (was 500). The 2026-11-24 power block-permutation sets
+(LWPC, LWPS, sig, lpfc_no_insula) already have 1000, none missing, so they
+were not resubmitted.
+
+**What ran:** the six power-rerun decodings again, same settings as
+62606116–19 and 62606166–67 (good set, fixed baseline power epochs,
+`lpfc_no_insula`, `channels_x_time`): sig electrodes LWPC, LWPS and both
+cross-factor block-balanced sets, jobs 62691794–62691797; all electrodes LWPC
+and LWPS, 62691798–62691799. Log
+`dcc_scripts/out/decoding_1000perm_rerun_20261125_115752.log`. Expect about
+4× the earlier 1.5 h per job. The true traces should match the earlier runs
+exactly (same seeds); only the null and the `> shuffle` bars can move.
+
+**Coding axes, same day:** the shuffled-blocks null of the block contrasts
+(`N_BLOCK_PERM`) 500 → 1000 in `submit_subject_set_rerun.sh` and
+`submit_subject_set_supplement.sh` (the cosine shuffle null was already 1000
+per factor). `run_coding_axes_dcc.py` now names every block null except the
+original 500 × 20 in its folder, so the reruns land beside the 500 runs
+instead of overwriting them. Resubmitted with the settings of 62606134 and
+62606174–76: paper run (stimulus, lpfc_no_insula, 1000 × 200, folder
+`…_blocknull1000x200_…`) 62692134; response-locked main, remove_mean and
+RT-adjust (1000 × 20, `…_blocknull1000x20_…`) 62692135–62692137. Log
+`dcc_scripts/out/coding_axes_blocknull1000_rerun_20261125_120055.log`. The
+cosines, bootstrap and shuffle test are unchanged by construction; only the
+block-contrast clusters can move. The figures need redrawing from the new
+folders.
+
+---
+
+## 2026-11-25: decoding true-vs-shuffle cluster null made leave-one-out (code only, no jobs)
+
+Drafted by Claude; not yet reviewed.
+
+**Why:** the decoding chance test built its null of longest runs from 100
+held-out shuffle traces drawn at random with replacement, about 82 distinct
+traces of the 250. That wastes most of the null and makes the critical run
+length depend on the seed. The block-permutation and coding-axes tests already
+held out every null trace once.
+
+**Code:** `get_max_perm_cluster_lengths_based_on_percentile` holds out every
+null trace once; `find_significant_clusters_of_series_vs_distribution_based_on_percentile`
+no longer takes `n_cluster_perms` or `random_state`, and neither does
+`compute_pooled_bootstrap_statistics`. `coding_axes.shared_windows` now calls
+the same function, so all three time-resolved tests share one implementation.
+The coupled-vs-uncoupled exceedance test (`coupling_comparison.compare_one`)
+also goes leave-one-out over its control draws. Tests:
+`tests/analysis/decoding/test_accuracy_stats.py`.
+
+**What it means for existing results:** every decoding run before today drew
+its `> shuffle` bars with the old rule. Coding-axes and block-permutation
+results are unchanged (same rule, now the same code).
+
+**Rescore of the 2026-11-24 power reruns (same day):** all six finished
+before the change (jobs 62606116–19 sig electrodes, 62606166–67 all
+electrodes; LWPC, LWPS and both cross-factor block-balanced sets).
+`dcc_scripts/decoding/rescore_decoding_clusters.py` rescored them from their
+saved traces. As a check on its inputs, the old rule (100 draws, seed 42)
+first reproduced all 12 stored masks exactly. **Result: no window changed in
+any of the 12 tests,** so the figures stand as drawn. The pickles now carry
+`metadata['cluster_null'] = 'leave_one_out'`; the originals are in
+`dcc_scripts/decoding/results/backup_pre_loo_null_20261125/`. Older runs
+(superseded epochs) were not rescored.
+
+---
+
+## 2026-11-24: every analysis rerun on high-gamma power (submitted, results pending)
+
+Drafted by Claude; not yet reviewed.
+
+**Why:** two steps used the high-gamma amplitude envelope instead of power.
+(1) The task-responsive test in `make_epoched_data.py` compared `HG_ev1` with
+`HG_base`. (2) The single-epoch loader behind segregation (congruency, switch
+type, LWPC, LWPS labels and the Figure 5 scores), anatomy, coding axes, timing,
+brain-behavior, both conjunctions, cross-decoding and score selection returned
+`HG_ev1_rescaled`. Power traces, decoding, the block permutation test and the
+electrode-level ANOVA already read `HG_ev1_power_rescaled`; they change only
+through their task-responsive electrode set.
+
+**Code:** `make_epoched_data.py --sig_test_measure power` (the default; output
+names tagged `_sigtest_power`); `load_epochs_per_subject` (was
+`load_HG_ev1_rescaled_per_subject`) returns power; `BASELINE=fixed` in
+`src/analysis/config/epochs.py` now points to the tagged epochs. The
+amplitude-tested epochs and every earlier result folder are untouched.
+
+**What ran:** re-epoching of the 23 good-set participants, fixed −0.5 to 0 s
+baseline (jobs 62593582–62593607; D0102 failed in `time_perm_cluster`'s
+permutation batching on the response-locked test and passed on resubmission,
+62603753). Then `submit_subject_set_rerun.sh` (62606106–62606146, log
+`dcc_scripts/out/subject_set_rerun_good_lpfc_no_insula_20261124_124715.log`),
+`submit_subject_set_supplement.sh` with `LPFC_ANATOMY_JOB=62606131`
+(62606160–62606181, log `..._supplement_good_lpfc_no_insula_20261124_124741.log`),
+F2c `stimulus_all_conditions` power trace (62606186), and the score-set power
+traces after selection job 62606181 (62621844–62621857). Results go to folders named for
+the `_sigtest_power` epochs, so they sit next to the amplitude runs.
+
+**Task-responsive electrodes, amplitude vs power test** (good set, fixed baseline):
+
+| | Stimulus: amplitude / power / both | Response: amplitude / power / both |
+|---|---|---|
+| All channels | 1681 / 1513 / 1467 | 1973 / 1788 / 1758 |
+| lPFC without insula | 153 / 137 (19 participants) / 136 | 175 / 157 (18) / 154 |
+| DLPFC | 127 / 115 / 114 | 141 / 127 / 125 |
+| Occipital | 73 / 65 / 63 | 74 / 71 / 70 |
+
+The power set is about 10 % smaller and nearly nested in the amplitude set.
+D0133 LFAI9 (Figure 2b example) stays task-responsive.
+
+**Not rerun:** the random-baseline robustness epochs keep the amplitude test
+(their baseline draw is not seeded, so re-epoching would change the windows).
+
+**For the paper:** Methods, electrode selection: "HG amplitude envelope" →
+"HG power" in both paragraphs. Fill in electrode counts from these runs.
+
+---
+
+## 2026-11-19: no LWPC- or LWPS-selective electrodes (existing outputs, no jobs)
+
+Drafted by Claude; not yet reviewed.
+
+**What ran:** no cluster jobs. The per-electrode labels already saved by the
+segregation runs (`labels.csv`), A1 runs (`anova_labels.csv`) and power-trace
+ANOVA runs (`summary.csv`) were counted to decide whether a brain figure of
+LWPC, LWPS and LWPC ∩ LWPS electrodes belongs in the paper.
+
+**Result** (full table and reasoning:
+[`analysis_plans.md`, per-electrode LWPC/LWPS labels](analysis_plans.md#per-electrode-lwpclwps-labels-none-reported-2026-11-19)):
+
+| Good set, current epochs, permutation test | Electrodes | FDR LWPC / LWPS / both | p < .05 LWPC / LWPS / both |
+|---|---|---|---|
+| All lPFC (the paper's population) | 371 (20 participants) | 1 / 0 / 0 | 34 / 22 / 5 |
+| Task-significant lPFC | 152 (19) | 0 / 0 / 0 | 22 / 14 / 5 |
+| Task-significant lPFC without insula | 130 (19) | 0 / 0 / 0 | 18 / 12 / 5 |
+| *Main effects, same 130 electrodes* | 130 (19) | *congruency 42 / switch 32 / both 16* | *48 / 43 / 23* |
+
+No electrode carries both adaptations after FDR correction under any
+definition. The uncorrected counts are above the 5 % expected by chance for
+LWPC, but 11 of the 18 in the no-insula set come from two participants (D0116,
+D0134). The older definitions with more hits (A1 ANOVA on the old epochs, 4
+LWPC / 11 LWPS; power-trace ANOVA, 1 / 4) owe most of their LWPS electrodes to
+D0144, which the good set excludes for its missing block D.
+
+**For the paper:** electrode-level results cover task-responsive electrodes
+only. Report that none was selective for LWPC or LWPS after FDR, with the test
+in the Methods. Draft text is in [`paper_draft.md`](paper_draft.md) §2.5
+("Per-electrode tests") and §3.4. The all-lPFC FDR survivor (D0063-RASF16) is
+not task-responsive and is not reported. No brain figure of LWPC/LWPS
+electrodes. The brain figure shows the FDR-thresholded main-effect groups from
+the good-set condition-mode run (26 congruency only, 16 switch only, 16 both).
+
+**Files:** `dcc_scripts/stats/results/<E>/segregation_results/window_0.0to1.5s_{all,sig}_{lpfc,lpfc_no_insula}_proportion_cohens_d_fdr_bh_main_effects_subjects-good/labels.csv`,
+with `<E>` the `..._ttest_zmax_20` epochs root.
+
+---
+
+## 2026-11-17: F4 decoding contrasts retested by block permutation (jobs 61972544–47)
+
+Drafted by Claude; not yet reviewed.
+
+**What ran:** the new block-permutation test of the LWPC and LWPS context
+comparisons (`docs/decoding.md` §2.5). 500 permutations per set, sig
+electrodes, dlpfc and lpfc, good set, the Figure 4 decoding settings. Each
+participant's block label was shuffled among trials that share the other three
+design factors, and the true decode was repeated. All 50 array tasks and both
+combines completed, with no permutations missing. Smoke test 61972075: the
+real-label trace matches Figure 4's to 7 × 10⁻⁸.
+
+**Why:** the old A-vs-B test treated 25 CV repeats × bootstraps of the same
+trials as independent samples, so its p-values shrink with `N_REPEATS`. The
+paper's F4 claim needs a test whose null does not depend on that.
+
+**Result** ([`decoding.md` §2.5](decoding.md#25-block-permutation-test-of-the-context-comparison-2026-11-17)):
+
+| | Old test | Block permutation |
+|---|---|---|
+| LWPC lpfc, 25 % I > 75 % I | 0.56–1.38 s | 0.62–1.38 s |
+| LWPC dlpfc | 0.56–1.38 s | 0.81–1.38 s |
+| LWPS lpfc, 25 % S > 75 % S | 0.31–1.38 s | 0.69–1.38 s |
+| LWPS dlpfc | 0.38–1.38 s | 0.75–1.38 s |
+
+Both effects hold in the predicted direction. Their onsets move later, most for
+LWPS (0.31 → 0.69 s in lpfc).
+
+**For the paper:** use these clusters for the F4 contrast bars and any onset
+quoted in the text. The Methods paragraph (§2.4 of `paper_draft.md`) now
+describes this test. `paper_panels.py` still draws the old bars from the
+pickles' `comparison_clusters`; it needs to read `clusters_<roi>.csv` instead.
+
+**Files:** `dcc_scripts/decoding/figs/<EPOCHS>_subjects-good/block_permutation/stimulus_lwp{c,s}_block_balanced_conditions_sig_elecs_dlpfc-lpfc_5bts_5splts_5rps_channels_x_time_seed42/`.
+
+---
+
+## 2026-11-17: coding-axes cluster test switched to run length (rescore, no jobs)
+
+Drafted by Claude; not yet reviewed.
+
+**What ran:** no cluster jobs. `rescore_clusters.py` rescored the cluster
+tests of all 100 saved coding-axes runs from their saved nulls, after
+`coding_axes.shared_windows` changed from cluster mass to run length (the
+decoding figures' statistic). Changed figures were redrawn.
+
+**Why:** one cluster statistic across the paper's time-resolved tests. The
+old reason for mass (a length test "can never pass" on this null) does not
+hold for the real nulls: the null's longest run has a 95th percentile of 4 of
+21 windows, and no draw spans the stretch.
+
+**Result** ([`coding_axes.md` §16](coding_axes.md#16-cluster-statistic-run-length-not-mass-2026-11-17)):
+- **Paper's main run unchanged:** shared 0.56–1.38 s under both statistics.
+  Decoding (60508450–53) also gives identical clusters under either.
+- **One new cluster in a paper run:** unique-axis block contrasts, switch type,
+  0.6–1.4 s axis, own − other, positive at 0.44–0.75 s. The window-averaged
+  block p-values in F4d are untouched.
+- **Controls:** sig lPFC `rt_random10` seed 0 loses its shared stretch; a few
+  matched-subset, response `remove_mean` and occipital runs gain stretches,
+  all in windows without a reliable code.
+
+**For the paper:** the Methods now describe the cosine test with the decoding
+sentence. Nothing in the results text changes.
+
+**Files:** change list `dcc_scripts/subspace/results/cluster_length_rescore_2026-11-17.csv`;
+mass-based originals in `dcc_scripts/subspace/results/_backup_mass_clusters_2026-11-17/`.
+
+---
+
 ## 2026-11-10: power traces in the four-way design (job 61509912)
 
 Drafted by Claude; not yet reviewed.
