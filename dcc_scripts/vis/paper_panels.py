@@ -19,7 +19,11 @@ Colour = proportion block (`PROPORTION_COLORS`, shared with the behavioural and
 decoding figures), line style = condition (solid c / r, dashed i / s); one
 legend entry per trace, e.g. 'r, 25% S'. Each term also gets a difference
 panel: the per-block effect (i − c or s − r), one solid line per block, with
-the same interaction bar.
+the same interaction bar. The congruency and switch-type main effects get one
+panel each, from the LWPC and LWPS runs: each condition is the equal-weight
+mean of its two proportion blocks, e.g. ½(i, 25% I + i, 75% I), so the two
+lines differ by exactly the contrast the run's main-effect term tests. Both
+lines grey, solid c / r and dashed i / s, with that term's cluster mask.
 
 Fig 4: the decoding results files (`replot.context_comparison_panel`): the two
 blocks' accuracies, the pooled shuffle, the contrast and against-chance bars;
@@ -90,12 +94,14 @@ PAPER_DESIGN = 'two_way'              # the design the paper's Fig 3 uses; the o
 # Fig 4 and its cross-effect supplement: decoding job per panel, by (baseline,
 # subject set). Every results folder holds several runs per condition (other
 # ROIs, all vs sig electrodes, reruns), so each panel names its job instead of
-# globbing. All ROI runs, sig electrodes, block-balanced conditions, 2026-11-19.
-# (The earlier lpfc panels used 60508450-53, random baseline, good set.)
+# globbing. Sig electrodes, block-balanced conditions. Fixed: the power-sigtest
+# epochs, 1000-permutation reruns of 2026-11-25 (62133498-501 were on the
+# fixed epochs before 2026-11-24). Random: 2026-11-19. (The earlier lpfc
+# panels used 60508450-53, random baseline, good set.)
 DECODING_JOBS = {
-    ('fixed', 'good'): {'fig4_LWPC': 62133498, 'fig4_LWPS': 62133499,
-                        'sfig4_congruency_by_switchprop_cross': 62133500,
-                        'sfig4_switch_by_incprop_cross': 62133501},
+    ('fixed', 'good'): {'fig4_LWPC': 62691794, 'fig4_LWPS': 62691795,
+                        'sfig4_congruency_by_switchprop_cross': 62691796,
+                        'sfig4_switch_by_incprop_cross': 62691797},
     ('random', 'good'): {'fig4_LWPC': 62133517, 'fig4_LWPS': 62133518,
                          'sfig4_congruency_by_switchprop_cross': 62133519,
                          'sfig4_switch_by_incprop_cross': 62133520},
@@ -111,6 +117,14 @@ COLORS = {f'{pct}% {letter}': PROPORTION_COLORS[factor][pct]
 EASY = ('c', 'r')                     # solid; the other condition dashed
 # Difference-panel y label, by the term's condition factor
 EFFECT_LABEL = {'congruency': 'i − c (z)', 'switchType': 's − r (z)'}
+# Main-effect panels: (name, the adaptation term whose run supplies the cells).
+# Each condition is averaged with equal weight over its own proportion's two
+# blocks: the weighting of the anatomy scores and the electrode selection. The
+# stimulus_congruency_conditions and stimulus_switch_type_conditions runs pool
+# trials by count instead, which lets block differences leak into the effect.
+MAIN_EFFECT_PANELS = (('fig3_switch_main_effect', ('switchType', 'switchProportion')),
+                      ('fig3_congruency_main_effect', ('congruency', 'incongruentProportion')))
+MAIN_EFFECT_COLOR = '#404040'         # both main-effect lines, as the decoding difference waves
 
 
 def abbreviate(text):
@@ -128,6 +142,15 @@ def abbreviated(panel):
         out[key] = {abbreviate(k): v for k, v in panel[key].items()}
     out['labels'] = tuple(abbreviate(lab) for lab in panel['labels'])
     return out
+
+
+def term_mask(run_dir, condition_label, term, n_subjects, roi=ROI):
+    """The cluster-corrected mask (bool, over the evoked ``times``) of one term
+    of a windowed-ANOVA run, e.g. ``'congruency'`` or
+    ``'congruency_x_incongruentProportion'``, from the run's F-trace file."""
+    path = os.path.join(run_dir, 'anova_F_traces',
+                        f'{condition_label}_{n_subjects}_subjects_{roi}_{term}.npz')
+    return np.load(path)['sample_mask'].astype(bool)
 
 
 def power_panel(run_dir, condition_label, factors, n_subjects, roi=ROI):
@@ -150,8 +173,8 @@ def power_panel(run_dir, condition_label, factors, n_subjects, roi=ROI):
         key = (levels[condition], f'{levels[proportion]} {PROPORTION_LETTER[proportion]}')
         traces.setdefault(key, []).append(z['data'])
         times = z['times']
-    mask = np.load(f'{stem}_{roi}_{condition}_x_{proportion}_interaction_cluster.npz')['mask']
-    return times, {k: np.mean(v, axis=0) for k, v in traces.items()}, mask.astype(bool)
+    mask = term_mask(run_dir, condition_label, f'{condition}_x_{proportion}', n_subjects, roi)
+    return times, {k: np.mean(v, axis=0) for k, v in traces.items()}, mask
 
 
 def effect_traces(traces):
@@ -164,6 +187,17 @@ def effect_traces(traces):
             easy = next(c for c, b in traces if b == block and c in EASY)
             out[(None, block)] = data - traces[(easy, block)]
     return out
+
+
+def main_effect_traces(traces):
+    """Main-effect traces, per electrode, from `power_panel` traces:
+    ``{(condition, None): equal-weight mean over the blocks}``, e.g.
+    ½(i, 25% I + i, 75% I). Equal weight makes their difference the contrast
+    the run's main-effect term tests, whatever the blocks' trial counts."""
+    by_condition = {}
+    for (condition, _), data in traces.items():
+        by_condition.setdefault(condition, []).append(data)
+    return {(c, None): np.mean(v, axis=0) for c, v in by_condition.items()}
 
 
 def check_power_ylim(panels, ylim, what):
@@ -201,23 +235,26 @@ def n_sig_rows(sig):
     return int(sum(np.asarray(e['clusters']).any() for e in sig.values()))
 
 
-def draw_power(times, traces, mask, axes, layout, ylabel='High gamma (z)'):
+def draw_power(times, traces, mask, axes, layout, ylabel='High gamma (z)', sig_label='Interaction'):
     """``draw(ax)`` for one Fig 3 panel. ``traces`` maps (condition, block) to
     (electrodes, times): colour = block, dashed = i / s, solid otherwise;
     legend 'c, 25% I', or just '25% I' for a difference wave (condition None,
-    `effect_traces`), whose panel also gets a zero line. Plus the interaction bar.
+    `effect_traces`), whose panel also gets a zero line, or just 'c' for a
+    main effect (block None, `main_effect_traces`), drawn in `MAIN_EFFECT_COLOR`.
+    Plus ``mask`` as one bar, labelled ``sig_label`` except on a difference wave.
     ``axes`` is one `POWER_TRACE_AXES` entry: its ylim and yticks."""
     order = sorted(traces, key=lambda k: (k[1], k[0] not in EASY))
-    labels = {k: k[1] if k[0] is None else f'{k[0]}, {k[1]}' for k in order}
+    labels = {k: k[1] if k[0] is None else k[0] if k[1] is None else f'{k[0]}, {k[1]}'
+              for k in order}
     difference = any(k[0] is None for k in order)    # an effect_traces panel
 
     def draw(ax):
         plot_accuracies_with_multiple_sig_clusters(
             time_points=times, accuracies_dict={labels[k]: traces[k] for k in order},
             significance_clusters_dict={'interaction': {
-                'clusters': mask, 'label': None if difference else 'Interaction',
+                'clusters': mask, 'label': None if difference else sig_label,
                 'color': BETWEEN_BLOCK_COLOR, 'kind': 'contrast'}},
-            colors={labels[k]: COLORS[k[1]] for k in order},
+            colors={labels[k]: MAIN_EFFECT_COLOR if k[1] is None else COLORS[k[1]] for k in order},
             linestyles={labels[k]: '-' if k[0] in (*EASY, None) else '--' for k in order},
             band='sem', ylim=axes['ylim'], xlim=XLIM, ylabel=ylabel,
             show_chance_level=False, show_legend=True, legend_loc='right',
@@ -326,7 +363,12 @@ def main():
     # y axes shared with the full-size power-trace figures (run_power_traces_dcc.py)
     power_axes = POWER_TRACE_AXES[args.baseline]
     effects = [(times, effect_traces(traces), mask) for times, traces, mask in power]
-    extents = {'raw': check_power_ylim(power, power_axes['raw']['ylim'], 'raw traces'),
+    main_effects = []
+    for _, (c, p) in MAIN_EFFECT_PANELS:
+        times, traces, _ = power[TERMS.index(f'{c}_x_{p}')]
+        main_effects.append((times, main_effect_traces(traces),
+                             term_mask(power_dir, conditions[f'{c}_x_{p}'], c, n_subjects)))
+    extents = {'raw': check_power_ylim(power + main_effects, power_axes['raw']['ylim'], 'raw traces'),
                'difference': check_power_ylim(effects, power_axes['difference']['ylim'], 'difference waves')}
     written = []
     for (name, factors), raw, effect in zip(POWER_PANELS, power, effects):
@@ -335,6 +377,10 @@ def main():
         written += save_panel_variants(
             draw_power(*effect, power_axes['difference'], layouts['fig4_'], ylabel=EFFECT_LABEL[factors[0]]),
             os.path.join(out, f'{name}_difference'))
+    for (name, _), main in zip(MAIN_EFFECT_PANELS, main_effects):
+        written += save_panel_variants(
+            draw_power(*main, power_axes['raw'], layouts['fig4_'], sig_label='Main effect'),
+            os.path.join(out, name))
 
     diffs = []
     for name, panel in decoding_panels.items():
@@ -360,6 +406,7 @@ def main():
         json.dump(dict(roi=ROI, baseline=args.baseline, epochs=epochs,
                        subject_set=args.subject_set, power_design=args.power_design,
                        power_conditions=conditions, power_run=power_dir,
+                       main_effect_runs={name: conditions[f'{c}_x_{p}'] for name, (c, p) in MAIN_EFFECT_PANELS},
                        decoding_files=decoding_files, panel_mm=PANEL_MM, xlim=XLIM,
                        power_axes=power_axes, power_data_extents=extents,
                        decoding_ylim=DECODING_YLIM,

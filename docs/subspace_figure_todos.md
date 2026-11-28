@@ -447,6 +447,10 @@ from the new runs (§2).
    change of 0.42 would show 0.16 along congruency. Labels are correct as
    they are; switching the trajectories to oblique coordinates would let both
    say "task-seq. axis" at the cost of true distances.
+   **Resolved 2026-11-28:** oblique for the trajectories, the proportion
+   figures and the block statistics. Gram–Schmidt is kept as `_orthonormal`
+   for comparison. Item 9's "paths oblique, changes projections" caveat no
+   longer applies.
 9. **Factor name in the prose:** "switch type" (paper text) vs "task seq."
    (figures). Pick one.
 

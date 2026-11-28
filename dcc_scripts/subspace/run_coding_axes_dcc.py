@@ -8,7 +8,7 @@ as environment variables (EPOCHS_ROOT_FILE, DATA_SOURCE, WINDOWS_TMIN,
 WINDOWS_TMAX, WINDOW_SIZE, STEP_SIZE, REMOVE_MEAN, RT_CONTROL, RT_MATCH_BINS,
 ELECTRODES, ROIS, N_SPLITS,
 N_PERM, N_NULL_SPLITS, N_BOOT, N_BLOCK_PERM, N_BLOCK_NULL_SPLITS, ALPHA, SEED, K_MAX,
-TRAJ_AXES, TRAJ_FIRST, EFFECT).
+TRAJ_AXES, EFFECT).
 """
 import sys
 import os
@@ -136,12 +136,8 @@ K_MAX = int(os.environ.get('K_MAX', '3'))
 # TRAJ_AXES: the windows (s) the trajectory axes c and s are averaged over,
 # 'tmin:tmax' comma-separated, one figure each. The first is the main figure
 # (0-1.5 s, the anatomy's window); the other two are the early-vs-late variant.
-# TRAJ_FIRST: the axis Gram-Schmidt keeps whole (x); the other becomes y.
 TRAJ_AXES = [tuple(float(v) for v in w.split(':'))
              for w in os.environ.get('TRAJ_AXES', '0.0:1.5,0.1:0.5,0.6:1.4').split(',')]
-TRAJ_FIRST = os.environ.get('TRAJ_FIRST', 'congruency').strip().lower()
-if TRAJ_FIRST not in ('congruency', 'switch'):
-    raise ValueError(f"TRAJ_FIRST must be congruency or switch; got {TRAJ_FIRST!r}")
 
 # --- output ---
 _tag = EPOCHS_ROOT_FILE if EPOCHS_ROOT_FILE else f'synthetic_rho{SYNTHETIC_RHO}'
@@ -196,7 +192,6 @@ def run_analysis():
         seed=SEED,
         k_max=K_MAX,
         traj_axes=TRAJ_AXES,
-        traj_first=TRAJ_FIRST,
         effect=EFFECT,
         save_dir=SAVE_DIR,
     )
@@ -217,7 +212,7 @@ def run_analysis():
     print(f"block null:       {N_BLOCK_PERM} x {N_BLOCK_NULL_SPLITS} splits" if N_BLOCK_PERM
           else "block null:       off")
     print(f"Subspace k_max:   {K_MAX}")
-    print(f"Trajectory axes:  {TRAJ_AXES} s | first: {TRAJ_FIRST}")
+    print(f"Trajectory axes:  {TRAJ_AXES} s")
     print(f"Save dir:         {SAVE_DIR}")
     print("=" * 70)
 

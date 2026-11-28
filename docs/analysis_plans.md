@@ -2097,7 +2097,7 @@ Switch type and LWPS follow the same pattern over switch proportion. These are t
 #### Two traps in a separate condition-mode run
 
 1. **The halves won't line up.** `_strata_columns` (`stability_flexibility_segregation.py:274`) builds the split strata from the contrasts. Proportion mode stratifies on congruency, incongruent proportion, switch type and switch proportion; condition mode stratifies on congruency and switch type only. The two runs therefore draw different splits, and "half A" in one is not disjoint from "half B" in the other.
-2. **Block effects leak into the main effect.** Condition mode balances congruency over switch type (`BALANCE_MAIN_EFFECTS`, `:610`), but weights it by trial count over incongruent proportion. About 77 % of incongruent trials come from 75 %-incongruent blocks (137 of 179 per participant), and about 75 % of congruent trials from 25 % blocks (152 of 202). So the "congruency" score absorbs about half of any overall HG difference between block types. That is a signal confound; disjoint halves do not remove it.
+2. **Block effects leak into the main effect.** Condition mode balances congruency over switch type (`BALANCE_MAIN_EFFECTS`, `:667`), but weights it by trial count over incongruent proportion. About 77 % of incongruent trials come from 75 %-incongruent blocks (137 of 179 per participant), and about 75 % of congruent trials from 25 % blocks (152 of 202). So the "congruency" score absorbs about half of any overall HG difference between block types. That is a signal confound; disjoint halves do not remove it.
 
 #### Shared noise on the same trials
 

@@ -822,19 +822,50 @@ here, so the cross-decoding and brain–behavior sections are now §2.7 and
 > normalization is exact at k = 1 and approximate above it, so raw values are
 > given with their ceilings.
 >
-> **Trajectories.** On one half we averaged each axis over 0–1.5 s and made the
-> pair orthonormal with congruency first: x, the congruency axis; y, the part
-> of the switch-type axis orthogonal to it. On the other half we averaged each
-> electrode's high gamma in the four congruency × switch-type cells in every
-> window, each cell the equal-weight mean of its four proportion blocks,
-> subtracted the mean of the four cells, and projected each cell onto x and y.
-> We swapped the halves, averaged over both directions and the 200 splits, and
-> obtained CIs by an electrode bootstrap within participant. Electrodes
-> without a trial in every
+> **Trajectories.** On one half we averaged each axis over 0–1.5 s. On the
+> other half we averaged each electrode's high gamma in the four congruency ×
+> switch-type cells in every window, each cell the equal-weight mean of its
+> four proportion blocks, and subtracted the mean of the four cells. We wrote
+> each cell's activity in the plane of the two axes as a·ĉ + b·ŝ, with ĉ and ŝ
+> the unit congruency and switch-type axes, and plotted (a, b). In these
+> oblique coordinates a change along either axis appears on that axis alone.
+> Because the axes are not orthogonal (cosine [0.38]), distances in the plot
+> are not distances in electrode space. We swapped the halves, averaged over
+> both directions and the 200 splits, and obtained CIs by an electrode
+> bootstrap within participant. Electrodes without a trial in every
 > congruency × switch type × block cell of each half were left out of the
-> trajectories (362 of 371 electrodes, 19 participants). The
-> fraction of the centred cells' reproducible variance that lies in the plane
-> was computed from cross-half products, which removes independent noise.
+> trajectories and the block analyses ([325] of [332] electrodes, [19]
+> participants). The fraction of the centred cells' reproducible variance that
+> lies in the plane was computed from cross-half products, which removes
+> independent noise; it does not depend on the coordinates.
+>
+> **Adaptation in the coding plane.** On the same axes, halves and
+> electrodes, we measured two separations within each of the four proportion
+> blocks (incongruent proportion × switch proportion). The congruency
+> separation was the mean of the two incongruent cells minus the mean of the
+> two congruent cells. The switch-type separation was switch minus repeat,
+> with congruency weighted equally. Each separation was expressed in the
+> oblique coordinates above, giving a component along the congruency axis and
+> one along the switch-type axis. For each variable and axis we computed the
+> change in separation with each proportion (25 % minus 75 % blocks, the other
+> proportion weighted equally). Along the variable's own axis, we also
+> computed the change with its own proportion minus the change with the other
+> (own − other). Adaptation predicts a larger separation in the 25 % blocks of
+> the variable's own proportion, along its own axis, and no change with the
+> other proportion. The trajectories of each variable's two levels in the
+> 25 % and 75 % blocks (Fig. 4d) are the same contrast in the same
+> coordinates. Statistics were averaged over 0–1.5 s and also computed per
+> window for display. To test against chance, we shuffled the two proportion
+> labels together among each participant's trials within each congruency ×
+> switch-type cell (one permutation per participant, applied to all of its
+> electrodes). We then rescored every statistic on fresh split halves
+> ([1,000] permutations, [200] splits each). *P* values are two-sided: the
+> share of permutations at least as far from 0 as the observed value. Windows
+> were marked where the time-resolved change was beyond the null's 2.5th or
+> 97.5th percentile within a run of windows longer than the 97.5th percentile
+> of the null's longest runs. CIs are from the electrode bootstrap within
+> participant and describe each estimate's precision; inference rests on the
+> permutation test.
 >
 > **Controls.** We repeated every analysis (i) after subtracting, on every
 > trial and time point, the mean across each participant's electrodes; (ii)
@@ -1205,6 +1236,7 @@ the figures say "task seq.", so pick one name for the paper.*
 > 2026-11-12; its participant-level twin is in `coding_axes.md` §15.]**
 > **[Response-locked result, once run (§1.7).]**
 >
+> **[Projection numbers; update from the oblique rerun of 2026-11-28.]**
 > **[F4d paragraph, to write: the block separations. All lPFC, 0–1.5 s axes
 > (`block_summary.json`): the switch-type separation was larger in 25 % than
 > in 75 % switch blocks (0.41, 95 % CI [0.11, 0.70], *p* = 0.020; own minus

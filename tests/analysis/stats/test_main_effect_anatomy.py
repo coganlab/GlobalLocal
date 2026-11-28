@@ -14,10 +14,10 @@ from src.analysis.stats import stability_flexibility_anatomy as sfa
 from src.analysis.stats import stability_flexibility_segregation as sfs
 
 
-def _block_offset_df(n_elec=40, seed=0):
-    """A true congruency effect (d = 0.5) plus an HG offset in 75%-incongruent
-    blocks, at the plan's per-participant cell counts. The offset is no
-    congruency effect, but a trial-count-weighted congruency score picks up
+def _block_offset_df(n_elec=40, seed=0, cong_effect=0.5):
+    """A true congruency effect (d = `cong_effect`) plus an HG offset in
+    75%-incongruent blocks, at the plan's per-participant cell counts. The offset
+    is no congruency effect, but a trial-count-weighted congruency score picks up
     about half of it."""
     rng = np.random.default_rng(seed)
     frames = []
@@ -28,8 +28,40 @@ def _block_offset_df(n_elec=40, seed=0):
                 subject='S1', electrode=f'S1-e{e}', congruency=cong,
                 switchType=rng.choice(['s', 'r'], n), incongruent_proportion=prop,
                 switch_proportion=rng.choice([25.0, 75.0], n),
-                hg=1.0 * (prop == 75.0) + 0.5 * (cong == 'i') + rng.normal(0, 1, n))))
+                hg=1.0 * (prop == 75.0) + cong_effect * (cong == 'i') + rng.normal(0, 1, n))))
     return pd.concat(frames, ignore_index=True)
+
+
+def test_main_effect_labels_ignore_block_offsets_that_condition_mode_selects():
+    """The held-out selection (`per_electrode_labels(main_effects=True)`) tests
+    the same balanced main effect the anatomy scores: a block offset alone is
+    not selected, while condition mode selects every such electrode."""
+    null_df = _block_offset_df(n_elec=6, cong_effect=0.0)
+    kw = dict(n_perm=200, fdr_correction='none', seed=0)
+    balanced = sfs.per_electrode_labels(null_df, contrast_mode='proportion',
+                                        main_effects=True, **kw)
+    pooled = sfs.per_electrode_labels(null_df, contrast_mode='condition', **kw)
+
+    assert balanced['S'].sum() <= 1
+    assert pooled['S'].sum() == len(pooled)
+    true_df = _block_offset_df(n_elec=4, cong_effect=0.5, seed=1)
+    assert sfs.per_electrode_labels(true_df, contrast_mode='proportion',
+                                    main_effects=True, **kw)['S'].all()
+    with pytest.raises(ValueError, match='proportion'):
+        sfs.per_electrode_labels(null_df, contrast_mode='condition', main_effects=True)
+
+
+def test_segregation_run_returns_main_effect_labels_only_with_main_effects():
+    df = _block_offset_df(n_elec=4)
+    kw = dict(n_splits=2, n_perm_corr=20, n_perm_label=50, min_elec=1,
+              contrast_mode='proportion')
+    out = sfs.run_joint_distribution_analysis(df, main_effects=True, **kw)
+
+    pd.testing.assert_frame_equal(
+        out['main_effect_labels'],
+        sfs.per_electrode_labels(df, n_perm=50, contrast_mode='proportion',
+                                 main_effects=True))
+    assert 'main_effect_labels' not in sfs.run_joint_distribution_analysis(df, **kw)
 
 
 def test_main_effects_share_the_halves_and_leave_lwpc_lwps_unchanged():

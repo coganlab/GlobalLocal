@@ -660,21 +660,35 @@ The `sig` line has the same problem to a smaller degree (task-vs-baseline
 selection, not the contrast).
 
 **Held-out version (no circularity).** Select the univariate electrodes with
-the segregation test on 30 % of each subject's trials, then decode every group
-on the other 70 %:
+a per-electrode main-effect test on 30 % of each subject's trials, then decode
+every group on the other 70 %:
 
 ```bash
 SUBJECT_SET=good sbatch --job-name=score_sel_univariate_heldout sbatch_score_electrode_selection_dcc.sh \
   --rois lpfc_no_insula --electrodes sig --method labels --frac-select 0.3
-ELECTRODE_SETS_JSON=figs/$EPOCHS_ROOT_FILE/score_selections/lpfc_no_insula_sig_sel0.3_labels_fdr_bh_alpha0.05_10000perm_0to1.5s_seed0_subjects-good/score_selection.json \
+ELECTRODE_SETS_JSON=figs/$EPOCHS_ROOT_FILE/score_selections/lpfc_no_insula_sig_sel0.3_labels-balanced_fdr_bh_alpha0.05_10000perm_0to1.5s_seed0_subjects-good/score_selection.json \
   ROIS=lpfc_no_insula WINDOW_MEAN_MATCH_ELECTRODES=false WINDOW_MEAN_N_PERM=0 \
   bash submit_window_mean_groups_dcc.sh
 ```
 
-`--method labels` runs `per_electrode_labels` (condition mode, Cohen's d,
-10,000 label permutations, FDR across the ROI's candidates) on the selection
-trials and writes `selection_labels.csv` beside the JSON; `ELECTRODE_SETS`
-picks the set (default `union`). Output:
+`--method labels` runs `per_electrode_labels(contrast_mode='proportion',
+main_effects=True)` on the selection trials: congruency and switch type, each
+the equal-weight mean of its two within-proportion differences divided by the
+pooled within-cell SD (`W_MAIN`, the same score as the anatomy's congruency
+and switch-type maps), tested against 10,000 permutations of the condition
+within each proportion level, FDR across the ROI's candidates. It writes
+`selection_labels.csv` beside the JSON; `ELECTRODE_SETS` picks the set
+(default `union`).
+
+*Changed 2026-11-27.* This selection used to run in condition mode, which
+compares all incongruent with all congruent trials (and all switch with all
+repeat). About 77 % of incongruent trials come from 75 %-incongruent blocks, so
+that score took up about half of any block-level HG difference
+([analysis_plans.md](analysis_plans.md), "Block effects leak into the main
+effect"), and it did not match the anatomy scores. Sets selected before then
+sit under `..._labels_fdr_bh_...`; the new ones under
+`..._labels-balanced_fdr_bh_...`. Rerun the selection and the decoding jobs
+that read it. Output:
 `figs/<EPOCHS>_subjects-good/score_selections/<selection>/<condition>/window_mean_groups/<tag>/`.
 With less power at 30 %, fewer electrodes pass FDR, and every group is decoded
 on 70 % of the trials, so compare the `univariate` line with the `sig` and

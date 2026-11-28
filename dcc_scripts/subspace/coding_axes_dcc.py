@@ -38,20 +38,22 @@ Writes to `args.save_dir`:
 
   trajectories (§4, `coding_trajectories.condition_trajectories`):
     trajectories.csv        per axis window, centred / uncentred, cell and window:
-                            x, y (and bootstrap CIs for centred)
+                            x, y in oblique coordinates (along the congruency and
+                            switch axes), and bootstrap CIs for centred
     trajectory_fractions.csv  the share of the centred cells' variance in the plane,
                             raw and noise-corrected, per window and overall
     trajectory_summary.json electrodes used, per axis window the cosine of its axes
                             and the overall fractions with CIs
     trajectories_<axes>.png the §4 figure per axis window (centred cells), and
                             trajectories_<axes>_uncentred.png
-    trajectories_raw.csv    the same cells on the raw (not orthogonalized) unit c
-                            and s axes; figures trajectories_<axes>[_uncentred]_raw.png
+    trajectories_orthonormal.csv  the same cells in Gram-Schmidt coordinates
+                            (congruency first); figures trajectories_<axes>[_uncentred]_orthonormal.png
 
   adaptation (§6, `coding_trajectories.block_separations`), on the same axes:
     block_separations.csv   per axis window, variable, axis (its own, the other's),
-                            proportion block and window: the held-out separation
-                            on that unit axis, with bootstrap CI (window -1 = mean)
+                            proportion block and window: the held-out separation's
+                            oblique coordinate along that axis, with bootstrap CI
+                            (window -1 = mean)
     block_contrasts.csv     per axis window, variable, axis and window: the change
                             in separation with incProp, with switchProp (low -
                             high) and own - other, with bootstrap CIs (and p
@@ -61,8 +63,9 @@ Writes to `args.save_dir`:
                             block contrast and proportion change
                             (`coding_trajectories.block_null`)
     block_separations_<axes>.png  the §6 figure per axis window
-    block_*_unique.*, block_separations_<axes>_unique.png  the same on each
-                            axis's part orthogonal to the other (robustness check)
+    block_*_projection.*, block_separations_<axes>_projection.png  the same as
+                            dot products with the unit axes (the main analysis
+                            before 2026-11-28)
 
   adaptation as trajectories (§6, `coding_trajectories.proportion_trajectories`):
     proportion_trajectories.csv  per axis window, set (variable x proportion),
@@ -235,14 +238,16 @@ def plot_coding_axes_controls(runs, out_path, time_label=time_axis_label()):
 def main_effect_extras(args, labels, hg_windows, axis_hg, axis_labels, grid, seeds,
                        time_label):
     """Steps 5-7, defined on the congruency and switch main-effect axes only:
-    the condition trajectories (§4, Gram-Schmidt and raw axes), the
-    block-split separations (§6, raw and unique axes) and the proportion
+    the condition trajectories (§4, oblique and Gram-Schmidt coordinates), the
+    block-split separations (§6, oblique coordinates and projections) and the proportion
     trajectories (§6). Writes their tables and figures to `args.save_dir` and
     prints their summaries."""
-    # 5. the trajectories (§4): axes and cells on the coding axes' own halves
+    # 5. the trajectories (§4): axes and cells on the coding axes' own halves,
+    #    in oblique coordinates (the main figure) and Gram-Schmidt ones (true
+    #    distances; the main figure before 2026-11-28), for comparison
     traj, fractions, traj_summary = ct.condition_trajectories(
         labels, hg_windows, axis_hg, axis_labels=axis_labels, n_splits=args.n_splits,
-        seed=seeds['halves'], remove_mean=args.remove_mean, first=args.traj_first,
+        seed=seeds['halves'], remove_mean=args.remove_mean, coordinates='oblique',
         n_boot=args.n_boot, boot_unit=args.boot_unit, alpha=args.alpha, boot_seed=seeds['trajectory_bootstrap'])
     traj = traj.merge(grid, on='window')
     fractions = fractions.merge(grid, on='window', how='left')
@@ -250,19 +255,20 @@ def main_effect_extras(args, labels, hg_windows, axis_hg, axis_labels, grid, see
     fractions.to_csv(os.path.join(args.save_dir, 'trajectory_fractions.csv'), index=False)
     with open(os.path.join(args.save_dir, 'trajectory_summary.json'), 'w') as f:
         json.dump(traj_summary, f, indent=2)
-    traj_raw, _, _ = ct.condition_trajectories(
+    traj_ortho, _, _ = ct.condition_trajectories(
         labels, hg_windows, axis_hg, axis_labels=axis_labels, n_splits=args.n_splits,
-        seed=seeds['halves'], remove_mean=args.remove_mean, first=None,
+        seed=seeds['halves'], remove_mean=args.remove_mean, coordinates='orthonormal',
         n_boot=args.n_boot, boot_unit=args.boot_unit, alpha=args.alpha, boot_seed=seeds['trajectory_bootstrap'])
-    traj_raw = traj_raw.merge(grid, on='window')
-    traj_raw.to_csv(os.path.join(args.save_dir, 'trajectories_raw.csv'), index=False)
+    traj_ortho = traj_ortho.merge(grid, on='window')
+    traj_ortho.to_csv(os.path.join(args.save_dir, 'trajectories_orthonormal.csv'), index=False)
     for label in axis_labels:
-        for tab, first, tag in ((traj, args.traj_first, ''), (traj_raw, None, '_raw')):
+        for tab, coordinates, tag in ((traj, 'oblique', ''),
+                                      (traj_ortho, 'orthonormal', '_orthonormal')):
             for cells, suffix in (('centred', ''), ('uncentred', '_uncentred')):
                 plot_trajectories(tab, fractions, traj_summary['axes'][label], label,
                                   os.path.join(args.save_dir,
                                                f'trajectories_{label}{suffix}{tag}.png'),
-                                  cells=cells, first=first, time_label=time_label)
+                                  cells=cells, coordinates=coordinates, time_label=time_label)
 
     # 6. adaptation as block-split separations (§6, supplement): the
     #    trajectories' axes, halves and electrodes. The shuffled-blocks null
@@ -277,10 +283,10 @@ def main_effect_extras(args, labels, hg_windows, axis_hg, axis_labels, grid, see
                                    remove_mean=args.remove_mean)
         np.savez(os.path.join(args.save_dir, 'null_block.npz'), **block_null)
     block_summaries = {}
-    for unique, tag in ((False, ''), (True, '_unique')):
+    for coordinates, tag in ct.BLOCK_COORDINATES.items():
         seps, cons, block_summaries[tag] = ct.block_separations(
             labels, hg_windows, axis_hg, axis_labels=axis_labels, n_splits=args.n_splits,
-            seed=seeds['halves'], remove_mean=args.remove_mean, unique=unique,
+            seed=seeds['halves'], remove_mean=args.remove_mean, coordinates=coordinates,
             n_boot=args.n_boot, boot_unit=args.boot_unit, alpha=args.alpha, boot_seed=seeds['block_bootstrap'],
             null=block_null)
         seps = seps.merge(grid, on='window', how='left')
@@ -293,7 +299,7 @@ def main_effect_extras(args, labels, hg_windows, axis_hg, axis_labels, grid, see
             plot_block_separations(seps, cons, label,
                                    os.path.join(args.save_dir,
                                                 f'block_separations_{label}{tag}.png'),
-                                   time_label=time_label, unique=unique)
+                                   time_label=time_label)
 
     # 7. adaptation as trajectories (§6): each variable's two levels in the 25 %
     #    and 75 % blocks of each proportion, on the trajectories' axes and halves
@@ -329,7 +335,7 @@ def main_effect_extras(args, labels, hg_windows, axis_hg, axis_labels, grid, see
                 own = s['own_proportion']
                 other = 'switchProp' if own == 'incProp' else 'incProp'
                 for where, d in (('own axis', s), ('other axis', s['other_axis'])):
-                    print(f"block separations{' (unique axes)' if tag else ''}, axes {label}, "
+                    print(f"block separations{' (projections)' if tag else ''}, axes {label}, "
                           f"{var} on its {where}: "
                           + ' | '.join(f"{con} {fmt(d[con])}"
                                        for con in (own, other, 'own_minus_other')))
@@ -462,7 +468,7 @@ def main(args):
         n_boot=args.n_boot, boot_unit=args.boot_unit, alpha=args.alpha,
         n_block_perm=args.n_block_perm, n_block_null_splits=args.n_block_null_splits,
         k_max=args.k_max, traj_axes=[list(w) for w in args.traj_axes],
-        traj_first=args.traj_first,
+        trajectory_coordinates='oblique', block_coordinates='oblique',
         seed=args.seed, seeds=seeds,
         n_subjects=int(labels.subject.nunique()),
         n_electrodes=int(labels.electrode.nunique()),

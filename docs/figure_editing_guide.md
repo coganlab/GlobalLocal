@@ -628,6 +628,17 @@ outside the term. Why: [`analysis_plans.md` › Power-trace ANOVA design](analys
 **Cross-effects** (`fig3_*_cross`, `sfig4_*`) are in the paper, with no
 claim of independence ([`paper_draft.md`](paper_draft.md) §1.4).
 
+**Main effects (2026-11-28):** `fig3_congruency_main_effect` and
+`fig3_switch_main_effect`. Each line is one condition (c / i, or r / s)
+averaged with equal weight over its own proportion's two blocks, from the LWPC
+or LWPS run's four cells. The gap between the lines is the run's main-effect
+term, and the bar is that term's cluster mask. This matches the anatomy scores
+and the electrode selection. Don't use the `stimulus_congruency_conditions` /
+`stimulus_switch_type_conditions` runs for the paper. They pool trials by
+count, so half the block difference leaks into the effect.
+`paper_panels_config.json` records the run behind each panel as
+`main_effect_runs`.
+
 **Redraw:** `python dcc_scripts/vis/paper_panels.py --subject-set good` (see
 its docstring; `--out DIR` to write elsewhere). Add
 `--power-design three_way` or `--power-design four_way` for the other

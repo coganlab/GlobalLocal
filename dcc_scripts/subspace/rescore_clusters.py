@@ -7,7 +7,7 @@ before), from the run's saved nulls. No data loading, no new shuffles.
 Rewrites only what the cluster test decides:
   * coding_axis_cosines.csv: `shared_<factor>` and `shared`
   * summary.json: `shared_windows`
-  * block_contrasts{,_unique}.csv: `cluster` (and the null band, recomputed
+  * block_contrasts{,_projection,_unique}.csv: `cluster` (and the null band, recomputed
     from the same draws, so unchanged)
 Every other column is checked to come out identical; the script refuses to
 write a file if one does not. The files it replaces are first copied to
@@ -64,7 +64,8 @@ def _rescore_blocks(run_dir):
         return {}
     null = np.load(path('null_block.npz'))
     out = {}
-    for tag, key in (('', 'contrasts'), ('_unique', 'contrasts_unique')):
+    for tag in ('', '_projection', '_unique'):        # the null key is 'contrasts' + tag
+        key = f'contrasts{tag}'
         name = f'block_contrasts{tag}.csv'
         if not os.path.exists(path(name)) or key not in null:
             continue

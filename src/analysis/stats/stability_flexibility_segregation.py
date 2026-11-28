@@ -1567,7 +1567,8 @@ def mixedlm_check(d):
 # ----------------------------------------------------------------------------
 def per_electrode_labels(df, n_perm=2000, alpha=0.05, seed=2,
                          contrast_mode='condition', contrasts=None,
-                         effect_measure='cohens_d', fdr_correction='fdr_bh'):
+                         effect_measure='cohens_d', fdr_correction='fdr_bh',
+                         main_effects=False):
     """Binary S (stability-selective) and F (flexibility-selective) per electrode,
     from within-electrode permutation p-values, optionally FDR-corrected across electrodes.
 
@@ -1575,8 +1576,20 @@ def per_electrode_labels(df, n_perm=2000, alpha=0.05, seed=2,
     `compute_sensitivities`. Output columns keep the names `p_cong`/`q_cong`
     (stability) and `p_switch`/`q_switch` (flexibility) whatever the contrast.
     `fdr_correction='none'` leaves q-values equal to raw p-values and flags at
-    raw p < alpha for exploratory threshold-sensitivity runs."""
+    raw p < alpha for exploratory threshold-sensitivity runs.
+
+    `main_effects=True` (proportion mode only) tests each process's MAIN effect
+    instead of its interaction: congruency and switch type, each weighted equally
+    over its proportion levels (`W_MAIN`, the statistic `naive_sensitivities`
+    scores as `mx`/`my`). Prefer it to condition mode for a main-effect
+    selection: condition mode compares all trials of one level with all of the
+    other, so it is weighted by trial count over the proportion blocks and picks
+    up block-level HG differences as congruency or switch effects."""
     contrasts = finalize_contrasts(df, resolve_contrasts(contrast_mode, contrasts))
+    if main_effects and not _is_interaction(contrasts['stability']):
+        raise ValueError("main_effects=True needs contrast_mode='proportion'; in "
+                         "condition mode the labels already test the main effects")
+    w_cells = W_MAIN if main_effects else W_INTERACTION
     work = _canonical_labels(df, contrasts)
     rng = np.random.default_rng(seed)
     recs = []
@@ -1594,14 +1607,24 @@ def per_electrode_labels(df, n_perm=2000, alpha=0.05, seed=2,
                       for _ in range(n_perm))
             return (cnt + 1) / (n_perm + 1)
 
-        def perm_p_interaction(condcol, modcol):
-            # Balanced difference-of-differences, nulled by permuting the
-            # modulator WITHIN each condition level. Cell counts are held fixed
-            # and the interaction is nulled -- unlike a free label shuffle, which
-            # lets a main effect masquerade as an interaction under cell
-            # imbalance.
+        def perm_p_cells(condcol, modcol, w):
+            # A cell-weighted contrast of the four (cond, mod) cells. Every
+            # permutation keeps the cell counts fixed, so the null removes only
+            # the tested effect.
             #
-            # Two honest caveats about this null:
+            # Main effect of `cond` (w=W_MAIN): permute `cond` WITHIN each `mod`
+            # level. Congruency and switch type are randomized trial-to-trial
+            # within a block, so they are exchangeable there; the `mod` main
+            # effect (block-level HG) is kept in the null, as it is kept out of
+            # the statistic.
+            #
+            # Interaction (w=W_INTERACTION): balanced difference-of-differences,
+            # nulled by permuting the modulator WITHIN each condition level --
+            # unlike a free label shuffle, which lets a main effect masquerade
+            # as an interaction under cell imbalance.
+            #
+            # Two honest caveats about the interaction null (the main-effect
+            # null permutes `cond`, so (2) does not apply to it):
             #
             # (1) It does NOT hold both main effects fixed. Permuting `mod`
             #     within each `cond` level preserves the CONDITION main effect
@@ -1626,22 +1649,25 @@ def per_electrode_labels(df, n_perm=2000, alpha=0.05, seed=2,
             cond = sub[condcol].to_numpy(); mod = sub[modcol].to_numpy()
             valid = ~(np.isnan(cond) | np.isnan(mod))
             cond = cond[valid]; mod = mod[valid]; h = hg[valid]
-            obs = _interaction_effect(h, cond, mod, effect_measure, alpha)
+            obs = _interaction_effect(h, cond, mod, effect_measure, alpha, w=w)
             if np.isnan(obs):
                 return np.nan
-            blocks = [np.where(cond == cv)[0] for cv in (1.0, 0.0)]
+            main = w is W_MAIN
+            shuffled, strata = (cond, mod) if main else (mod, cond)
+            blocks = [np.where(strata == v)[0] for v in (1.0, 0.0)]
             cnt = 0
             for _ in range(n_perm):
-                mp = mod.copy()
+                perm = shuffled.copy()
                 for idx in blocks:
-                    mp[idx] = mod[rng.permutation(idx)]
-                if abs(_interaction_effect(h, cond, mp, effect_measure, alpha)) >= abs(obs):
+                    perm[idx] = shuffled[rng.permutation(idx)]
+                c, m = (perm, mod) if main else (cond, perm)
+                if abs(_interaction_effect(h, c, m, effect_measure, alpha, w=w)) >= abs(obs):
                     cnt += 1
             return (cnt + 1) / (n_perm + 1)
 
         def perm_p(key, labcol, condcol, modcol):
             if _is_interaction(contrasts[key]):
-                return perm_p_interaction(condcol, modcol)
+                return perm_p_cells(condcol, modcol, w_cells)
             return perm_p_simple(sub[labcol].to_numpy())
 
         recs.append(dict(subject=subj, electrode=elec,
@@ -2098,6 +2124,12 @@ def run_joint_distribution_analysis(df, responsiveness=None,
                        vs switch type on the same halves. The main-effect maps
                        are far more reliable, so compare the two levels only
                        next to their reliabilities.
+      main_effect_labels
+                       with `main_effects=True`: `labels` for congruency (S) and
+                       switch type (F), each balanced over its proportion levels
+                       (`per_electrode_labels(main_effects=True)`), the same
+                       score as `mx`/`my`. Use these, not a condition-mode run's
+                       labels, for main-effect electrodes.
     """
     per_split = compute_sensitivities_per_split(
         df, n_splits, contrast_mode=contrast_mode, contrasts=contrasts,
@@ -2111,14 +2143,16 @@ def run_joint_distribution_analysis(df, responsiveness=None,
     cont = prepare_continuous(elec, min_elec=min_elec)
     corr_avg = subject_clustered_corr(cont, method=corr_method, n_perm=n_perm_corr)
 
-    labels = per_electrode_labels(df, n_perm=n_perm_label, alpha=alpha,
-                                  contrast_mode=contrast_mode, contrasts=contrasts,
-                                  effect_measure=effect_measure,
-                                  fdr_correction=fdr_correction)
+    label_kw = dict(n_perm=n_perm_label, alpha=alpha, contrast_mode=contrast_mode,
+                    contrasts=contrasts, effect_measure=effect_measure,
+                    fdr_correction=fdr_correction)
+    labels = per_electrode_labels(df, **label_kw)
     conj = cmh_conjunction(labels)
-    extra = {} if not main_effects else dict(main_effect_correlation=split_resolved_corr(
-        main_effect_view(per_split), resp, min_elec=min_elec, method=corr_method,
-        n_perm=n_perm_corr))
+    extra = {} if not main_effects else dict(
+        main_effect_correlation=split_resolved_corr(
+            main_effect_view(per_split), resp, min_elec=min_elec, method=corr_method,
+            n_perm=n_perm_corr),
+        main_effect_labels=per_electrode_labels(df, main_effects=True, **label_kw))
     return dict(electrodes=elec.merge(labels[['electrode', 'S', 'F']], on='electrode'),
                 continuous=cont, correlation=corr,
                 correlation_split_averaged=corr_avg,

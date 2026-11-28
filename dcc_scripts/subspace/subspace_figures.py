@@ -310,7 +310,7 @@ def plot_subspace_test(table, dims, out_path, k=None, names=(NAMES['congruency']
 
 
 def plot_trajectories(traj, fractions, axes_summary, label, out_path, cells='centred',
-                      first='congruency', time_label=time_axis_label()):
+                      coordinates='oblique', time_label=time_axis_label()):
     """The §4 figure for one axis window (main text). Left: the four condition
     means in the plane, time as the path (open circle = first window, arrow =
     last). To its right, stacked: x(t) and y(t), with the bootstrap CI for
@@ -318,12 +318,13 @@ def plot_trajectories(traj, fractions, axes_summary, label, out_path, cells='cen
     the strips below the plane, ``<stem>_below``.
 
     ``traj`` is the trajectories table with ``window_center`` merged in;
-    ``fractions`` and ``axes_summary`` are accepted for callers and not drawn."""
+    ``fractions`` and ``axes_summary`` are accepted for callers and not drawn.
+    ``coordinates`` names the table's coordinates and sets the axis labels:
+    'oblique' (each axis drawn perpendicular although the codes are not; say
+    so in the caption) or 'orthonormal' (Gram-Schmidt, congruency first)."""
     t_all = traj[(traj['axes'] == label) & (traj['cells'] == cells)]
     c, s = NAMES['congruency'], NAMES['switch']
-    x_name, y_name = {'congruency': (c, f'{s} beyond\n{c}'),
-                      'switch': (s, f'{c} beyond\n{s}'),
-                      None: (c, s)}[first]
+    x_name, y_name = {'oblique': (c, s), 'orthonormal': (c, f'{s} beyond\n{c}')}[coordinates]
     stem = _stem(out_path)
     paths = []
     # the x(t) and y(t) strips stacked to the right of the plane, then below it
@@ -376,8 +377,7 @@ def _trajectory_figure(t_all, x_name, y_name, time_label, out_stem, size, grid):
         return _save(fig, out_stem)
 
 
-def plot_block_separations(seps, cons, label, out_path, time_label=time_axis_label(),
-                           unique=False):
+def plot_block_separations(seps, cons, label, out_path, time_label=time_axis_label()):
     """The §6 figure for one axis window (main text): each variable's held-out
     separation on its own axis, one panel per level of the OTHER proportion,
     with the variable's OWN proportion in its paradigm colours (light 25 %, dark
@@ -389,9 +389,7 @@ def plot_block_separations(seps, cons, label, out_path, time_label=time_axis_lab
     block_contrasts.csv.
 
     ``seps``, ``cons`` are the ``block_separations`` tables with
-    ``window_center`` merged in. Only each variable's own-axis rows are drawn.
-    ``unique`` is accepted for callers (the ``_unique`` tables are drawn the
-    same way)."""
+    ``window_center`` merged in. Only each variable's own-axis rows are drawn."""
     seps = seps[(seps['axes'] == label) & (seps['window'] >= 0)]
     cons = cons[(cons['axes'] == label) & (cons['window'] >= 0)]
     if 'axis' in seps:                       # own-axis rows: the axis named after the variable

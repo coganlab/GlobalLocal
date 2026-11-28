@@ -15,10 +15,12 @@ Writes into ``--out-dir``:
   every trial too: circular, so the sets' effects are inflated by selection.
 * ``selection_scores.csv``: every candidate's scores and set membership.
 
-``--method labels`` replaces the top fraction with the segregation run's
-per-electrode test (``per_electrode_labels``: condition mode, Cohen's d,
-within-electrode label permutations, FDR across each ROI's candidates), so the
-sets are the held-out counterparts of a segregation ``labels.csv``:
+``--method labels`` replaces the top fraction with a per-electrode permutation
+test of the congruency and switch-type main effects (``per_electrode_labels``,
+proportion mode, ``main_effects=True``: the same proportion-balanced Cohen's d
+as the anatomy's congruency and switch-type scores, the condition permuted
+within each proportion level, FDR across each ROI's candidates), so the sets
+are held-out counterparts of a segregation ``labels.csv``:
 ``congruency``, ``switch_type``, ``congruency_only``, ``switch_type_only``,
 ``both`` and ``union`` (either effect). That table is written too, as
 ``selection_labels.csv``.
@@ -82,8 +84,9 @@ def parse_args(argv=None):
                     help='share of each ROI\'s electrodes kept per score')
     ap.add_argument('--sign', default='positive', choices=SIGNS)
     ap.add_argument('--method', default='top', choices=('top', 'labels'),
-                    help="top: each score's top fraction; labels: the segregation run's "
-                         "per-electrode permutation test (--n-perm, --alpha, --fdr)")
+                    help="top: each score's top fraction; labels: a per-electrode "
+                         "permutation test of the proportion-balanced main effects "
+                         "(--n-perm, --alpha, --fdr)")
     ap.add_argument('--n-perm', type=int, default=10000,
                     help='--method labels: label permutations per electrode and effect')
     ap.add_argument('--alpha', type=float, default=0.05, help='--method labels: threshold')
@@ -106,8 +109,10 @@ def main(args):
     lab_root = args.lab_root or get_default_LAB_root()
     subjects = args.subjects.split(',')
     rois_dict = select_rois(args.rois)
+    # 'labels-balanced': the proportion-balanced main effects, so these sets are
+    # never mistaken for the older pooled-trial 'labels_' selections
     rule = (f"top{args.top_frac:g}_{args.sign}" if args.method == 'top'
-            else f"labels_{args.fdr}_alpha{args.alpha:g}_{args.n_perm}perm")
+            else f"labels-balanced_{args.fdr}_alpha{args.alpha:g}_{args.n_perm}perm")
     tag = (f"{args.rois.replace(',', '-')}_{args.electrodes}_sel{args.frac_select:g}_"
            f"{rule}_{args.tmin:g}to{args.tmax:g}s_seed{args.seed}{SUBJECT_SET_SUFFIX}")
     out_dir = args.out_dir or os.path.join(current_script_dir, 'figs', args.epochs_root_file,
@@ -145,8 +150,9 @@ def main(args):
                               args.tmin, args.tmax, electrodes_to_keep=keep)
         if args.method == 'labels':
             sc = per_electrode_labels(df, n_perm=args.n_perm, alpha=args.alpha,
-                                      seed=args.seed, contrast_mode='condition',
-                                      effect_measure='cohens_d', fdr_correction=args.fdr)
+                                      seed=args.seed, contrast_mode='proportion',
+                                      main_effects=True, effect_measure='cohens_d',
+                                      fdr_correction=args.fdr)
         else:
             sc = naive_sensitivities(df, contrast_mode='proportion', main_effects=True)
         sc['roi'] = roi

@@ -61,25 +61,32 @@ def redraw(run_dir, out_dir=None):
     fractions = pd.read_csv(path('trajectory_fractions.csv'))
     with open(path('trajectory_summary.json')) as f:
         traj_summary = json.load(f)
-    for table, first, tag in ((pd.read_csv(path('trajectories.csv')), config.get('traj_first'), ''),
-                              (pd.read_csv(path('trajectories_raw.csv')), None, '_raw')):
+    # runs before 2026-11-28 drew Gram-Schmidt (congruency first) as the main figure
+    main = config.get('trajectory_coordinates', 'orthonormal')
+    for tag, coordinates in (('', main), ('_orthonormal', 'orthonormal')):
+        if not os.path.exists(path(f'trajectories{tag}.csv')):
+            continue
+        table = pd.read_csv(path(f'trajectories{tag}.csv'))
         for label in labels:
             for cells, suffix in (('centred', ''), ('uncentred', '_uncentred')):
                 plot_trajectories(table, fractions, traj_summary['axes'].get(label), label,
                                   out(f'trajectories_{label}{suffix}{tag}.png'), cells=cells,
-                                  first=first, time_label=time_label)
+                                  coordinates=coordinates, time_label=time_label)
     # runs before 2026-11-12 saved the block null but not its band and clusters: add them
     block_null = (dict(np.load(path('null_block.npz'))) if os.path.exists(path('null_block.npz'))
                   else None)
-    for tag, unique in (('', False), ('_unique', True)):
+    # each table's null is 'contrasts' + its suffix; the unsuffixed tables are the
+    # run's block_coordinates (projections before 2026-11-28, which had _unique too)
+    for tag in ('', '_projection', '_unique'):
+        if not os.path.exists(path(f'block_separations{tag}.csv')):
+            continue
         seps = pd.read_csv(path(f'block_separations{tag}.csv'))
         cons = pd.read_csv(path(f'block_contrasts{tag}.csv'))
         if block_null is not None and 'null_lo' not in cons:
-            cons = contrast_clusters(cons, block_null['contrasts_unique' if unique
-                                                      else 'contrasts'])
+            cons = contrast_clusters(cons, block_null[f'contrasts{tag}'])
         for label in labels:
             plot_block_separations(seps, cons, label, out(f'block_separations_{label}{tag}.png'),
-                                   time_label=time_label, unique=unique)
+                                   time_label=time_label)
     ptraj, pchanges = (pd.read_csv(path('proportion_trajectories.csv')),
                        pd.read_csv(path('proportion_changes.csv')))
     prop_summary = None

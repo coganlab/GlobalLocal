@@ -4,23 +4,24 @@ the block-split separations (§6).
 What is pinned:
 
   * the module matches a direct computation on one split: axes from one half,
-    block-balanced cell means from the other, Gram-Schmidt, projection, both
-    directions averaged;
-  * noise-free, the centred cells sit at half the planted effects, the shared
-    part of switch shows up along the congruency axis, `first='switch'` swaps
-    the roles, and centring removes an evoked response the uncentred cells keep;
+    block-balanced cell means from the other, oblique and Gram-Schmidt
+    coordinates, both directions averaged;
+  * noise-free, the centred cells sit at half the planted effects: in oblique
+    coordinates each on its own axis, in Gram-Schmidt ones with the shared
+    part of switch along the congruency axis; centring removes an evoked
+    response the uncentred cells keep;
   * the four proportion blocks are weighted equally, so a block offset with
     unequal trial counts does not move the cells;
   * the plane fractions: an interaction outside the plane lowers both, and
     with noise the noise-corrected one recovers the planted share while the
     raw one falls below it;
-  * the block separations match a direct one-split computation, and a planted
-    adaptation of each code lands on its own proportion and not the other;
+  * the block separations match a direct one-split computation (oblique and
+    projections); a planted adaptation of each code lands on its own
+    proportion and axis with nothing on the other axis; a change along the
+    other code shows on that code's axis only in oblique coordinates;
+  * the oblique block changes equal the proportion-trajectory changes;
   * the proportion trajectories put each planted change on its own axis in
-    oblique coordinates, with partly shared axes;
-  * raw-axis trajectories (`first=None`) are the projections on the unit c and
-    s axes, with unchanged plane fractions; unique-axis block separations
-    drop an adaptation along the shared direction.
+    oblique coordinates, with partly shared axes.
 """
 import warnings
 
@@ -72,7 +73,8 @@ def test_matches_a_direct_computation_on_one_split():
     rng = np.random.default_rng(0)
     df, times = _trial_long(rng.normal(size=N_ELEC), rng.normal(size=N_ELEC),
                             n_subj=N_SUBJ, n_elec=N_ELEC, n_time=3, seed=0)
-    traj, _, _ = _run(df, times, n_splits=1, seed=5)
+    traj = {coords: _run(df, times, n_splits=1, seed=5, coordinates=coords)[0]
+            for coords in ct.TRAJECTORY_COORDINATES}
 
     labels = df.drop(columns='hg')
     hg = np.vstack(df['hg'].to_numpy())                           # (rows, time)
@@ -94,18 +96,21 @@ def test_matches_a_direct_computation_on_one_split():
         cells[h] = np.stack([block_means[c].to_numpy() for c in order], -1)
         cells[h] = cells[h] - cells[h].mean(-1, keepdims=True)
 
-    x_sum, y_sum = 0, 0
+    want = {coords: np.zeros((2, 3, 4)) for coords in traj}           # (x / y, time, cell)
     for axes_half, cells_half in ((0, 1), (1, 0)):
         c = axes[f'mx{"AB"[axes_half]}'].to_numpy()
         s = axes[f'my{"AB"[axes_half]}'].to_numpy()
-        x_hat = c / np.linalg.norm(c)
-        s_perp = s - (s @ x_hat) * x_hat
+        c_hat, s_hat = c / np.linalg.norm(c), s / np.linalg.norm(s)
+        s_perp = s - (s @ c_hat) * c_hat
         y_hat = s_perp / np.linalg.norm(s_perp)
-        x_sum = x_sum + np.einsum('etc,e->tc', cells[cells_half], x_hat)
-        y_sum = y_sum + np.einsum('etc,e->tc', cells[cells_half], y_hat)
-    got = traj[traj['cells'] == 'centred'].pivot(index='window', columns='cell')
-    assert np.allclose(got['x'][order].to_numpy(), x_sum / 2)
-    assert np.allclose(got['y'][order].to_numpy(), y_sum / 2)
+        pc, ps, py = (np.einsum('etc,e->tc', cells[cells_half], v) for v in (c_hat, s_hat, y_hat))
+        k = c_hat @ s_hat
+        want['orthonormal'] += [pc, py]
+        want['oblique'] += [(pc - k * ps) / (1 - k ** 2), (ps - k * pc) / (1 - k ** 2)]
+    for coords, table in traj.items():
+        got = table[table['cells'] == 'centred'].pivot(index='window', columns='cell')
+        assert np.allclose(got['x'][order].to_numpy(), want[coords][0] / 2), coords
+        assert np.allclose(got['y'][order].to_numpy(), want[coords][1] / 2), coords
 
 
 def test_noise_free_cells_sit_at_half_the_effects():
@@ -114,7 +119,7 @@ def test_noise_free_cells_sit_at_half_the_effects():
     s = 0.6 * c + rng.normal(size=N_ELEC)                         # partly shared with c
     df, times = _trial_long(c, s, n_subj=N_SUBJ, n_elec=N_ELEC, n_time=2, noise=0.0)
     evoked = _with_terms(df, lambda t: np.full((len(t), N_ELEC), 5.0))
-    traj, frac, summary = _run(evoked, times)
+    traj, frac, summary = _run(evoked, times, coordinates='orthonormal')
     m = _centred(traj)
 
     x_hat = np.tile(c, N_SUBJ) / _norm(c)
@@ -132,18 +137,15 @@ def test_noise_free_cells_sit_at_half_the_effects():
     u = _centred(traj, 'uncentred')
     assert (u['x'] - m['x']).to_numpy() == pytest.approx(5.0 * x_hat.sum())
 
-    raw_traj, raw_frac, _ = _run(evoked, times, first=None)
-    raw = _centred(raw_traj)
-    c_s = np.tile(c, N_SUBJ) @ (s_all / np.linalg.norm(s_all))
-    assert np.allclose(raw['x'], m['x'])
-    assert raw.loc['incongruent-switch', 'y'] == pytest.approx((np.linalg.norm(s_all) + c_s) / 2)
-    assert raw.loc['congruent-switch', 'y'] == pytest.approx((np.linalg.norm(s_all) - c_s) / 2)
-    assert np.allclose(raw_frac['plane_fraction'], frac['plane_fraction'])
-
-    swapped = _centred(_run(evoked, times, first='switch')[0])
-    assert swapped.loc['incongruent-switch', 'x'] == pytest.approx(np.linalg.norm(s_all) / 2
-                                                                   + (s_all @ np.tile(c, N_SUBJ))
-                                                                   / np.linalg.norm(s_all) / 2)
+    # oblique: every cell at plus or minus half of each effect, each on its own axis
+    obl_traj, obl_frac, _ = _run(evoked, times)
+    obl = _centred(obl_traj)
+    signs = {'incongruent-switch': (1, 1), 'incongruent-repeat': (1, -1),
+             'congruent-switch': (-1, 1), 'congruent-repeat': (-1, -1)}
+    for cell, (sc, ss) in signs.items():
+        assert obl.loc[cell, 'x'] == pytest.approx(sc * _norm(c) / 2)
+        assert obl.loc[cell, 'y'] == pytest.approx(ss * np.linalg.norm(s_all) / 2)
+    assert np.allclose(obl_frac['plane_fraction'], frac['plane_fraction'])
 
 
 def test_blocks_are_weighted_equally():
@@ -213,9 +215,6 @@ def test_block_separations_match_a_direct_computation_on_one_split():
     rng = np.random.default_rng(4)
     df, times = _trial_long(rng.normal(size=N_ELEC), rng.normal(size=N_ELEC),
                             n_subj=N_SUBJ, n_elec=N_ELEC, n_time=3, seed=4)
-    seps, _, _ = _run_blocks(df, times, n_splits=1, seed=5)
-    seps = _own(seps)
-
     labels = df.drop(columns='hg')
     hg = pd.DataFrame(np.vstack(df['hg'].to_numpy()))            # (rows, time)
     halves = sfs.shared_halves(labels, n_splits=1, seed=5)
@@ -233,16 +232,23 @@ def test_block_separations_match_a_direct_computation_on_one_split():
                           - cells.xs('c', level='congruency').groupby(level=outer).mean()),
            'switchType': (cells.xs('s', level='switchType').groupby(level=outer).mean()
                           - cells.xs('r', level='switchType').groupby(level=outer).mean())}
-    for var, col in (('congruency', 'mx'), ('switchType', 'my')):
-        for inc, sw in ct.BLOCKS:
-            want = 0
-            for axes_half, cells_half in ((0, 1), (1, 0)):
-                a = axes[f'{col}{"AB"[axes_half]}'].to_numpy()
-                block = sep[var].loc[cells_half].xs((inc, sw), level=['inc', 'sw'])
-                want = want + (a / np.linalg.norm(a)) @ block.to_numpy()
-            got = seps[(seps['variable'] == var) & (seps['inc_prop'] == inc)
-                       & (seps['switch_prop'] == sw) & (seps['window'] >= 0)]
-            assert np.allclose(got.sort_values('window')['separation'], want / 2)
+    for coords in ct.BLOCK_COORDINATES:
+        seps = _own(_run_blocks(df, times, n_splits=1, seed=5, coordinates=coords)[0])
+        for var in ('congruency', 'switchType'):
+            for inc, sw in ct.BLOCKS:
+                want = 0
+                for axes_half, cells_half in ((0, 1), (1, 0)):
+                    c_hat, s_hat = (axes[f'{col}{"AB"[axes_half]}'].to_numpy() for col in ('mx', 'my'))
+                    c_hat, s_hat = c_hat / np.linalg.norm(c_hat), s_hat / np.linalg.norm(s_hat)
+                    block = sep[var].loc[cells_half].xs((inc, sw), level=['inc', 'sw']).to_numpy()
+                    pc, ps = c_hat @ block, s_hat @ block
+                    if coords == 'oblique':
+                        k = c_hat @ s_hat
+                        pc, ps = (pc - k * ps) / (1 - k ** 2), (ps - k * pc) / (1 - k ** 2)
+                    want = want + (pc if var == 'congruency' else ps)
+                got = seps[(seps['variable'] == var) & (seps['inc_prop'] == inc)
+                           & (seps['switch_prop'] == sw) & (seps['window'] >= 0)]
+                assert np.allclose(got.sort_values('window')['separation'], want / 2), coords
 
 
 def test_planted_adaptation_lands_on_its_own_proportion():
@@ -261,8 +267,8 @@ def test_planted_adaptation_lands_on_its_own_proportion():
         low_sw = np.where(t['switch_proportion'] == 25, 1.0, -1.0)
         return np.outer(xc * low_inc, g * c) + np.outer(xs * low_sw, h * s)
 
-    seps, cons, summary = _run_blocks(_with_terms(df, adaptation), times)
-    seps, cons = _own(seps), _own(cons)
+    seps, cons_all, summary = _run_blocks(_with_terms(df, adaptation), times)
+    seps, cons = _own(seps), _own(cons_all)
     overall = cons[cons['window'] == -1].set_index(['variable', 'contrast'])['estimate']
     assert overall['congruency', 'incProp'] == pytest.approx(2 * g * _norm(c))
     assert overall['congruency', 'switchProp'] == pytest.approx(0, abs=1e-9)
@@ -277,20 +283,16 @@ def test_planted_adaptation_lands_on_its_own_proportion():
         2 * g * _norm(c))
     assert summary['n_electrodes'] == N_SUBJ * N_ELEC
 
-    cons_u = _own(_run_blocks(_with_terms(df, adaptation), times, unique=True)[1])
-    u = cons_u[cons_u['window'] == -1].set_index(['variable', 'contrast'])['estimate']
-    c_all, s_all = np.tile(c, N_SUBJ), np.tile(s, N_SUBJ)
-    c_perp = c_all - (c_all @ s_all) / (s_all @ s_all) * s_all
-    s_perp = s_all - (c_all @ s_all) / (c_all @ c_all) * c_all
-    assert u['congruency', 'incProp'] == pytest.approx(2 * g * np.linalg.norm(c_perp))
-    assert u['congruency', 'switchProp'] == pytest.approx(0, abs=1e-9)
-    assert u['switchType', 'switchProp'] == pytest.approx(2 * h * np.linalg.norm(s_perp))
+    # oblique: nothing on the other axis, although c and s are not orthogonal
+    other = cons_all[(cons_all['window'] == -1) & ~cons_all.index.isin(cons.index)]
+    assert other['estimate'].to_numpy() == pytest.approx(0, abs=1e-9)
 
 
-def test_unique_axes_ignore_an_adaptation_along_the_shared_direction():
+def test_oblique_coordinates_put_a_change_along_the_other_code_on_that_axis():
     """A switch-separation change with switchProp planted along c only (the
-    switch axis stays s, since blocks are weighted equally): on the raw switch
-    axis it shows as 2h (c . s_hat); on the unique axis, orthogonal to c, as 0."""
+    switch axis stays s, since blocks are weighted equally): projected on the
+    unit switch axis it shows as 2h (c . s_hat); in oblique coordinates it is
+    0 along the switch axis and 2h|c| along the congruency axis."""
     rng = np.random.default_rng(7)
     c, s = rng.normal(size=(2, N_ELEC))
     h = 0.3
@@ -301,13 +303,18 @@ def test_unique_axes_ignore_an_adaptation_along_the_shared_direction():
         low_sw = np.where(t['switch_proportion'] == 25, 1.0, -1.0)
         return np.outer(xs * low_sw, h * c)
 
+    def switch_change(cons, axis):
+        return cons[(cons['window'] == -1) & (cons['variable'] == 'switchType')
+                    & (cons['axis'] == axis) & (cons['contrast'] == 'switchProp')]['estimate'].item()
+
     planted = _with_terms(df, along_c)
     c_all, s_all = np.tile(c, N_SUBJ), np.tile(s, N_SUBJ)
-    for unique, want in ((False, 2 * h * c_all @ s_all / np.linalg.norm(s_all)), (True, 0.0)):
-        cons = _own(_run_blocks(planted, times, unique=unique)[1])
-        got = cons[(cons['window'] == -1) & (cons['variable'] == 'switchType')
-                   & (cons['contrast'] == 'switchProp')]['estimate'].item()
-        assert got == pytest.approx(want, abs=1e-9), unique
+    projection = _run_blocks(planted, times, coordinates='projection')[1]
+    oblique = _run_blocks(planted, times)[1]
+    assert switch_change(projection, 'switch') == pytest.approx(
+        2 * h * c_all @ s_all / np.linalg.norm(s_all))
+    assert switch_change(oblique, 'switch') == pytest.approx(0, abs=1e-9)
+    assert switch_change(oblique, 'congruency') == pytest.approx(2 * h * np.linalg.norm(c_all))
 
 
 def _run_props(df, times, n_splits=4, **kw):
@@ -358,41 +365,22 @@ def test_proportion_trajectories_put_each_planted_change_on_its_axis():
     assert sets['congruency x incProp']['own'] and not sets['switchType x incProp']['own']
 
 
-def test_a_change_along_the_other_axis_shows_on_its_unique_part():
-    """Noise-free, partly shared axes, congruency's separation changing with
-    incProp along s only: it is 0 on congruency's unique axis and 2k|s_perp| on
-    switch's, which is the oblique switch coordinate of the proportion
-    trajectories times sin(c, s); on the raw switch axis it is 2k|s|."""
+def test_oblique_block_contrasts_are_the_proportion_changes():
+    """Both are the same linear contrast of the same cells in the same
+    coordinates, so with noise every oblique block change with a proportion
+    equals the proportion-trajectory change of that variable x proportion,
+    window by window: the figure's paths and the statistics agree."""
     rng = np.random.default_rng(8)
     c = rng.normal(size=N_ELEC)
     s = 0.6 * c + rng.normal(size=N_ELEC)
-    k = 0.25
-    df, times = _trial_long(c, s, n_subj=N_SUBJ, n_elec=N_ELEC, n_time=2, noise=0.0)
-
-    def along_s(t):
-        xc = np.where(t['congruency'] == 'i', 0.5, -0.5)
-        low_inc = np.where(t['incongruent_proportion'] == 25, 1.0, -1.0)
-        return np.outer(xc * low_inc, k * s)
-
-    planted = _with_terms(df, along_s)
-    c_all, s_all = np.tile(c, N_SUBJ), np.tile(s, N_SUBJ)
-    s_perp = s_all - (c_all @ s_all) / (c_all @ c_all) * c_all
-    sin = np.sqrt(1 - (c_all @ s_all) ** 2 / (c_all @ c_all * (s_all @ s_all)))
-
-    def inc_change(cons, axis):
-        return cons[(cons['window'] == -1) & (cons['variable'] == 'congruency')
-                    & (cons['axis'] == axis) & (cons['contrast'] == 'incProp')]['estimate'].item()
-
-    raw = _run_blocks(planted, times)[1]
-    unique = _run_blocks(planted, times, unique=True)[1]
-    assert inc_change(raw, 'switch') == pytest.approx(2 * k * np.linalg.norm(s_all))
-    assert inc_change(unique, 'congruency') == pytest.approx(0, abs=1e-9)
-    assert inc_change(unique, 'switch') == pytest.approx(2 * k * np.linalg.norm(s_perp))
-
-    changes = _run_props(planted, times)[1]
-    oblique = changes[(changes['window'] == -1) & (changes['set'] == 'congruency x incProp')
-                      & (changes['axis'] == 'switch')]['estimate'].item()
-    assert inc_change(unique, 'switch') == pytest.approx(oblique * sin)
+    df, times = _trial_long(c, s, n_subj=N_SUBJ, n_elec=N_ELEC, n_time=3, noise=0.5, seed=8)
+    cons = _run_blocks(df, times)[1]
+    changes = _run_props(df, times)[1]
+    cons = cons[cons['contrast'] != 'own_minus_other']
+    cons = cons.assign(set=cons['variable'] + ' x ' + cons['contrast'])
+    merged = changes.merge(cons, on=['set', 'axis', 'window'], suffixes=('', '_block'))
+    assert len(merged) == len(changes)
+    np.testing.assert_allclose(merged['estimate_block'], merged['estimate'])
 
 
 def test_block_null_is_reproducible_and_below_a_planted_adaptation():
@@ -424,6 +412,7 @@ def test_block_null_is_reproducible_and_below_a_planted_adaptation():
     _, cons, summary = _run_blocks(planted, times, null=null)
     _, changes, prop_summary = _run_props(planted, times, null=null)
     assert null['contrasts'].shape[1:] == (2, 2, 1, len(times) + 1, len(ct.CONTRASTS))
+    assert null['contrasts_projection'].shape == null['contrasts'].shape
     sw = summary['axes']['all']['switchType']
     assert sw['switchProp']['p'] == pytest.approx(1 / 20)
     assert sw['incProp']['p'] > 0.05

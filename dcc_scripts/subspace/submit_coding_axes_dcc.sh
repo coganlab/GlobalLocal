@@ -60,10 +60,9 @@ K_MAX=${K_MAX:-3}                             # subspace dimensions compared / t
 # Trajectory axis windows (s), 'tmin:tmax'; the first is the main figure. Holds
 # commas, so it reaches the job through `export` + --export=ALL, as ROIS does.
 export TRAJ_AXES=${TRAJ_AXES:-0.0:1.5,0.1:0.5,0.6:1.4}
-TRAJ_FIRST=${TRAJ_FIRST:-congruency}          # axis kept whole: congruency | switch
 mkdir -p out
 
-echo "Submitting coding axes (effect=$EFFECT, source=$DATA_SOURCE, windows=[$WINDOWS_TMIN,$WINDOWS_TMAX]s w$WINDOW_SIZE s$STEP_SIZE, remove_mean=$REMOVE_MEAN, rt_control=$RT_CONTROL, rois=$ROIS, splits=$N_SPLITS, perm=${N_PERM}x$N_NULL_SPLITS, boot=${N_BOOT}x$BOOT_UNIT, seed=$SEED, k_max=$K_MAX, traj_axes=$TRAJ_AXES, traj_first=$TRAJ_FIRST)"
+echo "Submitting coding axes (effect=$EFFECT, source=$DATA_SOURCE, windows=[$WINDOWS_TMIN,$WINDOWS_TMAX]s w$WINDOW_SIZE s$STEP_SIZE, remove_mean=$REMOVE_MEAN, rt_control=$RT_CONTROL, rois=$ROIS, splits=$N_SPLITS, perm=${N_PERM}x$N_NULL_SPLITS, boot=${N_BOOT}x$BOOT_UNIT, seed=$SEED, k_max=$K_MAX, traj_axes=$TRAJ_AXES)"
 sbatch --job-name="coding_axes_${DATA_SOURCE}" \
-    --export=ALL,EFFECT="$EFFECT",EPOCHS_ROOT_FILE="$EPOCHS_ROOT_FILE",DATA_SOURCE="$DATA_SOURCE",WINDOWS_TMIN="$WINDOWS_TMIN",WINDOWS_TMAX="$WINDOWS_TMAX",WINDOW_SIZE="$WINDOW_SIZE",STEP_SIZE="$STEP_SIZE",REMOVE_MEAN="$REMOVE_MEAN",RT_CONTROL="$RT_CONTROL",RT_MATCH_BINS="$RT_MATCH_BINS",ELECTRODES="$ELECTRODES",N_SPLITS="$N_SPLITS",N_PERM="$N_PERM",N_NULL_SPLITS="$N_NULL_SPLITS",N_BOOT="$N_BOOT",BOOT_UNIT="$BOOT_UNIT",N_BLOCK_PERM="$N_BLOCK_PERM",N_BLOCK_NULL_SPLITS="$N_BLOCK_NULL_SPLITS",ALPHA="$ALPHA",SEED="$SEED",K_MAX="$K_MAX",TRAJ_FIRST="$TRAJ_FIRST" \
+    --export=ALL,EFFECT="$EFFECT",EPOCHS_ROOT_FILE="$EPOCHS_ROOT_FILE",DATA_SOURCE="$DATA_SOURCE",WINDOWS_TMIN="$WINDOWS_TMIN",WINDOWS_TMAX="$WINDOWS_TMAX",WINDOW_SIZE="$WINDOW_SIZE",STEP_SIZE="$STEP_SIZE",REMOVE_MEAN="$REMOVE_MEAN",RT_CONTROL="$RT_CONTROL",RT_MATCH_BINS="$RT_MATCH_BINS",ELECTRODES="$ELECTRODES",N_SPLITS="$N_SPLITS",N_PERM="$N_PERM",N_NULL_SPLITS="$N_NULL_SPLITS",N_BOOT="$N_BOOT",BOOT_UNIT="$BOOT_UNIT",N_BLOCK_PERM="$N_BLOCK_PERM",N_BLOCK_NULL_SPLITS="$N_BLOCK_NULL_SPLITS",ALPHA="$ALPHA",SEED="$SEED",K_MAX="$K_MAX" \
     sbatch_coding_axes_dcc.sh

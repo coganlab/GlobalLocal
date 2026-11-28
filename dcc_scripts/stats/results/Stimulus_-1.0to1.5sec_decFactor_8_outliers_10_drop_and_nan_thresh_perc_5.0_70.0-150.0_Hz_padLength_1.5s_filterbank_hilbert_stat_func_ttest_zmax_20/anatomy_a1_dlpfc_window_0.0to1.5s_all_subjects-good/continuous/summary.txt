@@ -197,7 +197,18 @@ delta + dm from the opposite half     -0.011726      NaN
     responsiveness tertile: middle               r = +0.161  p = 0.0035  (77 electrodes, 8 participants)   [descriptive]
     responsiveness tertile: high                 r = +0.117  p = 0.0406  (83 electrodes, 12 participants)   [descriptive]
     leave one participant out: r +0.091 to +0.143, p 0.000999 to 0.005
-  FIGURE 5 (height) LWPC vs LWPS, ELECTRODES AS THE UNIT — fig5_height.png, fig5_height.pdf, fig5_height_points.csv, fig5_height_centroids.csv, fig5_height_balance.csv, fig5_height_partials.csv, fig5_height_brain_centroids.csv
+  congruency–switch SEPARATE-HALF r WITH EACH CANDIDATE CONFOUND REMOVED
+    pre-specified                                r = +0.224  p = 0.0001  (256 electrodes, 17 participants)
+    + responsiveness, nonlinear                  r = +0.207  p = 0.0001  (256 electrodes, 17 participants)
+    + MNI coordinates                            r = +0.200  p = 0.0001  (256 electrodes, 17 participants)
+    pre-specified, electrodes with RT coupling   r = +0.224  p = 0.0001  (256 electrodes, 17 participants)   [the reference for the next row]
+    + RT coupling                                r = +0.166  p = 0.0001  (256 electrodes, 17 participants)
+    all of the above                             r = +0.124  p = 0.0011  (256 electrodes, 17 participants)
+    responsiveness tertile: low                  r = +0.027  p = 0.649  (82 electrodes, 9 participants)   [descriptive]
+    responsiveness tertile: middle               r = +0.140  p = 0.035  (77 electrodes, 8 participants)   [descriptive]
+    responsiveness tertile: high                 r = +0.315  p = 0.0003  (83 electrodes, 12 participants)   [descriptive]
+    leave one participant out: r +0.169 to +0.266, p 0.000999 to 0.002
+  FIGURE 5 (height) LWPC vs LWPS, ELECTRODES AS THE UNIT — fig5_height.png, fig5_height.pdf, fig5_height_scatter.png, fig5_height_scatter.pdf, fig5_height_scatter.tif, fig5_height_points.csv, fig5_height_centroids.csv, fig5_height_balance.csv, fig5_height_partials.csv, fig5_height_brain_centroids.csv
   bands: tertiles of mni_z at 29.5 and 45.3 mm; 256 of 256 points have coordinates
   brain: fig5_height_brain.png
   brain ventral  lh centroid MNI (-29.6, +44.3, +18.4) mm  (58 electrodes, 9 participants)
@@ -226,7 +237,7 @@ delta + dm from the opposite half     -0.011726      NaN
   table dorsal   adjusted LWPC − LWPS -0.330 ± 0.102 SEM (17 participants)
   c  mni_z slope -0.01155/mm (p = 0.018); the plotted balance gives -0.01155/mm
   c  line through the 258 electrodes: -0.01155/mm
-  FIGURE 5 (height) congruency vs switch, ELECTRODES AS THE UNIT — fig5_height_main_effects.png, fig5_height_main_effects.pdf, fig5_height_main_effects_points.csv, fig5_height_main_effects_centroids.csv, fig5_height_main_effects_balance.csv, fig5_height_main_effects_partials.csv, fig5_height_main_effects_brain_centroids.csv
+  FIGURE 5 (height) congruency vs task seq., ELECTRODES AS THE UNIT — fig5_height_main_effects.png, fig5_height_main_effects.pdf, fig5_height_main_effects_scatter.png, fig5_height_main_effects_scatter.pdf, fig5_height_main_effects_scatter.tif, fig5_height_main_effects_points.csv, fig5_height_main_effects_centroids.csv, fig5_height_main_effects_balance.csv, fig5_height_main_effects_partials.csv, fig5_height_main_effects_brain_centroids.csv
   bands: tertiles of mni_z at 29.5 and 45.3 mm; 256 of 256 points have coordinates
   brain ventral  lh centroid MNI (-29.6, +44.3, +18.4) mm  (58 electrodes, 9 participants)
   brain ventral  rh centroid MNI (+38.5, +38.6, +20.0) mm  (27 electrodes, 7 participants)
@@ -234,24 +245,24 @@ delta + dm from the opposite half     -0.011726      NaN
   brain middle   rh centroid MNI (+33.9, +32.9, +37.2) mm  (35 electrodes, 7 participants)
   brain dorsal   lh centroid MNI (-22.5, +21.2, +56.9) mm  (48 electrodes, 11 participants)
   brain dorsal   rh centroid MNI (+21.7, +25.2, +55.0) mm  (37 electrodes, 9 participants)
-  b  congruency vs switch r = +0.224  p = 0.0001  [/hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20/segregation_results/window_0.0to1.5s_all_dlpfc_proportion_cohens_d_fdr_bh_main_effects_subjects-good/correlation_main_effects.json]
-  b  ventral  centroid congruency +0.459, switch +0.580; balance -0.120 [-0.289, +0.045] (electrode bootstrap; 85 electrodes, 12 participants)
-  b  middle   centroid congruency +0.262, switch +0.174; balance +0.088 [-0.109, +0.293] (electrode bootstrap; 86 electrodes, 15 participants)
-  b  dorsal   centroid congruency +0.309, switch +0.319; balance -0.011 [-0.218, +0.202] (electrode bootstrap; 85 electrodes, 16 participants)
-  table ventral  adjusted congruency − switch -0.113 ± 0.088 SEM (86 electrodes)
-  table middle   adjusted congruency − switch +0.093 ± 0.107 SEM (86 electrodes)
-  table dorsal   adjusted congruency − switch -0.004 ± 0.107 SEM (86 electrodes)
+  b  congruency vs task seq. r = +0.224  p = 0.0001  [/hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20/segregation_results/window_0.0to1.5s_all_dlpfc_proportion_cohens_d_fdr_bh_main_effects_subjects-good/correlation_main_effects.json]
+  b  ventral  centroid congruency +0.459, task seq. +0.580; balance -0.120 [-0.289, +0.045] (electrode bootstrap; 85 electrodes, 12 participants)
+  b  middle   centroid congruency +0.262, task seq. +0.174; balance +0.088 [-0.109, +0.293] (electrode bootstrap; 86 electrodes, 15 participants)
+  b  dorsal   centroid congruency +0.309, task seq. +0.319; balance -0.011 [-0.218, +0.202] (electrode bootstrap; 85 electrodes, 16 participants)
+  table ventral  adjusted congruency − task seq. -0.113 ± 0.088 SEM (86 electrodes)
+  table middle   adjusted congruency − task seq. +0.093 ± 0.107 SEM (86 electrodes)
+  table dorsal   adjusted congruency − task seq. -0.004 ± 0.107 SEM (86 electrodes)
   c  mni_z slope +0.00228/mm (p = 0.61); the plotted balance gives +0.00228/mm
   c  line through the 258 electrodes: +0.00228/mm
-  FIGURE 5 (height) congruency vs switch, PARTICIPANTS AS THE UNIT — fig5_height_main_effects_participants.png, fig5_height_main_effects_participants.pdf, fig5_height_main_effects_points.csv, fig5_height_main_effects_participants_centroids.csv, fig5_height_main_effects_participants_balance.csv, fig5_height_main_effects_balance_by_participant.csv, fig5_height_main_effects_partials.csv, fig5_height_main_effects_brain_centroids.csv
+  FIGURE 5 (height) congruency vs task seq., PARTICIPANTS AS THE UNIT — fig5_height_main_effects_participants.png, fig5_height_main_effects_participants.pdf, fig5_height_main_effects_points.csv, fig5_height_main_effects_participants_centroids.csv, fig5_height_main_effects_participants_balance.csv, fig5_height_main_effects_balance_by_participant.csv, fig5_height_main_effects_partials.csv, fig5_height_main_effects_brain_centroids.csv
   bands: tertiles of mni_z at 29.5 and 45.3 mm; 256 of 256 points have coordinates
-  b  congruency vs switch r = +0.224  p = 0.0001  [/hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20/segregation_results/window_0.0to1.5s_all_dlpfc_proportion_cohens_d_fdr_bh_main_effects_subjects-good/correlation_main_effects.json]
-  b  ventral  centroid congruency +0.459, switch +0.580; balance -0.120 [-0.311, +0.149] (participant bootstrap; 85 electrodes, 12 participants)
-  b  middle   centroid congruency +0.262, switch +0.174; balance +0.088 [-0.162, +0.279] (participant bootstrap; 86 electrodes, 15 participants)
-  b  dorsal   centroid congruency +0.309, switch +0.319; balance -0.011 [-0.230, +0.165] (participant bootstrap; 85 electrodes, 16 participants)
-  table ventral  adjusted congruency − switch -0.020 ± 0.106 SEM (13 participants)
-  table middle   adjusted congruency − switch -0.078 ± 0.155 SEM (15 participants)
-  table dorsal   adjusted congruency − switch +0.069 ± 0.173 SEM (17 participants)
+  b  congruency vs task seq. r = +0.224  p = 0.0001  [/hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20/segregation_results/window_0.0to1.5s_all_dlpfc_proportion_cohens_d_fdr_bh_main_effects_subjects-good/correlation_main_effects.json]
+  b  ventral  centroid congruency +0.459, task seq. +0.580; balance -0.120 [-0.311, +0.149] (participant bootstrap; 85 electrodes, 12 participants)
+  b  middle   centroid congruency +0.262, task seq. +0.174; balance +0.088 [-0.162, +0.279] (participant bootstrap; 86 electrodes, 15 participants)
+  b  dorsal   centroid congruency +0.309, task seq. +0.319; balance -0.011 [-0.230, +0.165] (participant bootstrap; 85 electrodes, 16 participants)
+  table ventral  adjusted congruency − task seq. -0.020 ± 0.106 SEM (13 participants)
+  table middle   adjusted congruency − task seq. -0.078 ± 0.155 SEM (15 participants)
+  table dorsal   adjusted congruency − task seq. +0.069 ± 0.173 SEM (17 participants)
   c  mni_z slope +0.00228/mm (p = 0.61); the plotted balance gives +0.00228/mm
   c  line through the 258 electrodes: +0.00228/mm
   §19 shared splits (shared by participant): /hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20/segregation_results/window_0.0to1.5s_all_dlpfc_proportion_cohens_d_fdr_bh_scatter_only_splits0_subjects-good/long_df.csv, rescored with 200 splits -> per_split_shared.csv

@@ -228,7 +228,7 @@ def test_job_writes_every_output_on_synthetic_data(tmp_path):
         window_size=64, step_size=16, remove_mean=False, rt_control='none',
         rt_match_bins=10, electrodes='all', rois_dict=None, n_splits=4, n_perm=5,
         n_null_splits=2, n_boot=20, n_block_perm=3, n_block_null_splits=2, alpha=0.05,
-        seed=0, k_max=3, traj_axes=[(0.0, 1.5), (0.1, 0.5)], traj_first='congruency',
+        seed=0, k_max=3, traj_axes=[(0.0, 1.5), (0.1, 0.5)],
         save_dir=str(tmp_path))
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
@@ -241,17 +241,18 @@ def test_job_writes_every_output_on_synthetic_data(tmp_path):
                  'block_contrasts.csv', 'block_summary.json', 'block_separations_0.0-1.5s.png',
                  'proportion_trajectories.csv', 'proportion_changes.csv',
                  'proportion_summary.json', 'proportion_trajectories_0.0-1.5s.png',
-                 'trajectories_raw.csv', 'trajectories_0.0-1.5s_raw.png',
-                 'trajectories_0.1-0.5s_uncentred_raw.png', 'block_separations_unique.csv',
-                 'block_contrasts_unique.csv', 'block_summary_unique.json',
-                 'block_separations_0.0-1.5s_unique.png', 'null_block.npz',
+                 'trajectories_orthonormal.csv', 'trajectories_0.0-1.5s_orthonormal.png',
+                 'trajectories_0.1-0.5s_uncentred_orthonormal.png', 'block_separations_projection.csv',
+                 'block_contrasts_projection.csv', 'block_summary_projection.json',
+                 'block_separations_0.0-1.5s_projection.png', 'null_block.npz',
                  'coding_axis_cosines.pdf', 'coding_axis_cosines_alignment.png',
                  'block_separations_0.0-1.5s_changes.png',
-                 'block_separations_0.0-1.5s_unique_changes.png',
+                 'block_separations_0.0-1.5s_projection_changes.png',
                  'proportion_trajectories_0.0-1.5s.pdf'):
         assert (tmp_path / name).stat().st_size > 0, name
     config = json.loads((tmp_path / 'run_config.json').read_text())
     assert config['k_max'] == 3 and config['traj_axes'] == [[0.0, 1.5], [0.1, 0.5]]
+    assert config['trajectory_coordinates'] == config['block_coordinates'] == 'oblique'
     assert config['n_block_perm'] == 3
     assert np.load(tmp_path / 'null_block.npz')['changes'].shape[0] == 3
     assert 'p' in pd.read_csv(tmp_path / 'block_contrasts.csv')
@@ -271,7 +272,7 @@ def test_job_scores_the_interactions_and_skips_the_main_effect_steps(tmp_path):
         window_size=64, step_size=16, remove_mean=False, rt_control='none',
         rt_match_bins=10, electrodes='all', rois_dict=None, n_splits=4, n_perm=5,
         n_null_splits=2, n_boot=20, n_block_perm=0, n_block_null_splits=2, alpha=0.05,
-        seed=0, k_max=2, traj_axes=[(0.0, 1.5)], traj_first='congruency', effect='interaction',
+        seed=0, k_max=2, traj_axes=[(0.0, 1.5)], effect='interaction',
         save_dir=str(tmp_path))
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')

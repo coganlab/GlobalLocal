@@ -9,22 +9,26 @@ For every split of each participant's trials into halves A and B:
    electrode's main effect on HG averaged over an axis window (0-1.5 s for the
    main figure), scored exactly as the coding axes are
    (`main_effect_mean_diffs`, proportion blocks weighted equally).
-2. **An orthonormal plane** (Gram-Schmidt, congruency first by default):
+2. **Coordinates in the plane span{c, s}** (`coordinates`). 'oblique' (the
+   default, the main figure): a cell's in-plane part written as
+   x c_hat + y s_hat (`_oblique`), so a change along either axis moves only
+   that coordinate. The axes are not perpendicular (cos(c, s) is in the
+   summary), so distances on the plot are not distances in electrode space.
+   'orthonormal': Gram-Schmidt, congruency first,
 
        x = c / |c|                          pure congruency
        y = s_perp / |s_perp|,  s_perp = s - (s . x) x
                                             switch beyond what it shares with c
 
-   `first=None` skips this: x = c_hat . p and y = s_hat . p, on axes that are
-   not perpendicular (cos(c, s) is in the summary).
+   which keeps distances but hands the part the codes share to congruency.
 
 3. **Cells on half B.** Each electrode's mean HG in the four congruency x
    switch-type cells at every time bin, each the equal-weight mean of its four
    proportion blocks (incProp x switchProp), so no block difference leaks in.
    Centred: the mean of the four cells is subtracted at each time bin, which
    removes the evoked response they all share.
-4. **Project:** a cell's coordinates at time t are p(t) . x and p(t) . y,
-   summed over the pooled electrodes.
+4. **Project:** a cell's coordinates at time t come from p(t) . c_hat and
+   p(t) . s_hat, summed over the pooled electrodes.
 
 Then the same with the halves swapped, and everything averaged over splits.
 Axes and cells never come from the same trials, so noise in the axes cannot
@@ -37,7 +41,8 @@ default, `boot_unit`) only re-weights them.
 **How much of the condition-dependent activity the plane holds** (§4 step 5),
 per time bin and overall:
 
-    plane_fraction          sum (x^2 + y^2) / sum |p|^2  over the four centred cells
+    plane_fraction          sum (x^2 + y^2) / sum |p|^2  over the four centred cells,
+                            x, y orthonormal whatever `coordinates` is,
                             on the held-out half. Noise fills every one of the
                             ~400 electrode directions, so this is a lower bound;
                             a random plane would get about 2 / n_electrodes.
@@ -51,26 +56,24 @@ per time bin and overall:
 
 **Adaptation as block-split separations** (plan §6, `block_separations`): on
 the same axes and halves, within each of the four proportion blocks
-(incProp x switchProp), the held-out congruency separation projected on the
-unit congruency axis,
+(incProp x switchProp), the held-out congruency separation
 
-    c_hat . [mean(IS, IR) - mean(CS, CR)]     (switch types weighted equally)
+    mean(IS, IR) - mean(CS, CR)               (switch types weighted equally)
 
-and the switch separation on the unit switch axis, s_hat . [mean(IS, CS) -
-mean(IR, CR)]. Each is projected on its own axis, not on the Gram-Schmidt y,
-so the switch separation does not depend on which axis came first. The double
-dissociation predicts that the congruency separation changes with incProp but
-not switchProp, and the switch separation with switchProp but not incProp.
-With `unique=True` each separation is instead projected on its own axis's part
-orthogonal to the other axis (c_perp = c - (c.s / s.s) s, s_perp likewise;
-symmetric, so the order does not matter): a robustness check of whether the
-adaptation sits in what each code does not share. A shared direction that
-adapts counts on the raw axes (the default) but not on the unique ones. Each
-separation is also projected on the OTHER variable's axis (`axis` column):
-congruency's separation on s (or s_perp), switch's on c (or c_perp). On the
-unique axes this is where a change sits that neither the own axis nor the
-shared direction explains; congruency's change on s_perp is the oblique
-switch coordinate of `proportion_trajectories` times sin(c, s).
+and the switch separation, mean(IS, CS) - mean(IR, CR), each in the same
+oblique coordinates as the trajectories: a component along the congruency
+axis and one along the switch axis (`axis` column). The double dissociation
+predicts that the congruency separation changes with incProp but not
+switchProp along the congruency axis, and the switch separation with
+switchProp but not incProp along the switch axis. An oblique coordinate
+changes only with a change along its own axis, so an adaptation of the part
+the codes share is not counted on both. The coordinates are linear, so the
+oblique change with a proportion is exactly the `proportion_trajectories`
+change of the same variable x proportion. `coordinates='projection'` gives
+the dot products with the unit c and s axes instead (the main analysis
+before 2026-11-28), which count the shared part on both axes. (The earlier
+unique axes, each axis's part orthogonal to the other, gave the oblique
+coordinate times sin(c, s), split by split, and were dropped.)
 
 **Is a block change bigger than chance?** (`block_null`): the two proportion
 labels shuffled together among each participant's trials of the same
@@ -90,7 +93,7 @@ the congruency and switch axes themselves, in oblique coordinates: a
 condition's activity in the plane written as a c_hat + b s_hat. The axes are
 not perpendicular, so this is not the projection; it makes a change along
 c_hat move only a, and one along s_hat only b, which is what the prediction is
-about.
+about. These are the coordinates of the trajectories and block separations.
 """
 
 import warnings
@@ -111,7 +114,10 @@ BLOCKS = {('low', 'low'): (1.0, 1.0), ('low', 'high'): (1.0, 0.0),
           ('high', 'low'): (0.0, 1.0), ('high', 'high'): (0.0, 0.0)}
 _SYSTEM = {'cells': (('_scond', '_fcond', '_smod', '_fmod'),
                      tuple((*cell, *block) for cell in CELLS.values() for block in BLOCKS.values()))}
-FIRST_AXES = ('congruency', 'switch')
+TRAJECTORY_COORDINATES = ('oblique', 'orthonormal')
+# Block-separation coordinates -> the suffix of their output files and of their
+# `block_null` key ('contrasts' + suffix); the main analysis has none.
+BLOCK_COORDINATES = {'oblique': '', 'projection': '_projection'}
 # Each variable's separation as weights over CELLS (the other variable's
 # levels weighted equally), and the two proportion effects (low - high) as
 # weights over BLOCKS (the other proportion weighted equally).
@@ -253,27 +259,25 @@ def _projections(sums, weights):
     return tuple(np.einsum('...xb,nxb->...n', sums[k], weights) for k in ('cQ', 'sQ'))
 
 
-def _coordinates(sums, first='congruency', cells='centred'):
+def _coordinates(sums, coordinates='oblique', cells='centred'):
     """(x, y), each (n_axes, splits, 2, time, 4), of the block-balanced cells
-    in the Gram-Schmidt plane, from sums combined over participants.
-    `first=None`: no Gram-Schmidt, x and y the projections on the unit c and
-    unit s axes."""
-    if first not in FIRST_AXES + (None,):
-        raise ValueError(f"first must be one of {FIRST_AXES} or None; got {first!r}")
+    in the plane span{c, s}, from sums combined over participants: 'oblique',
+    the in-plane part written as x c_hat + y s_hat (`_oblique`), or
+    'orthonormal', Gram-Schmidt with congruency first. Only the orthonormal
+    ones are distances in electrode space, so the plane fractions use them."""
+    if coordinates not in TRAJECTORY_COORDINATES:
+        raise ValueError(f"coordinates must be one of {TRAJECTORY_COORDINATES}; "
+                         f"got {coordinates!r}")
     ap, bp = _projections(sums, _CELL_WEIGHTS)
     if cells == 'centred':                               # centring commutes with projecting
         ap, bp = ap - ap.mean(-1, keepdims=True), bp - bp.mean(-1, keepdims=True)
-    aa, bb = sums['cc'], sums['ss']
-    if first == 'switch':
-        aa, bb, ap, bp = bb, aa, bp, ap
-    ab = sums['cs']
+    if coordinates == 'oblique':
+        return _oblique(sums, ap, bp)
+    aa, bb, ab = sums['cc'], sums['ss'], sums['cs']
     expand = (Ellipsis, None, None)
     with np.errstate(divide='ignore', invalid='ignore'):
         x = ap / np.sqrt(aa)[expand]
-        if first is None:
-            return x, bp / np.sqrt(bb)[expand]
-        perp = bb - ab ** 2 / aa                         # |s_perp|^2
-        y = (bp - (ab / aa)[expand] * ap) / np.sqrt(perp)[expand]
+        y = (bp - (ab / aa)[expand] * ap) / np.sqrt(bb - ab ** 2 / aa)[expand]   # / |s_perp|
     return x, y
 
 
@@ -317,18 +321,17 @@ def _boot_weights(info, n, rng, unit):
 
 
 def condition_trajectories(df, hg_windows, axis_hg, axis_labels=None, n_splits=200, seed=0,
-                           remove_mean=False, first='congruency', n_boot=1000, alpha=0.05,
+                           remove_mean=False, coordinates='oblique', n_boot=1000, alpha=0.05,
                            boot_seed=None, chunk=25, boot_unit='electrode'):
     """The four condition-mean trajectories in the coding plane (§4).
 
     Arguments as for `trajectory_sums`; with the coding axes' `n_splits` and
     `seed` the halves are theirs. `axis_labels` names each column of `axis_hg`
-    (default '0', '1', ...); `first` is the axis kept whole by Gram-Schmidt
-    ('congruency': x = congruency, y = switch beyond it). State the order in the
-    caption. `first=None` skips Gram-Schmidt: x and y are the projections on
-    the unit c and unit s axes. Those axes are oblique (`axis_cosine`), so
-    distances in a perpendicular plot are not distances in electrode space. The
-    fractions are always those of the plane, whatever `first` is. `boot_seed`
+    (default '0', '1', ...); `coordinates` is 'oblique' (x along the
+    congruency axis, y along the switch axis; the axes are at `axis_cosine`,
+    so distances in a perpendicular plot are not distances in electrode
+    space: say so in the caption) or 'orthonormal' (Gram-Schmidt, congruency
+    first). The fractions are those of the plane, whatever `coordinates` is. `boot_seed`
     seeds the bootstrap (default `seed`); `boot_unit` is what it resamples:
     'electrode' (default: within participant, the paper's main-text unit)
     or 'participant' (whole participants; the reviewer version).
@@ -343,9 +346,9 @@ def condition_trajectories(df, hg_windows, axis_hg, axis_labels=None, n_splits=2
                   for all bins together: plane_fraction, plane_fraction_signal
                   (module docstring), with bootstrap CIs on the overall row.
     summary       per axis window: electrodes and participants used, the
-                  cosine between its c and s axes (split-averaged, before
-                  Gram-Schmidt; the plot's axes are perpendicular, the codes
-                  are not), the overall fractions with CIs, and the chance
+                  cosine between its c and s axes (split-averaged; the plot
+                  draws them perpendicular, the codes are not), the overall
+                  fractions with CIs, and the chance
                   level 2 / n_electrodes of the raw fraction.
     """
     sums, info, axis_labels = _present_sums(df, hg_windows, axis_hg, axis_labels, n_splits,
@@ -353,7 +356,6 @@ def condition_trajectories(df, hg_windows, axis_hg, axis_labels=None, n_splits=2
     n_units = len(sums['cc'])          # kept electrodes
     total = _weighted(sums, np.ones(n_units))
     q = [100 * alpha / 2, 100 * (1 - alpha / 2)]
-    plane = first or 'congruency'
 
     # bootstrap (electrodes within participant, or participants: `boot_unit`)
     # of the centred coordinates and the fractions
@@ -364,10 +366,10 @@ def condition_trajectories(df, hg_windows, axis_hg, axis_labels=None, n_splits=2
         weighted = _weighted(sums, w)                    # each (draws in chunk, ...)
         for j in range(w.shape[1]):
             one = {k: v[j] for k, v in weighted.items()}
-            x, y = _coordinates(one, first)
+            x, y = _coordinates(one, coordinates)
             b_x.append(np.nanmean(x, (1, 2)))
             b_y.append(np.nanmean(y, (1, 2)))
-            fx, fy = (x, y) if first else _coordinates(one, plane)
+            fx, fy = (x, y) if coordinates == 'orthonormal' else _coordinates(one, 'orthonormal')
             _, _, raw, sig = _fractions(fx, fy, one)
             b_raw.append(raw)
             b_sig.append(sig)
@@ -378,7 +380,7 @@ def condition_trajectories(df, hg_windows, axis_hg, axis_labels=None, n_splits=2
         ci = {name: np.nanpercentile(np.array(d), q, axis=0)
               for name, d in (('x', b_x), ('y', b_y), ('raw', b_raw), ('sig', b_sig))}
         for cells in ('centred', 'uncentred'):
-            x, y = _coordinates(total, first, cells)
+            x, y = _coordinates(total, coordinates, cells)
             xm, ym = np.nanmean(x, (1, 2)), np.nanmean(y, (1, 2))     # (axes, time, 4)
             for a, label in enumerate(axis_labels):
                 for ci_cell, cell in enumerate(CELLS):
@@ -389,7 +391,7 @@ def condition_trajectories(df, hg_windows, axis_hg, axis_labels=None, n_splits=2
                             r.update(x_lo=ci['x'][0][a, t, ci_cell], x_hi=ci['x'][1][a, t, ci_cell],
                                      y_lo=ci['y'][0][a, t, ci_cell], y_hi=ci['y'][1][a, t, ci_cell])
                         rows.append(r)
-        raw_t, sig_t, raw, sig = _fractions(*_coordinates(total, plane), total)
+        raw_t, sig_t, raw, sig = _fractions(*_coordinates(total, 'orthonormal'), total)
         cos_axes = np.nanmean(total['cs'] / np.sqrt(total['cc'] * total['ss']), (1, 2))
     n_e = int(sum(info['n_kept']))
     summary = {}
@@ -409,7 +411,7 @@ def condition_trajectories(df, hg_windows, axis_hg, axis_labels=None, n_splits=2
             plane_fraction_chance=2 / n_e,
             plane_fraction_signal=float(sig[a]),
             plane_fraction_signal_ci=[float(v) for v in ci['sig'][:, a]])
-    summary = dict(axes=summary, first=first, n_electrodes=n_e,
+    summary = dict(axes=summary, coordinates=coordinates, n_electrodes=n_e,
                    n_subjects=int(sum(k > 0 for k in info['n_kept'])),
                    n_electrodes_dropped=int(sum(info['n_dropped'])),
                    dropped_by_subject={s: d for s, d in zip(info['subjects'], info['n_dropped'])
@@ -425,32 +427,30 @@ CONTRASTS = ('incProp', 'switchProp', 'own_minus_other')
 AXES_OF = {'congruency': ('congruency', 'switch'), 'switchType': ('switch', 'congruency')}
 
 
-def _separations(sums, unique=False):
-    """Each variable's held-out separation per block on its own unit axis and
-    on the other variable's (`unique`: on each axis's part orthogonal to the
-    other axis), averaged over splits and directions: (..., variables, 2 axes
-    (own, other: `AXES_OF`), n_axes, time, blocks), in `VARIABLES` and
-    `BLOCKS` order. `sums` may carry leading (draw) axes. The axes are per
-    split and direction, from the pooled c and s."""
+def _separations(sums, coordinates='oblique'):
+    """Each variable's held-out separation per block along its own axis and
+    the other variable's, averaged over splits and directions: (...,
+    variables, 2 axes (own, other: `AXES_OF`), n_axes, time, blocks), in
+    `VARIABLES` and `BLOCKS` order. 'oblique': the separation's in-plane part
+    written as a c_hat + b s_hat (`_oblique`); 'projection': its dot products
+    with the unit c and s axes. `sums` may carry leading (draw) axes. The
+    axes are per split and direction, from the pooled c and s."""
+    if coordinates not in BLOCK_COORDINATES:
+        raise ValueError(f"coordinates must be one of {tuple(BLOCK_COORDINATES)}; "
+                         f"got {coordinates!r}")
+
     def sep(q, var):                                 # axis . separation, per block
         return np.einsum('...xb,x->...b', sums[q], _SEPARATION[var])
-    cc, ss, cs = sums['cc'], sums['ss'], sums['cs']
     cd, sd = sep('cQ', 'congruency'), sep('sQ', 'congruency')     # c.d_c, s.d_c
     cw, sw = sep('cQ', 'switchType'), sep('sQ', 'switchType')     # c.d_s, s.d_s
-    e = (Ellipsis, None, None)
-
-    # (axis . d, |axis|^2) for a separation d given c.d and s.d;
-    # unique: c_perp.d = c.d - (c.s/s.s) s.d,  |c_perp|^2 = c.c - (c.s)^2/s.s,  same for s
-    def on_c(c_d, s_d):
-        return (c_d - (cs / ss)[e] * s_d, cc - cs ** 2 / ss) if unique else (c_d, cc)
-
-    def on_s(c_d, s_d):
-        return (s_d - (cs / cc)[e] * c_d, ss - cs ** 2 / cc) if unique else (s_d, ss)
-
-    pairs = [[on_c(cd, sd), on_s(cd, sd)],                       # congruency on c, on s
-             [on_s(cw, sw), on_c(cw, sw)]]                       # switch type on s, on c
-    return np.stack([np.stack([(p / np.sqrt(n)[e]).mean((-4, -3)) for p, n in var], -4)
-                     for var in pairs], -5)
+    if coordinates == 'oblique':
+        (cong_c, cong_s), (sw_c, sw_s) = _oblique(sums, cd, sd), _oblique(sums, cw, sw)
+    else:
+        e = (Ellipsis, None, None)
+        nc, ns = np.sqrt(sums['cc'])[e], np.sqrt(sums['ss'])[e]
+        cong_c, cong_s, sw_c, sw_s = cd / nc, sd / ns, cw / nc, sw / ns
+    pairs = ((cong_c, cong_s), (sw_s, sw_c))         # each variable: own axis, then the other's
+    return np.stack([np.stack([p.mean((-4, -3)) for p in var], -4) for var in pairs], -5)
 
 
 def _contrasts(seps):
@@ -477,20 +477,17 @@ def _with_overall(a, axis=-2):
 
 
 def block_separations(df, hg_windows, axis_hg, axis_labels=None, n_splits=200, seed=0,
-                      remove_mean=False, unique=False, n_boot=1000, alpha=0.05, boot_seed=None,
+                      remove_mean=False, coordinates='oblique', n_boot=1000, alpha=0.05, boot_seed=None,
                       chunk=25, null=None, boot_unit='electrode'):
     """Adaptation in the trajectories (plan §6): the held-out congruency and
-    switch separations within each proportion block, each projected on its own
-    unit axis and on the other variable's (module docstring).
+    switch separations within each proportion block, along each variable's own
+    axis and the other's (module docstring).
 
     Arguments as for `condition_trajectories`; with the same `n_splits` and
     `seed` the axes, halves and electrodes are the trajectories' own.
-    `unique=True` projects each separation on each axis's part orthogonal
-    to the other axis (c_perp = c - (c.s / s.s) s, s_perp likewise; symmetric,
-    so the order does not matter): does the adaptation sit in what each code
-    does not share? A shared direction that adapts counts on the raw axes (the
-    default, the main analysis) but not here. `null`, the `block_null` draws
-    for the same data, axis windows and `remove_mean`, adds permutation p.
+    `coordinates`: 'oblique' (the main analysis) or 'projection' (module
+    docstring). `null`, the `block_null` draws for the same data, axis windows
+    and `remove_mean`, adds permutation p.
 
     Returns ``(separations, contrasts, summary)``:
 
@@ -499,7 +496,7 @@ def block_separations(df, hg_windows, axis_hg, axis_labels=None, n_splits=200, s
                  'switch'; the variable's own is `AXES_OF[variable][0]`),
                  block (`inc_prop`, `switch_prop`: 'low' / 'high') and time
                  bin (`window`, 0-based; -1 = the mean over all bins):
-                 separation (HG units along the unit axis), and its
+                 separation (its coordinate along that axis, HG), and its
                  bootstrap CI (lo, hi; `boot_unit`).
     contrasts    one row per axis window, variable, axis, contrast and window:
                  estimate, lo, hi, excludes_0 (the CI excludes 0), and with
@@ -524,9 +521,10 @@ def block_separations(df, hg_windows, axis_hg, axis_labels=None, n_splits=200, s
     sums, info, axis_labels = _present_sums(df, hg_windows, axis_hg, axis_labels, n_splits,
                                             seed, remove_mean, _PROJECTION_SUMS)
     n_units = len(sums['cc'])          # kept electrodes
-    total = _separations(_weighted(sums, np.ones(n_units)), unique)
+    key = 'contrasts' + BLOCK_COORDINATES[coordinates]                 # its null draws
+    total = _separations(_weighted(sums, np.ones(n_units)), coordinates)
     seps, cons = _with_overall(total), _with_overall(_contrasts(total))
-    p = None if null is None else _perm_p(cons, null['contrasts_unique' if unique else 'contrasts'])
+    p = None if null is None else _perm_p(cons, null[key])
 
     # bootstrap (`boot_unit`); everything is a ratio of electrode sums, so a
     # draw only re-weights them
@@ -534,7 +532,7 @@ def block_separations(df, hg_windows, axis_hg, axis_labels=None, n_splits=200, s
     b_seps, b_cons = [], []
     for start in range(0, n_boot, chunk):
         w = _boot_weights(info, min(chunk, n_boot - start), rng, boot_unit)
-        draws = _separations(_weighted(sums, w), unique)   # (draws, variables, 2, axes, time, blocks)
+        draws = _separations(_weighted(sums, w), coordinates)   # (draws, variables, 2, axes, time, blocks)
         b_seps.append(_with_overall(draws))
         b_cons.append(_with_overall(_contrasts(draws)))
     q = [100 * alpha / 2, 100 * (1 - alpha / 2)]
@@ -575,12 +573,11 @@ def block_separations(df, hg_windows, axis_hg, axis_labels=None, n_splits=200, s
                    n_subjects=int(sum(k > 0 for k in info['n_kept'])), boot_unit=boot_unit,
                    n_electrodes_dropped=int(sum(info['n_dropped'])),
                    n_splits=n_splits, n_boot=n_boot, seed=seed, boot_seed=boot_seed,
-                   alpha=alpha, remove_mean=bool(remove_mean), unique=bool(unique),
+                   alpha=alpha, remove_mean=bool(remove_mean), coordinates=coordinates,
                    n_null=None if null is None else int(len(null['contrasts'])))
     cons = pd.DataFrame(con_rows)
     if null is not None:
-        cons = contrast_clusters(cons, null['contrasts_unique' if unique else 'contrasts'],
-                                 alpha=alpha)
+        cons = contrast_clusters(cons, null[key], alpha=alpha)
     return pd.DataFrame(sep_rows), cons, summary
 
 
@@ -596,8 +593,8 @@ def contrast_clusters(contrasts, null, alpha=0.05):
     (the cosine figure's test: pointwise threshold at the null's percentile,
     clusters judged by length against the null's longest runs).
     `null` is the matching `block_null` draws, ``(n_perm, variables, 2 axes,
-    axis windows, time + 1, contrasts)``: 'contrasts' for the raw table,
-    'contrasts_unique' for the unique one. Axis windows are in the order they
+    axis windows, time + 1, contrasts)``: 'contrasts' for the oblique table,
+    'contrasts_projection' for the projection one. Axis windows are in the order they
     first appear in `contrasts`, as `block_separations` writes them."""
     out = contrasts.copy()
     out['cluster'] = 0
@@ -691,26 +688,27 @@ def block_null(df, hg_windows, axis_hg, n_perm=500, n_splits=20, seed=0, remove_
     Each draw shuffles the two proportion labels together among each
     participant's trials of the same congruency x switch-type cell
     (`coding_axes.permute_within_cells`), rescores the trajectory sums on
-    `n_splits` fresh halves, and records the block contrasts on the raw and
-    unique axes and the proportion changes. Arguments as for
+    `n_splits` fresh halves, and records the block contrasts in both
+    `BLOCK_COORDINATES` and the proportion changes. Arguments as for
     `block_separations`; every draw is seeded from `seed`. The observed
     statistics average more splits (200) than a draw does; fewer splits only
     widen the null, so the test is conservative.
 
-    Returns ``{'contrasts': (n_perm, ...) as block_separations' contrasts,
-    'contrasts_unique': the same on the unique axes, 'changes': (n_perm, ...)
+    Returns ``{'contrasts': (n_perm, ...) as block_separations' oblique
+    contrasts, 'contrasts_projection': the same as projections, 'changes': (n_perm, ...)
     as proportion_trajectories' changes}``, to pass to either as `null=`.
     """
     rng = np.random.default_rng(seed)
-    draws = {'contrasts': [], 'contrasts_unique': [], 'changes': []}
+    draws = {**{'contrasts' + tag: [] for tag in BLOCK_COORDINATES.values()}, 'changes': []}
     for _ in range(n_perm):
         shuffled = ca.permute_within_cells(df, BLOCK_FACTORS, rng)
         sums, info = trajectory_sums(shuffled, hg_windows, axis_hg, n_splits=n_splits,
                                      seed=int(rng.integers(2 ** 31)), remove_mean=remove_mean)
         present = np.array(info['n_kept']) > 0
         total = _weighted({k: sums[k][present] for k in _PROJECTION_SUMS}, np.ones(present.sum()))
-        for key, unique in (('contrasts', False), ('contrasts_unique', True)):
-            draws[key].append(_with_overall(_contrasts(_separations(total, unique))))
+        for coordinates, tag in BLOCK_COORDINATES.items():
+            draws['contrasts' + tag].append(
+                _with_overall(_contrasts(_separations(total, coordinates))))
         draws['changes'].append(_proportion_changes(total)[1])
     return {k: np.stack(v) for k, v in draws.items()}
 

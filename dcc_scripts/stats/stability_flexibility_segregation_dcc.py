@@ -298,6 +298,12 @@ def save_results(out, save_dir):
     os.makedirs(save_dir, exist_ok=True)
     out['electrodes'].to_csv(os.path.join(save_dir, 'electrodes.csv'), index=False)
     out['labels'].to_csv(os.path.join(save_dir, 'labels.csv'), index=False)
+    # main-effect electrodes (S = congruency, F = switch type), balanced over
+    # the proportion blocks; same columns as labels.csv, so the plotting and
+    # decoding label loaders read it as they read a labels.csv
+    if 'main_effect_labels' in out:
+        out['main_effect_labels'].to_csv(os.path.join(save_dir, 'labels_main_effects.csv'),
+                                         index=False)
     out['continuous'].to_csv(os.path.join(save_dir, 'continuous.csv'), index=False)
     # The per-split effects (xA, xB, yA, yB per electrode per split). Big but
     # cheap to store, and it is the only thing the split-half NOISE CEILING can
@@ -383,6 +389,11 @@ def write_summary(out, save_dir, meta):
                   f"{m['reliability_x']:+.4f}  reliability_y = {m['reliability_y']:+.4f}",
                   "     compare with the LWPC/LWPS corr only next to both levels' "
                   "reliabilities"]
+    if 'main_effect_labels' in out:
+        ml = out['main_effect_labels']
+        lines += [f"MAIN-EFFECT LABELS (labels_main_effects.csv, {len(ml)} electrodes): "
+                  f"congruency {int(ml.S.sum())} / switch type {int(ml.F.sum())} / "
+                  f"both {int((ml.S & ml.F).sum())}"]
     lines += [
         "-" * 68,
         f"CATEGORICAL (CMH): MH odds ratio = {k['mh_odds_ratio']:.4f}",

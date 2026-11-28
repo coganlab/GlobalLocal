@@ -128,46 +128,53 @@ primary k; the other rows are descriptive.
 
 ### 1.2 The trajectories (plan §4)
 
-On each split: the axes c and s from half A, averaged over an axis window
-(0–1.5 s for the main figure); x = c/|c| and y = the part of s perpendicular to
-c, unit length (Gram–Schmidt, congruency first). On half B: each electrode's
-mean HG in the four congruency × switch-type cells in every window, each the
-equal-weight mean of its four proportion blocks, centred by subtracting the
-mean of the four cells. The cells' coordinates are their dot products with x
-and y over the pooled electrodes. Then the halves are swapped, and everything
-is averaged over both directions and the 200 splits, with a participant-bootstrap
-CI. The halves are the coding axes' own.
+On each split, the axes c and s come from half A, averaged over an axis window
+(0–1.5 s for the main figure). On half B: each electrode's mean HG in the four
+congruency × switch-type cells in every window, each the equal-weight mean of
+its four proportion blocks, centred by subtracting the mean of the four cells.
+Each cell's in-plane part is written as x·ĉ + y·ŝ (**oblique coordinates**:
+p·ĉ = x + y·k and p·ŝ = x·k + y, with k = cos(c, s)), so a change along either
+axis moves only that coordinate. Then the halves are swapped, and everything
+is averaged over both directions and the 200 splits, with a bootstrap CI
+(`BOOT_UNIT`). The halves are the coding axes' own. The plot draws the axes
+perpendicular although cos(c, s) ≈ 0.38, so distances on it are not distances
+in electrode space; say so in the caption.
 
 The job also reports how much of the centred cells' activity the plane holds:
 raw (a lower bound, since noise fills all ~400 directions) and noise-corrected
 (cross-half products, which remove independent noise). Axis windows 0.1–0.5 s
 and 0.6–1.4 s give the plan's early-vs-late variant.
 
-The job also draws the same cells on the **raw axes** (`first=None`, the
-`_raw` outputs): x = ĉ·p and y = ŝ·p, with no Gram–Schmidt. The axes are drawn
-perpendicular but are not (cos(c, s) is in the footer), so the part the codes
-share counts on both axes. The plane fractions are the same as for the main
-figure.
+The job also draws the cells in **orthonormal coordinates** (the
+`_orthonormal` outputs, and the main figure before 2026-11-28): Gram–Schmidt
+with congruency first, x = c/|c| and y = the part of s perpendicular to c,
+unit length. These keep true distances but give the shared part to
+congruency. The plane fractions are always computed in them, so they don't
+depend on the coordinates drawn. `TRAJ_FIRST` and the raw-projection `_raw`
+trajectories were removed on 2026-11-28.
 
 ### 1.3 Adaptation as block-split separations (plan §6, supplement)
 
-On the same axes, halves and electrodes as the trajectories: within each of
-the four proportion blocks (incProp × switchProp), the held-out congruency
-separation, ĉ · [mean(IS, IR) − mean(CS, CR)], and the switch separation,
-ŝ · [mean(IS, CS) − mean(IR, CR)], each on its own unit axis from the other
-half, averaged over both directions and the 200 splits. From these: the change
-in each separation with incProp and with switchProp (low − high, the other
-proportion weighted equally), and own − other (congruency: incProp −
+Within each of the four proportion blocks (incProp × switchProp), on the
+trajectories' axes, halves and electrodes: the held-out congruency
+separation, mean(IS, IR) − mean(CS, CR), and the switch separation,
+mean(IS, CS) − mean(IR, CR), each in the trajectories' oblique coordinates:
+one component along the congruency axis and one along the switch axis (since
+2026-11-28; before, each was its dot product with the unit axis). Averaged
+over both directions and the 200 splits. From these: each component's change
+with incProp and with switchProp (low − high, the other proportion weighted
+equally), and own − other along the variable's own axis (congruency: incProp −
 switchProp; switch: switchProp − incProp). The double dissociation predicts
-each variable's own change away from 0 and the other at 0. Participant-bootstrap
-CIs only; no shuffle null.
+each variable's own change along its own axis away from 0 and the other at 0.
+Tested against the shuffled-blocks null (`N_BLOCK_PERM`), with bootstrap CIs
+for precision.
 
-The job runs it twice: on the raw axes (the main analysis) and on **unique
-axes** (the `_unique` outputs), each separation projected on its own axis's
-part orthogonal to the other, c⊥ = c − (c·s / s·s) s and s⊥ likewise. That
-asks whether the adaptation sits in what each code does not share: an
-adaptation along the shared direction counts on the raw axes but not on the
-unique ones. A robustness check, not the main analysis.
+The job also writes **projections** (the `_projection` outputs: dot products
+with the unit axes, the main analysis before 2026-11-28), which count the
+shared part on both axes. The **unique axes** (each axis's part orthogonal to
+the other) were dropped on 2026-11-28: on them a separation is its oblique
+coordinate × sin(c, s), split by split, so they repeated the oblique analysis
+at about 92 % scale.
 
 **The same as trajectories** (`proportion_trajectories`). Each variable crossed
 with each proportion gives four conditions: the variable's two levels in the
@@ -182,7 +189,8 @@ x and one along the switch axis only y, even though the axes are at cos ≈ 0.4.
 The number per set is the change in separation, (level 1 − level 0) at 25 %
 minus at 75 %, along each axis. Prediction: in the own sets (congruency ×
 incProp, switch × switchProp) it changes along the own axis only; in the cross
-sets not at all.
+sets not at all. Its changes are exactly the oblique block contrasts of the
+same variable × proportion, so panel d's paths and statistics agree.
 
 ## 2. Quick start
 
@@ -257,7 +265,7 @@ main-effect folders are untouched.
 
 Environment variables read by `run_coding_axes_dcc.py`; defaults in brackets.
 The output directory name records every one that changes the coding-axis
-numbers. `K_MAX`, `TRAJ_AXES` and `TRAJ_FIRST` change only the subspace and
+numbers. `K_MAX` and `TRAJ_AXES` change only the subspace and
 trajectory outputs, and are recorded in `run_config.json` only.
 
 | Variable | Default | What it does |
@@ -282,7 +290,6 @@ trajectory outputs, and are recorded in `run_config.json` only.
 | `SEED` | `0` | every random draw derives from it (`run_config.json` → `seeds`) |
 | `K_MAX` | `3` | subspace dimensions compared (k = 1 … `K_MAX`) and tested for reproducibility |
 | `TRAJ_AXES` | `0.0:1.5,0.1:0.5,0.6:1.4` | trajectory axis windows (s), `tmin:tmax`, comma-separated; one figure each. The first is the main figure |
-| `TRAJ_FIRST` | `congruency` | the axis Gram–Schmidt keeps whole (x); `switch` swaps the roles |
 | `EFFECT` | `main` | `main`: congruency and switch main effects; `interaction`: LWPC and LWPS (§3); folder tag `_interaction` |
 
 ## 5. Outputs
@@ -300,7 +307,7 @@ under the power epochs (from 2026-11-25; earlier paper runs were `…lpfc-dlpfc�
 | `summary.json` | the number for the text: the alignment averaged over the reliable windows with its bootstrap CI; the shared and not-one-code windows |
 | `per_split_windows.csv` | the coding axes themselves: `mxA`/`mxB` (congruency), `myA`/`myB` (switch type) per electrode, split and window. Enough to recompute every cosine without reloading epochs (`coding_axes.compare_coding_axes`) |
 | `null_cross.npz` | the null: the raw cross cosine per shuffle and window, one array per factor |
-| `run_config.json` | every setting and seed, electrode and participant counts, the window grid |
+| `run_config.json` | every setting and seed, electrode and participant counts, the window grid; since 2026-11-28 also `trajectory_coordinates` and `block_coordinates` (the coordinates of the unsuffixed trajectory and block files) |
 | `rt_adjust_slopes.csv` | (`adjust`) each electrode's HG-on-RT slope and within-cell correlation, per window |
 | `rt_match_contrasts.csv`, `rt_match_summary.csv` | (`match`; `rt_random_*` for `random`) per-participant RT differences (incongruent − congruent, switch − repeat) before and after selection, and their t-test across participants |
 | `subspace_test.png` | the subspace figure (§6.1) |
@@ -309,15 +316,15 @@ under the power epochs (from 2026-11-25; earlier paper runs were `…lpfc-dlpfc�
 | `subspace_summary.json` | k per variable, the primary k, and at the primary k: θ₁ and both alignment indices with their CIs and marks |
 | `null_subspace.npz` | per factor (`<factor>_cross`, `<factor>_ceiling`, `<factor>_dims`): every shuffle's cross values, the shuffled variable's ceilings and its per-dimension held-out variance |
 | `trajectories_<axes>.png`, `trajectories_<axes>_uncentred.png` | the trajectory figure for each axis window (§6.2), e.g. `trajectories_0.0-1.5s.png` |
-| `trajectories.csv` | one row per axis window (`axes`), `cells` (`centred` / `uncentred`), `cell` and window: `x`, `y`, and for centred cells the bootstrap CI (`x_lo` … `y_hi`), with the window grid |
+| `trajectories.csv` | one row per axis window (`axes`), `cells` (`centred` / `uncentred`), `cell` and window: `x`, `y` (oblique coordinates: along the congruency and switch axes), and for centred cells the bootstrap CI (`x_lo` … `y_hi`), with the window grid |
 | `trajectory_fractions.csv` | per axis window and window: `plane_fraction` (raw) and `plane_fraction_signal` (noise-corrected); `window = -1` is all windows together, with bootstrap CIs |
-| `trajectory_summary.json` | electrodes and participants used, electrodes dropped (per participant), and per axis window: the cosine between its two axes before Gram–Schmidt, the overall fractions with CIs, and the raw fraction's chance level 2 / n_electrodes |
+| `trajectory_summary.json` | electrodes and participants used, electrodes dropped (per participant), and per axis window: the cosine between its two axes, the overall fractions with CIs, and the raw fraction's chance level 2 / n_electrodes |
 | `block_separations_<axes>.png` | the §6 figure for each axis window (§6.3) |
-| `block_separations.csv` | one row per axis window, `variable` (`congruency`, `switchType`), block (`inc_prop`, `switch_prop`: `low` / `high`) and window: `separation` (HG along the variable's unit axis) with bootstrap CI (`lo`, `hi`); `window = -1` is the mean over windows |
+| `block_separations.csv` | one row per axis window, `variable` (`congruency`, `switchType`), block (`inc_prop`, `switch_prop`: `low` / `high`) and window: `separation` (the oblique coordinate along `axis`, HG) with bootstrap CI (`lo`, `hi`); `window = -1` is the mean over windows |
 | `block_contrasts.csv` | one row per axis window, variable, `contrast` (`incProp`, `switchProp`: low − high; `own_minus_other`) and window: `estimate`, `lo`, `hi`, `excludes_0`; `window = -1` is the mean over windows |
 | `block_summary.json` | the overall (window −1) contrasts with CIs per axis window and variable, electrodes and participants used |
-| `trajectories_raw.csv`, `trajectories_<axes>[_uncentred]_raw.png` | the four cells on the raw (not orthogonalized) unit c and s axes (§1.2); columns as `trajectories.csv` |
-| `block_separations_unique.csv`, `block_contrasts_unique.csv`, `block_summary_unique.json`, `block_separations_<axes>_unique.png` | the block separations on the unique axes (§1.3); columns as the raw versions, and `unique: true` in the summary |
+| `trajectories_orthonormal.csv`, `trajectories_<axes>[_uncentred]_orthonormal.png` | the four cells in Gram–Schmidt coordinates (congruency first; §1.2); columns as `trajectories.csv`. Runs before 2026-11-28 have `trajectories_raw.csv` (plain projections) instead, and their `trajectories.csv` is Gram–Schmidt |
+| `block_separations_projection.csv`, `block_contrasts_projection.csv`, `block_summary_projection.json`, `block_separations_<axes>_projection.png` | the block separations as dot products with the unit axes (§1.3); columns as the main versions, and `coordinates: projection` in the summary. Before 2026-11-28 these were the unsuffixed files, with `_unique` versions |
 | `proportion_trajectories_<axes>.png` | the 2 × 2 proportion-trajectory figure for each axis window (§6.3) |
 | `proportion_trajectories.csv` | one row per axis window, `set` (`congruency x incProp`, `congruency x switchProp`, `switchType x incProp`, `switchType x switchProp`), `own`, `condition` (e.g. `i25`; the number is the set's proportion) and window: `congruency`, `switch` (oblique coordinates, HG) with bootstrap CIs |
 | `proportion_changes.csv` | one row per axis window, set, `axis` (`congruency`, `switch`) and window: the change in separation (25 % − 75 %) along that axis, `estimate`, `lo`, `hi`, `excludes_0`; `window = -1` is the mean over windows |
@@ -640,25 +647,20 @@ Subspace test and trajectories:
   that, but noise fills every electrode direction, so it is mostly a measure
   of signal-to-noise. The noise-corrected version (cross-half products) is the
   one to quote for "the 2-D view is not a thin slice".
-- **Block separations (§6) have bootstrap CIs, no shuffle null,** and use the
-  trajectories' electrodes (check 6). Each is projected on its own unit axis,
-  not on the Gram–Schmidt y, so the switch separation is the same whichever
-  axis comes first. `own_minus_other` compares the two proportions within the
+- **Block separations (§6)** use the trajectories' electrodes (check 6) and
+  oblique coordinates, so neither axis is privileged. They are tested against
+  the shuffled-blocks null. `own_minus_other` compares the two proportions within the
   same electrodes, which cancels overall responsiveness (both adaptations
   scale with it).
 - **Proportion trajectories are in oblique coordinates.** Distances on the
   plot are not Euclidean distances in electrode space; the coordinates answer
   "how far along the congruency axis and how far along the switch axis".
   Bootstrap CIs only, no shuffle null. They use the trajectories' electrodes.
-- **Three coordinate systems, one plane.** The main trajectories use
-  Gram–Schmidt (x = congruency, y = switch beyond it), the `_raw` trajectories
-  the plain projections on ĉ and ŝ, and the proportion trajectories oblique
-  coordinates (activity = a·ĉ + b·ŝ). All three describe the same plane
-  span{c, s}; they differ in how the shared part is drawn. State which in
-  every caption.
-- **Unique-axis separations are a robustness check.** With cos(c, s) ≈ 0.4 the
-  unique axes keep about 92 % of each axis's length (√(1 − 0.4²)), so the main
-  difference is what they leave out, not noise.
+- **One coordinate system for the paper (2026-11-28).** The trajectories,
+  proportion trajectories and block statistics are all oblique (activity in
+  the plane = x·ĉ + y·ŝ). The `_orthonormal` trajectories and `_projection`
+  separations are comparisons only. Say "oblique coordinates" in every
+  caption.
 
 ## 10. Results (2026-10-15 runs)
 
