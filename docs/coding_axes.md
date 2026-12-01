@@ -237,6 +237,7 @@ trajectories add a minute or two. Logs go to `out/`.
 |---|---|---|---|
 | Main | `bash submit_coding_axes_dcc.sh` | Are the two codes shared, and when? | – |
 | Overall activity | `REMOVE_MEAN=1 bash submit_coding_axes_dcc.sh` | Is the sharing a shift that moves all of a participant's electrodes together? Subtracts each participant's mean across its electrodes, per trial and window (A4's `remove_mean`). **The plan says to run this first**: the early-separation claim depends on it | Main |
+| Responsiveness (gain, added 2026-11-28) | `REGRESS_RESPONSIVENESS=1 bash submit_coding_axes_dcc.sh` | Is the sharing only that both effects scale with how task-driven each electrode is? In every window, split and half, each participant's effects are centred and one slope on responsiveness (mean \|HG\|, the anatomy's covariate) is removed, on the real labels and every shuffle (`coding_axes.regress_out`). Includes `remove_mean`'s participant offset. Cosines and subspace test only. A drop would mean the shared direction is a gain-scaled common signal, not an artifact | Main, `REMOVE_MEAN` |
 | RT, regression | `RT_CONTROL=adjust bash submit_coding_axes_dcc.sh` | Is the sharing RT? Removes each electrode's pooled within-cell HG–RT slope from every window (as the segregation run's `RT_ADJUST_HG`) | Main |
 | RT, matching | `RT_CONTROL=match bash submit_coding_axes_dcc.sh` | The same, by keeping only trials whose RT distributions match across the four congruency × switch-type cells, per participant (A4's `RT_MATCH=rt`, 10 quantile bins). Keeps about half the trials | **Random subset**, not Main |
 | RT, random subset | `RT_CONTROL=random bash submit_coding_axes_dcc.sh` | Matching's control: as many trials per participant and cell, drawn without regard to RT | RT matching |
@@ -275,16 +276,17 @@ trajectory outputs, and are recorded in `run_config.json` only.
 | `WINDOWS_TMIN`, `WINDOWS_TMAX` | `0.0`, `1.5` | the stretch the windows tile (s). Keep `WINDOWS_TMIN` a multiple of 62.5 ms so the windows are A4's |
 | `WINDOW_SIZE`, `STEP_SIZE` | `64`, `16` | samples per window, samples between window starts |
 | `REMOVE_MEAN` | `0` | `1` = the overall-activity control |
+| `REGRESS_RESPONSIVENESS` | `0` | `1` = the responsiveness (gain) control; folder suffix `_resp_regressed`; writes `responsiveness.csv`; skips the trajectory and block steps |
 | `RT_CONTROL` | `none` | `adjust`, `match` or `random` |
 | `RT_MATCH_BINS` | `10` | quantile RT bins per participant for `match` / `random` |
 | `ELECTRODES` | `all` | `all` or `sig` (task-significant) electrodes |
 | `ROIS` | `lpfc` | config ROI name(s), comma-separated; `occ` for occipital |
 | `N_SPLITS` | `200` | split halves for the real labels |
 | `N_PERM` | `1000` | shuffles per factor (the null) |
-| `N_NULL_SPLITS` | `20` | split halves per shuffle (the paper runs use 200, as many as the real labels) |
+| `N_NULL_SPLITS` | `N_SPLITS` | split halves per shuffle, as many as the real labels (the default was 20 before 2026-11-29; the control runs before then used 20) |
 | `N_BOOT` | `2000` | bootstrap resamples |
 | `BOOT_UNIT` | `electrode` | what the bootstrap resamples: `electrode` (electrodes within participant; the main text; folder tag `_bootelectrode`) or `participant` (whole participants; wider; the supplement / reviewer version; no folder tag) |
-| `N_BLOCK_PERM`, `N_BLOCK_NULL_SPLITS` | `0`, `20` | the shuffled-blocks null of the §6 contrasts (draws, splits per draw); the paper runs use 1000 × 200 (folder tag `_blocknull1000x200`; 500 × 200 before 2026-11-25). Every block null except the original 500 × 20 is named in the folder, so a 1000-permutation rerun never overwrites a 500 one |
+| `N_BLOCK_PERM`, `N_BLOCK_NULL_SPLITS` | `0`, `N_SPLITS` | the shuffled-blocks null of the §6 contrasts (draws, splits per draw); the paper runs use 1000 × 200 (folder tag `_blocknull1000x200`; 500 × 200 before 2026-11-25). Every block null except the original 500 × 20 is named in the folder, so a 1000-permutation rerun never overwrites a 500 one |
 | `SUBJECT_SET` | the default set | a set from `src/analysis/config/subjects.py`; the paper uses `good` (folder tag `_subjects-good`) |
 | `ALPHA` | `0.05` | test level; CIs are the central 1 − α |
 | `SEED` | `0` | every random draw derives from it (`run_config.json` → `seeds`) |
@@ -595,9 +597,11 @@ They pin:
   Its top edge is then exactly the one-sided threshold the test uses.
 - **"Shared" needs both nulls:** the cross cosine has to beat both the "no
   congruency code" and the "no switch code" null.
-- **Null draws average `N_NULL_SPLITS` splits; the real cross cosine averages
-  200.** With the default 20, fewer splits only widen the null, so the test is
-  conservative; the paper runs use 200, which removes the mismatch.
+- **Null draws average as many splits as the real cross cosine (200).** Fewer
+  splits would only widen the null and make the test conservative. Before
+  2026-11-29 the default was 20, and the control runs (remove_mean, gain,
+  RT adjust / match / random, response-locked, occipital) used it; they were
+  rerun with 200.
 - **The bootstrap resamples electrodes within participant** (main text, as
   the power traces and the anatomy). It treats electrodes that share trials
   as independent, so its intervals are narrower than the participant
@@ -636,9 +640,8 @@ Subspace test and trajectories:
 - **No correction across rows.** The rows are not a time series. θ₁ and the
   two alignment indices at the primary k are the pre-specified tests; report
   the rest as descriptive.
-- **The bootstrap uses all 200 splits per draw;** the null draws average
-  `N_NULL_SPLITS` (20 by default, which only widens the null; 200 in the paper
-  runs).
+- **The bootstrap uses all 200 splits per draw,** and so do the null draws
+  (`N_NULL_SPLITS` defaults to `N_SPLITS`; 20 before 2026-11-29).
 - **Trajectory cells weight the four proportion blocks equally,** which needs
   a trial in each of the 16 congruency × switch × block cells in each half
   (check 6). Electrodes without one are dropped from the trajectories only.
@@ -1752,3 +1755,39 @@ mass can miss a long, weak run that length keeps. Where they disagree above,
 the windows are unreliable (or, for the block contrast, the window-averaged
 test is the one the text uses), so no claim in the paper changes. Re-check
 the null's longest-run distribution if the window grid or the null changes.
+
+## 17. Responsiveness (gain) control (2026-11-28)
+
+*Drafted by Claude from the run outputs; not yet reviewed.*
+
+**Why.** An uncentred cosine is positive for any two effects that both scale
+with how task-driven each electrode is (§11.5 caveat). The anatomy regresses
+responsiveness out (§2.5 of the paper); the coding axes had no such control.
+
+**What was run.** Job 62825902 (COMPLETED, 24 min):
+`REGRESS_RESPONSIVENESS=1 RT_CONTROL=none REMOVE_MEAN=0 ROIS=lpfc_no_insula ELECTRODES=all SEED=0 SUBJECT_SET=good`,
+`..._ttest_zmax_20` epochs, 200 splits, 1000 × 20 shuffles per factor, 2000
+electrode-bootstrap draws. Folder
+`windows_0.0to1.5s_w64s16_all_lpfc_no_insula_mean_diff_splits200_perm1000x20_seed0_resp_regressed_bootelectrode_subjects-good`.
+Responsiveness = mean |HG| over each electrode's trials and samples in
+0–1.5 s (`responsiveness.csv`). In every window, split and half, each
+participant's effects were centred and one pooled slope on responsiveness was
+removed (`coding_axes.regress_out`), on the real labels and every shuffle.
+Cosines and subspace test only.
+
+**Key numbers** (332 electrodes, 20 participants; same settings for all three):
+
+| Run | Reliable windows | Cross | Ceiling | Alignment [95 % CI] | Shared | θ₁ at primary k (k), share of ceiling [CI] |
+|---|---|---|---|---|---|---|
+| Main | 15 | 0.26 | 0.37 | 0.70 [0.61, 0.80] | 0.56–1.38 s | 63.6° (2), 0.74 [0.67, 0.83] |
+| `remove_mean` | 16 | 0.24 | 0.34 | 0.71 [0.59, 0.91] | 0.56–1.38 s | 66.0° (1), 0.69 [0.58, 0.79] |
+| Responsiveness regressed | 16 | 0.20 | 0.33 | **0.62 [0.49, 0.79]** | 0.56–1.38 s | 69.8° (1), **0.60 [0.47, 0.73]** |
+
+Under the control, both shuffle tests still pass for θ₁ (p = 0.001 each), it
+is "not one code", and alignment is "not one code" at 0.69–1.31 s.
+
+**Reading.** The sharing survives. Removing responsiveness lowers the cross
+cosine more than the ceilings, so alignment drops by about 0.08 and θ₁'s share
+of its ceiling by about 0.14, with overlapping CIs. Some of the shared
+direction is a gain-scaled component (both effects larger where an electrode
+is more task-driven), and most of it is not. The shared windows are unchanged.

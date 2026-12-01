@@ -6,6 +6,10 @@ Written 2026-11-07; §2–4 and §8 updated 2026-11-09 for the restyled subspace
 figures, and §10 (notebook) added. Line numbers are as of that date; if one has
 moved, search for the name instead.
 
+**2026-11-30:** colours, the schematic layout and the Fig 3 tests changed;
+the record is [`figure_changes_2026-11-30.md`](figure_changes_2026-11-30.md).
+Line numbers below are older still.
+
 Contents:
 
 1. [The loop: edit, redraw, look](#1-the-loop-edit-redraw-look)
@@ -306,7 +310,9 @@ Run it from the repo root (`/hpc/group/coganlab/jz421/GlobalLocal`) so the
 | sky blue `#05B0F0` / navy `#0B4F8A` | 25 % / 75 % switch blocks (paradigm). **Also** reused for task decoding (taskG vs taskL contrasts) in the registry | same |
 | grey `#949494` | shuffle / chance traces | condition_registry.py |
 | blue `#2c7fb8` / orange `#d95f0e` / green `#31a354` | LWPC only / LWPS only / both (A1 groups, top sets) | `GROUP_COLORS`, stability_flexibility_anatomy.py:125 |
-| black `#0b0b0b` / grey `#8c8c8c` | subspace figures: incongruent / congruent cells; cosine / ceiling (since 2026-11-09) | `INK`, `GREY`, `CELL_STYLE`, `CROSS`, `CEILING` in subspace_figures.py |
+| red `#D62728` / teal `#1B9E9E` | subspace figures and schematic: incongruent / congruent cells (black / grey until 2026-11-30) | `INCONGRUENT`, `CONGRUENT`, `CELL_STYLE` in subspace_figures.py |
+| dark green `#1B7837` / light green `#7FBF7B` | task-significant / all analyzed lPFC electrodes: coverage brain, electrode-count curves, matched bars (Wong yellow / dark olive until 2026-11-30) | `ELECTRODE_SET_COLORS` in plotting_parameters.py |
+| grey `#8c8c8c` | Fig 3 decoding: the second contrast direction (75 % > 25 %) | `REVERSE_COLOR` in paper_panels.py |
 | blue `#2a78d6` / orange `#eb6834` | first two series of the electrode-count curve and of the coding-axes controls overlay (the subspace figures no longer use them) | `_SERIES`, `RUN_COLORS` |
 | Wong blue `#0072b2` / bluish green `#009e73` / reddish purple `#cc79a7` | ventral / middle / dorsal height tertiles | `HEIGHT_COLORS` |
 | green `(0, 158, 115)`, purple `(204, 121, 167)`, red, blue, black, yellow | electrode sets on the brain plots | [condition_plot_specs.py](../dcc_scripts/vis/condition_plot_specs.py) (around lines 200-245) |

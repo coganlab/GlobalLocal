@@ -586,9 +586,11 @@ task-significant: [`results_log.md`](results_log.md), 2026-11-10.*
 > counts of the proportion design from leaking the main effect into the
 > interaction, or block-level differences into the main effect.
 >
-> **Disjoint trial halves.** Each electrode's trials were divided into random
+> **Disjoint trial halves.** Each participant's trials were divided into random
 > halves 200 times, stratified on congruency, incongruent proportion, switch
-> type and switch proportion. All four scores were computed on each half. An
+> type and switch proportion, and each split was shared by all of that
+> participant's electrodes, so that a trial fell in the same half for every
+> electrode. All four scores were computed on each half. An
 > electrode's score was the mean over halves and splits. Every test that relates
 > two scores across electrodes took them from opposite halves within each split
 > and then averaged over splits, so that shared trial noise could not create an

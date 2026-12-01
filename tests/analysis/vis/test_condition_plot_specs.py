@@ -13,7 +13,7 @@ def test_lpfc_plot_registry_filters_sets_and_keeps_plot_sets_order(monkeypatch):
     assert resolved["conditions"]["congruency_only"]["color"] == (1.0, 0.0, 0.0)
     assert resolved["conditions"]["both"]["color"] == (0.0, 0.0, 0.0)
     assert resolved["mutually_exclusive"] is False
-    assert list(resolved["rois_dict"]) == ["lpfc"]
+    assert list(resolved["rois_dict"]) == ["lpfc_no_insula"]   # the paper ROI (default since 2026-11-30)
 
 
 def test_fig2_sets_carry_their_own_roi(monkeypatch):
@@ -23,8 +23,8 @@ def test_fig2_sets_carry_their_own_roi(monkeypatch):
 
     assert conditions["all_elecs"]["rois_dict"] is None
     assert conditions["sig_elecs"]["rois_dict"] is None
-    assert list(conditions["all_lpfc_elecs"]["rois_dict"]) == ["lpfc"]
-    assert list(conditions["sig_lpfc_elecs"]["rois_dict"]) == ["lpfc"]
+    assert list(conditions["all_lpfc_elecs"]["rois_dict"]) == ["lpfc_no_insula"]
+    assert list(conditions["sig_lpfc_elecs"]["rois_dict"]) == ["lpfc_no_insula"]
     # Both pairs read the same epochs root, so sig is a subset of all.
     roots = {cfg["epochs_root_file"] for cfg in conditions.values()}
     assert roots == {specs.ANOVA_EPOCHS_ROOT}

@@ -6,6 +6,34 @@ the owning docs linked from each block.
 
 ---
 
+## 2026-11-30: figures updated to the reviewer comments; block permutation in Fig 3
+
+Drafted by Claude; not yet reviewed. Full record:
+[`figure_changes_2026-11-30.md`](figure_changes_2026-11-30.md); download
+folder `figs_download_2026-11-30/`.
+
+**Result that changes the text:** Fig 3's decoding bars now use the
+block-permutation test (1000) instead of the results file's contrast test.
+On the power-sigtest epochs: LWPC 25 % I > 75 % I **0.75–1.38 s**
+(old test 0.56–1.38 s); LWPS 25 % S > 75 % S **0.94–1.25 s** (old 0.50–1.38 s);
+the old pre-stimulus 75 % S > 25 % S bar (−0.69–0.06 s) has no block-permutation
+cluster. Power: LWPC 0.56–1.50 s, LWPS 0.50–1.50 s, no cross-effect cluster;
+main effects congruency 0.19–1.50 s, task sequence 0.44–1.50 s (137
+electrodes). LWPC/LWPS electrodes: 0 after FDR; 18 / 9 at uncorrected p < .05
+(3 both).
+
+**Jobs (all COMPLETED 2026-11-30; panels redrawn 2026-12-01):** main-effect
+decoding, block-balanced (new condition sets), 63013961/62: i vs c > chance
+0.44–1.38 s, s vs r 0.75–1.38 s. Block permutation of the two cross-effect
+decoding sets, 63013963–66: no cluster in either. Electrode-count curves with
+the univariate line, 63014061/62 (univariate group 63 electrodes).
+2026-12-01: the all-trials power trace (task-significant electrodes) rerun in
+the task-significant green, job 63067565 (same settings as 62606186).
+**Rendered:** brains on `lpfc_no_insula` (coverage, univariate, LWPC/LWPS
+uncorrected), 63014007–09, COMPLETED.
+
+---
+
 ## 2026-11-25: decoding nulls raised to 1000 (submitted, results pending)
 
 Drafted by Claude; not yet reviewed.

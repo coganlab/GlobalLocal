@@ -27,7 +27,15 @@ lines grey, solid c / r and dashed i / s, with that term's cluster mask.
 
 Fig 4: the decoding results files (`replot.context_comparison_panel`): the two
 blocks' accuracies, the pooled shuffle, the contrast and against-chance bars;
-plus each comparison's accuracy difference.
+plus each comparison's accuracy difference. The 25 % vs 75 % bars are the
+block-permutation test's clusters (`docs/decoding.md` §2.5; since 2026-11-30)
+wherever that run exists, else the results file's own contrast test; the
+config records which (`contrast_tests`). The two directions are told apart by
+colour: first > second in black, the reverse in grey (`REVERSE_COLOR`).
+Main-effect decoding (since 2026-11-30): i vs c and s vs r over all four
+blocks (block-balanced), true vs shuffle with the > chance bar, drawn like the
+main-effect power traces (`fig4_*_main_effect`); skipped until their results
+files exist.
 
 Writes <out>/<panel><variant>.<png|pdf|tif> and <out>/paper_panels_config.json.
 The default <out> is dcc_scripts/vis/paper_panels_<roi>_<baseline>[_<design>].
@@ -67,6 +75,10 @@ DECODING_YLIM = (0.3, 0.95)              # the highest mean + SD drawn is 0.94
 BASE_FONTSIZE = 8.0                   # pt: axis labels 8, ticks 7, legend 6.5, row labels 7
 SIG_ROW_PITCH = 0.065                 # share of the axes height between significance rows: 7-pt labels clear each other
 BETWEEN_BLOCK_COLOR = '#0b0b0b'       # every between-block test (power interaction, decoding 25 % vs 75 %); colour marks vs chance
+# The second direction of a decoding contrast ('75% > 25%'), when it has a
+# cluster: grey, so a panel with both directions shows two different bars
+# (2026-11-30 reviewer comment). Black stays the first direction ('25% > 75%').
+REVERSE_COLOR = '#8c8c8c'
 # Fig 3 panels: (name, the term's two factors). Rows of the figure: switch cost,
 # congruency effect; columns: switch, incongruent proportion.
 POWER_PANELS = (('fig3_switch_x_switchprop_LWPS', ('switchType', 'switchProportion')),
@@ -106,6 +118,19 @@ DECODING_JOBS = {
                          'sfig4_congruency_by_switchprop_cross': 62133519,
                          'sfig4_switch_by_incprop_cross': 62133520},
 }
+# Main-effect decoding (2026-11-30): i vs c and s vs r over all four blocks,
+# each block weighted equally (`stimulus_*_block_balanced_conditions` in the
+# condition registry), true vs shuffle. Sig electrodes, the fixed-baseline
+# power-sigtest epochs, 1000-trace null. Panels whose file is not there yet
+# are skipped with a message.
+MAIN_EFFECT_DECODING_JOBS = {
+    ('fixed', 'good'): {'fig4_congruency_main_effect': (63013961, 'i_vs_c'),
+                        'fig4_switch_main_effect': (63013962, 's_vs_r')},
+}
+MAIN_EFFECT_DECODING_LABEL = {'i_vs_c': 'i vs c', 's_vs_r': 's vs r'}
+# The block-permutation runs (docs/decoding.md §2.5) behind each panel's 25 %
+# vs 75 % bars, as <dec_dir>/block_permutation/<condition>_sig_elecs_<ROI>_<BLOCK_PERM_TAG>.
+BLOCK_PERM_TAG = '5bts_5splts_5rps_channels_x_time_seed42'
 
 # Legends use the abbreviations the paper defines earlier: c / i / r / s, and
 # I / S for the block proportions.
@@ -270,7 +295,8 @@ def paper_sig_entries(panel):
     """The panel's significance rows in one scheme for every figure: each
     contrast direction in black, labelled '25% > 75%' or '75% > 25%', and
     each block against chance in its block's colour, labelled
-    '25% > chance'. The legend beside them names the variable."""
+    '25% > chance'. The legend beside them names the variable. The
+    second direction is grey (`REVERSE_COLOR`) so the two can be told apart."""
     a, b = (lab.split(' ')[0] for lab in panel['labels'])        # '25%', '75%'
     full_a = panel['labels'][0]
     out, n_contrast = {}, 0
@@ -283,10 +309,55 @@ def paper_sig_entries(panel):
             # `replot._contrast_entries` stores the two directions in order:
             # first labels[0] > labels[1], then the reverse.
             entry.update(label=f'{a} > {b}' if n_contrast == 0 else f'{b} > {a}',
-                         color=BETWEEN_BLOCK_COLOR, linestyle='-')
+                         color=BETWEEN_BLOCK_COLOR if n_contrast == 0 else REVERSE_COLOR,
+                         linestyle='-')
             n_contrast += 1
         out[key] = entry
     return out
+
+
+def with_block_permutation(panel, master, dec_dir, roi=ROI):
+    """``(panel, test)``: the panel with its two contrast rows' clusters taken
+    from the block-permutation run of the same condition set (per-window
+    ``cluster`` column of ``test_<roi>.csv``: +1 = first label > second, -1 =
+    the reverse), and ``test`` naming the source. Without that run the panel is
+    returned unchanged, with ``test`` = 'results file contrast test'. Raises if
+    the run's windows are not the panel's."""
+    import pandas as pd
+    condition = master['metadata']['args']['condition_label']
+    run = os.path.join(dec_dir, 'block_permutation', f'{condition}_sig_elecs_{roi}_{BLOCK_PERM_TAG}')
+    table_path = os.path.join(run, f'test_{roi}.csv')
+    if not os.path.exists(table_path):
+        print(f"WARNING: no block-permutation test for {condition} ({table_path}); "
+              "its 25 % vs 75 % bars use the results file's own contrast test")
+        return panel, 'results file contrast test'
+    table = pd.read_csv(table_path)
+    if not np.allclose(table['time_s'].to_numpy(), np.asarray(panel['time_points'], float)):
+        raise ValueError(f"{table_path}: windows differ from the results file's")
+    cluster = table['cluster'].to_numpy()
+    out = dict(panel, significance_clusters_dict=dict(panel['significance_clusters_dict']))
+    n_contrast = 0
+    for key, entry in panel['significance_clusters_dict'].items():
+        if entry.get('kind') != 'chance':
+            # `replot._contrast_entries` order: first > second, then the reverse
+            out['significance_clusters_dict'][key] = dict(
+                entry, clusters=cluster == (1 if n_contrast == 0 else -1))
+            n_contrast += 1
+    return out, f'block permutation ({os.path.relpath(run, DCC)})'
+
+
+def main_effect_decoding_panel(master, comparison, roi=ROI):
+    """``(times, {label: (samples, times)}, significance)`` of one main-effect
+    decoding comparison: the true accuracies and the shuffle, and the
+    true-vs-shuffle clusters as one '> chance' row."""
+    unit = master['metadata']['args'].get('unit_of_analysis', 'repeat')
+    stats = master['stats'][comparison][roi]
+    label = MAIN_EFFECT_DECODING_LABEL[comparison]
+    acc = {label: np.asarray(stats[f'{unit}_true_accs'], float),
+           'Shuffle': np.asarray(stats[f'{unit}_shuffle_accs'], float)}
+    sig = {'vs_chance': {'clusters': stats.get('significant_clusters'), 'color': MAIN_EFFECT_COLOR,
+                         'kind': 'chance', 'label': '> chance'}}
+    return np.asarray(master['metadata']['time_window_centers'], float), acc, sig
 
 
 def draw_decoding(panel, layout):
@@ -349,10 +420,12 @@ def main():
     os.makedirs(out, exist_ok=True)
 
     dec_dir = os.path.join(DCC, 'decoding', 'figs', epochs + suffix)
-    decoding_files, decoding_panels = {}, {}
+    decoding_files, decoding_panels, contrast_tests = {}, {}, {}
     for name, job in DECODING_JOBS[(args.baseline, args.subject_set)].items():
         decoding_files[name] = glob.glob(os.path.join(dec_dir, f'*_MASTER_RESULTS_job{job}_*.pkl'))[0]
-        decoding_panels[name] = context_comparison_panel(load_master_results(decoding_files[name]), ROI)
+        master = load_master_results(decoding_files[name])
+        decoding_panels[name], contrast_tests[name] = with_block_permutation(
+            context_comparison_panel(master, ROI), master, dec_dir)
     # One strip layout per figure, sized for its fullest panel: the main figure
     # (power and fig4) and the cross-effect supplement (sfig4).
     rows = {name: n_sig_rows(paper_sig_entries(panel)) for name, panel in decoding_panels.items()}
@@ -402,12 +475,34 @@ def main():
                 base_fontsize=BASE_FONTSIZE, linewidth=1.2, ax=ax),
             os.path.join(out, name))
 
+    # Main-effect decoding: true vs shuffle, drawn like the main-effect power
+    # panels (one grey trace, the shuffle dashed, the > chance bar).
+    for name, (job, comparison) in MAIN_EFFECT_DECODING_JOBS.get((args.baseline, args.subject_set), {}).items():
+        found = glob.glob(os.path.join(dec_dir, f'*_MASTER_RESULTS_job{job}_*.pkl'))
+        if not found:
+            print(f"skipping {name}: no results file for job {job} in {dec_dir} yet")
+            continue
+        decoding_files[name] = found[0]
+        times, acc, sig = main_effect_decoding_panel(load_master_results(found[0]), comparison)
+        label = MAIN_EFFECT_DECODING_LABEL[comparison]
+        written += save_panel_variants(
+            lambda ax, times=times, acc=acc, sig=sig, label=label: plot_accuracies_with_multiple_sig_clusters(
+                time_points=times, accuracies_dict=acc, significance_clusters_dict=sig,
+                colors={label: MAIN_EFFECT_COLOR, 'Shuffle': '#949494'},
+                linestyles={label: '-', 'Shuffle': '--'},
+                ylim=DECODING_YLIM, xlim=XLIM, ylabel='Decoding accuracy',
+                show_chance_level=False, show_legend=True, legend_loc='right',
+                show_sig_legend=True, sig_legend_loc='rows', **layouts['fig4_'],
+                base_fontsize=BASE_FONTSIZE, linewidth=1.2, ax=ax),
+            os.path.join(out, name))
+
     with open(os.path.join(out, 'paper_panels_config.json'), 'w') as f:
         json.dump(dict(roi=ROI, baseline=args.baseline, epochs=epochs,
                        subject_set=args.subject_set, power_design=args.power_design,
                        power_conditions=conditions, power_run=power_dir,
                        main_effect_runs={name: conditions[f'{c}_x_{p}'] for name, (c, p) in MAIN_EFFECT_PANELS},
-                       decoding_files=decoding_files, panel_mm=PANEL_MM, xlim=XLIM,
+                       decoding_files=decoding_files, contrast_tests=contrast_tests,
+                       reverse_contrast_color=REVERSE_COLOR, panel_mm=PANEL_MM, xlim=XLIM,
                        power_axes=power_axes, power_data_extents=extents,
                        decoding_ylim=DECODING_YLIM,
                        difference_ylim=list(map(float, diff_ylim)), base_fontsize=BASE_FONTSIZE,

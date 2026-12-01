@@ -6,21 +6,27 @@ PROPORTION_COLORS = {
     'switchProportion':      {25: '#56B4E9', 75: '#0072B2'},   # sky blue, Wong blue
 }
 
-# Electrode-set colours shared by the coverage brain (Fig 2) and the
+# Electrode-set colours shared by the coverage brain (Fig 1/2) and the
 # electrode-group decoding figures (bars and electrode-count curves): the
-# task-significant electrodes of the ROI in Wong yellow, all analyzed ones in a
-# dark olive (the two differ in lightness, so they stay apart for colour-blind
-# readers and stay clear of the proportion and cross / ceiling colours), the
-# non-significant rest in grey.
-# univariate (congruency and/or switch-type main-effect electrodes): Wong reddish
-# purple, between the red congruency and blue switch-type brain-plot colours.
-ELECTRODE_SET_COLORS = {'sig': '#F0E442', 'all': '#857300', 'nonsig': '#999999',
+# task-significant electrodes of the ROI in dark green, all analyzed ones in a
+# lighter green of the same hue (sig is a subset of all; the two differ in
+# lightness, so they stay apart for colour-blind readers), the
+# non-significant rest in grey. Green stays clear of the proportion colours
+# (orange / blue) and of the red / blue / black univariate brain plots.
+# 2026-11-30: was Wong yellow '#F0E442' / dark olive '#857300'; the yellow was
+# too pale on white (reviewer comment on Fig 2).
+# univariate (congruency and/or switch-type main-effect electrodes; supplement
+# curve only): Wong reddish purple, between the red congruency and blue
+# switch-type brain-plot colours.
+ELECTRODE_SET_COLORS = {'sig': '#1B7837', 'all': '#7FBF7B', 'nonsig': '#999999',
                         'univariate': '#CC79A7'}
 
 plotting_parameters = {
+    # The all-trials power trace (Fig 2), drawn on the task-significant
+    # electrodes: their colour (2026-12-01; Wong yellow '#F0E442' before).
     'Stimulus': {
     'condition_parameter': 'All trials',
-    'color': '#F0E442',
+    'color': ELECTRODE_SET_COLORS['sig'],
     'line_style': '-'
 },
     'Stimulus_r': {

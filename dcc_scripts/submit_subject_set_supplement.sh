@@ -82,8 +82,10 @@ fig5_rois=$LPFC
 if non_lpfc_runs; then
     echo "=== S-F5 DLPFC segregation scores, then anatomy"
     cd "$DCC/stats"
-    seg_env=(env ROIS=dlpfc MAIN_EFFECTS=1 RT_ADJUST_HG=0 SHARED_SPLIT=0 EFFECT_MEASURE=cohens_d N_SPLITS=200)
-    submit "${seg_env[@]}" SCATTER_ONLY=0 bash submit_stability_flexibility_segregation_dcc.sh
+    # ELECTRODES=all: the launcher's own default is sig.
+    seg_env=(env ROIS=dlpfc ELECTRODES=all MAIN_EFFECTS=1 RT_ADJUST_HG=0 SHARED_SPLIT=0 EFFECT_MEASURE=cohens_d N_SPLITS=200)
+    # One trial split per participant for the full run, as in submit_subject_set_rerun.sh.
+    submit "${seg_env[@]}" SHARED_SPLIT=1 SCATTER_ONLY=0 bash submit_stability_flexibility_segregation_dcc.sh
     seg_ids=$LAST_IDS
     submit "${seg_env[@]}" SCATTER_ONLY=1 SCATTER_N_SPLITS=0 bash submit_stability_flexibility_segregation_dcc.sh
     seg_ids=$seg_ids:$LAST_IDS
@@ -105,8 +107,8 @@ for ROI in $fig5_rois; do
     [ "$ROI" = dlpfc ] && dep=(--dependency="afterok:$dlpfc_anatomy_id")
     [ "$ROI" = "$LPFC" ] && [ -n "${LPFC_ANATOMY_JOB:-}" ] && dep=(--dependency="afterok:$LPFC_ANATOMY_JOB")
     submit sbatch "${dep[@]}" --job-name="fig5_top_${ROI}_all${SUFFIX}" sbatch_fig5_top_sets_dcc.sh \
-        --anatomy-dir "$RES/anatomy_a1_${ROI}_window_0.0to1.5s_all${SUFFIX}/continuous" \
-        --seg-dir "$RES/segregation_results/window_0.0to1.5s_all_${ROI}_proportion_cohens_d_fdr_bh_main_effects${SUFFIX}" \
+        --anatomy-dir "$RES/anatomy_a1_${ROI}_window_0.0to1.5s_all_shared_split${SUFFIX}/continuous" \
+        --seg-dir "$RES/segregation_results/window_0.0to1.5s_all_${ROI}_proportion_cohens_d_fdr_bh_main_effects_shared_split${SUFFIX}" \
         --brain
 done
 

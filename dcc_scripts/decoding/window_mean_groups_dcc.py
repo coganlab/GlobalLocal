@@ -112,9 +112,12 @@ def run_window_mean_group_comparison(args, rois, condition_names, condition_comp
     if not match and args.window_mean_n_match is not None:
         raise ValueError("window_mean_n_match needs window_mean_match_electrodes; "
                          "unmatched, every group is decoded on all its electrodes")
+    # '_univariate' (2026-11-30): a run with the univariate group lands beside
+    # the one without it instead of overwriting it (the main-text curve has no
+    # univariate line; the supplement's does).
     tag = (f"{args.condition_label}_{tmin:g}to{tmax:g}s_{n_boot}bts_"
            f"{args.window_mean_n_perm}perm_seed{args.random_state}"
-           f"{'' if match else '_unmatched'}")
+           f"{'' if match else '_unmatched'}{'_univariate' if univariate else ''}")
     out_root = os.path.join(save_dir, 'window_mean_groups', tag)
 
     # one pseudo-trial draw per bootstrap over ALL electrodes; each group is a

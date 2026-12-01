@@ -196,7 +196,7 @@ def test_dcc_run_adds_the_univariate_group_from_a_labels_table(tmp_path):
         args, ['lpfc'], ['Stimulus_c', 'Stimulus_i'],
         {'c_vs_i': [['Stimulus_c'], ['Stimulus_i']]}, {'lpfc': {'sub1': chans}},
         {'lpfc': {'sub1': chans[:3]}}, subs, str(tmp_path))
-    out = (tmp_path / 'window_mean_groups' / 'congruency_0to0.19s_2bts_0perm_seed0_unmatched'
+    out = (tmp_path / 'window_mean_groups' / 'congruency_0to0.19s_2bts_0perm_seed0_unmatched_univariate'
            / 'c_vs_i' / 'lpfc')
     params = json.loads((out / 'params.json').read_text())
     assert params['group_sizes'] == {'sig': 3, 'nonsig': 2, 'all': 5, 'univariate': 3}
@@ -240,7 +240,7 @@ def test_dcc_run_takes_a_held_out_univariate_set_and_decodes_the_other_trials(tm
         args, ['lpfc'], ['Stimulus_c', 'Stimulus_i'],
         {'c_vs_i': [['Stimulus_c'], ['Stimulus_i']]}, {'lpfc': {'sub1': chans}},
         {'lpfc': {'sub1': chans[:3]}}, subs, str(tmp_path))
-    out = (tmp_path / 'window_mean_groups' / 'congruency_0to0.19s_1bts_0perm_seed0_unmatched'
+    out = (tmp_path / 'window_mean_groups' / 'congruency_0to0.19s_1bts_0perm_seed0_unmatched_univariate'
            / 'c_vs_i' / 'lpfc')
     params = json.loads((out / 'params.json').read_text())
     assert params['group_sizes']['univariate'] == 3

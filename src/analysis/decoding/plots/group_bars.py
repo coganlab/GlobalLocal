@@ -40,7 +40,9 @@ def plot_group_accuracy_bars(result, out_stem, title=None, base_fontsize=9.0):
             ax.bar(i, r.mean, width=0.6, color=ELECTRODE_SET_COLORS.get(r.group, _BAR),
                    alpha=0.85, zorder=2)
             ax.plot([i, i], [r.lo, r.hi], color=_INK, lw=0.8, zorder=3)
-            # dark, so it shows on the yellow bar as well as the grey and olive
+            # ink on a white underlay, so it shows on the dark green (sig) bar as
+            # well as the light green and grey ones (2026-11-30 colours)
+            ax.plot([i - 0.3, i + 0.3], [r.chance] * 2, color='white', lw=2.2, zorder=4)
             ax.plot([i - 0.3, i + 0.3], [r.chance] * 2, color=_INK, lw=1.0, ls='--', zorder=4)
             boots = acc[acc['group'] == r.group].groupby('bootstrap')['accuracy'].mean()
             jitter = np.linspace(-0.12, 0.12, len(boots)) if len(boots) > 1 else [0.0]

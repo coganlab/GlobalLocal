@@ -8,6 +8,7 @@
 # Usage:
 #   bash submit_coding_axes_dcc.sh                         # real data
 #   REMOVE_MEAN=1 bash submit_coding_axes_dcc.sh           # overall-activity control (§3.3)
+#   REGRESS_RESPONSIVENESS=1 bash submit_coding_axes_dcc.sh  # gain control: responsiveness regressed out of the axes
 #   ROIS=occ bash submit_coding_axes_dcc.sh                # region control (§3.3)
 #   EFFECT=interaction bash submit_coding_axes_all.sh      # the same on LWPC / LWPS scores
 #   RT_CONTROL=match bash submit_coding_axes_dcc.sh        # RT control (§3.3): adjust | match | random
@@ -39,6 +40,7 @@ STEP_SIZE=${STEP_SIZE:-16}
 
 EFFECT=${EFFECT:-main}                        # main | interaction (LWPC, LWPS)
 REMOVE_MEAN=${REMOVE_MEAN:-0}                 # 1 = A4's remove_mean control
+REGRESS_RESPONSIVENESS=${REGRESS_RESPONSIVENESS:-0}  # 1 = responsiveness regressed out of the axes (gain control)
 RT_CONTROL=${RT_CONTROL:-adjust}                # none | adjust | match | random
 RT_MATCH_BINS=${RT_MATCH_BINS:-10}            # quantile RT bins (match / random)
 ELECTRODES=${ELECTRODES:-all}                 # 'all' or 'sig'
@@ -48,11 +50,11 @@ export ROIS=${ROIS:-lpfc_no_insula}
 
 N_SPLITS=${N_SPLITS:-200}                     # split halves, real labels
 N_PERM=${N_PERM:-1000}                        # shuffles per factor
-N_NULL_SPLITS=${N_NULL_SPLITS:-20}            # split halves per shuffle
+N_NULL_SPLITS=${N_NULL_SPLITS:-$N_SPLITS}     # split halves per shuffle; as many as the real labels
 N_BOOT=${N_BOOT:-2000}                        # bootstrap resamples
 BOOT_UNIT=${BOOT_UNIT:-electrode}             # electrode (within participant; main text) | participant (reviewer version)
 N_BLOCK_PERM=${N_BLOCK_PERM:-0}               # shuffled-blocks null of the §6 contrasts; 0 = off
-N_BLOCK_NULL_SPLITS=${N_BLOCK_NULL_SPLITS:-20}  # split halves per block shuffle
+N_BLOCK_NULL_SPLITS=${N_BLOCK_NULL_SPLITS:-$N_SPLITS}  # split halves per block shuffle; as many as the real labels
 ALPHA=${ALPHA:-0.05}
 SEED=${SEED:-0}
 
@@ -62,7 +64,7 @@ K_MAX=${K_MAX:-3}                             # subspace dimensions compared / t
 export TRAJ_AXES=${TRAJ_AXES:-0.0:1.5,0.1:0.5,0.6:1.4}
 mkdir -p out
 
-echo "Submitting coding axes (effect=$EFFECT, source=$DATA_SOURCE, windows=[$WINDOWS_TMIN,$WINDOWS_TMAX]s w$WINDOW_SIZE s$STEP_SIZE, remove_mean=$REMOVE_MEAN, rt_control=$RT_CONTROL, rois=$ROIS, splits=$N_SPLITS, perm=${N_PERM}x$N_NULL_SPLITS, boot=${N_BOOT}x$BOOT_UNIT, seed=$SEED, k_max=$K_MAX, traj_axes=$TRAJ_AXES)"
+echo "Submitting coding axes (effect=$EFFECT, source=$DATA_SOURCE, windows=[$WINDOWS_TMIN,$WINDOWS_TMAX]s w$WINDOW_SIZE s$STEP_SIZE, remove_mean=$REMOVE_MEAN, regress_responsiveness=$REGRESS_RESPONSIVENESS, rt_control=$RT_CONTROL, rois=$ROIS, splits=$N_SPLITS, perm=${N_PERM}x$N_NULL_SPLITS, boot=${N_BOOT}x$BOOT_UNIT, seed=$SEED, k_max=$K_MAX, traj_axes=$TRAJ_AXES)"
 sbatch --job-name="coding_axes_${DATA_SOURCE}" \
-    --export=ALL,EFFECT="$EFFECT",EPOCHS_ROOT_FILE="$EPOCHS_ROOT_FILE",DATA_SOURCE="$DATA_SOURCE",WINDOWS_TMIN="$WINDOWS_TMIN",WINDOWS_TMAX="$WINDOWS_TMAX",WINDOW_SIZE="$WINDOW_SIZE",STEP_SIZE="$STEP_SIZE",REMOVE_MEAN="$REMOVE_MEAN",RT_CONTROL="$RT_CONTROL",RT_MATCH_BINS="$RT_MATCH_BINS",ELECTRODES="$ELECTRODES",N_SPLITS="$N_SPLITS",N_PERM="$N_PERM",N_NULL_SPLITS="$N_NULL_SPLITS",N_BOOT="$N_BOOT",BOOT_UNIT="$BOOT_UNIT",N_BLOCK_PERM="$N_BLOCK_PERM",N_BLOCK_NULL_SPLITS="$N_BLOCK_NULL_SPLITS",ALPHA="$ALPHA",SEED="$SEED",K_MAX="$K_MAX" \
+    --export=ALL,EFFECT="$EFFECT",EPOCHS_ROOT_FILE="$EPOCHS_ROOT_FILE",DATA_SOURCE="$DATA_SOURCE",WINDOWS_TMIN="$WINDOWS_TMIN",WINDOWS_TMAX="$WINDOWS_TMAX",WINDOW_SIZE="$WINDOW_SIZE",STEP_SIZE="$STEP_SIZE",REMOVE_MEAN="$REMOVE_MEAN",REGRESS_RESPONSIVENESS="$REGRESS_RESPONSIVENESS",RT_CONTROL="$RT_CONTROL",RT_MATCH_BINS="$RT_MATCH_BINS",ELECTRODES="$ELECTRODES",N_SPLITS="$N_SPLITS",N_PERM="$N_PERM",N_NULL_SPLITS="$N_NULL_SPLITS",N_BOOT="$N_BOOT",BOOT_UNIT="$BOOT_UNIT",N_BLOCK_PERM="$N_BLOCK_PERM",N_BLOCK_NULL_SPLITS="$N_BLOCK_NULL_SPLITS",ALPHA="$ALPHA",SEED="$SEED",K_MAX="$K_MAX" \
     sbatch_coding_axes_dcc.sh

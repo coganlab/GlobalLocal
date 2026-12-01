@@ -74,8 +74,17 @@ submit env ELECTRODES=sig ROIS="$LPFC" bash submit_block_permutation_dcc.sh
 
 echo "=== F5 a-c segregation scores, then anatomy"
 cd "$DCC/stats"
-seg_env=(env ROIS="$LPFC" MAIN_EFFECTS=1 RT_ADJUST_HG=0 SHARED_SPLIT=0 EFFECT_MEASURE=cohens_d N_SPLITS=200)
-submit "${seg_env[@]}" SCATTER_ONLY=0 bash submit_stability_flexibility_segregation_dcc.sh
+# ELECTRODES=all: the launcher's own default is sig; the task-responsive runs
+# further down override it.
+seg_env=(env ROIS="$LPFC" ELECTRODES=all MAIN_EFFECTS=1 RT_ADJUST_HG=0 SHARED_SPLIT=0 EFFECT_MEASURE=cohens_d N_SPLITS=200)
+# SHARED_SPLIT=1: one trial split per participant, shared by all its electrodes,
+# so the overlap test's cross-electrode statistics (within-participant centring,
+# the permutation null, reliabilities) never mix halves that share trials
+# (decided 2026-11-29). Its folder ends in _shared_split, which the anatomy job
+# reads. The scatter-only runs below ignore SHARED_SPLIT, and the
+# task-responsive runs' labels do not depend on the split, so they keep 0 and
+# their folders (which other scripts read by name) stay the same.
+submit "${seg_env[@]}" SHARED_SPLIT=1 SCATTER_ONLY=0 bash submit_stability_flexibility_segregation_dcc.sh
 seg_ids=$LAST_IDS
 # The two long tables with trial ids that the §19 follow-ups read.
 submit "${seg_env[@]}" SCATTER_ONLY=1 SCATTER_N_SPLITS=0 bash submit_stability_flexibility_segregation_dcc.sh
@@ -96,13 +105,15 @@ submit "${seg_env[@]}" ELECTRODES=sig CONTRAST_MODE=condition MAIN_EFFECTS=0 SCA
 echo "=== F5 d-e coding axes and the S5 controls"
 cd "$DCC/subspace"
 coding_axes() {
-    submit env ROIS="$LPFC" ELECTRODES=all EFFECT=main REMOVE_MEAN=0 RT_CONTROL=none SEED=0 \
-        "$@" bash submit_coding_axes_dcc.sh
+    submit env ROIS="$LPFC" ELECTRODES=all EFFECT=main REMOVE_MEAN=0 REGRESS_RESPONSIVENESS=0 \
+        RT_CONTROL=none SEED=0 "$@" bash submit_coding_axes_dcc.sh
 }
-# The paper run (docs/coding_axes.md §5): as many null splits as real ones and
-# the shuffled-blocks null of the block contrasts (F5e).
-coding_axes N_NULL_SPLITS=200 N_BLOCK_PERM=1000 N_BLOCK_NULL_SPLITS=200
+# The paper run (docs/coding_axes.md §5), with the shuffled-blocks null of the
+# block contrasts (F5e). Every run's nulls use as many splits as its real
+# labels (the launcher's default since 2026-11-29), controls included.
+coding_axes N_BLOCK_PERM=1000
 coding_axes REMOVE_MEAN=1
+coding_axes REGRESS_RESPONSIVENESS=1                 # gain control (added 2026-11-28)
 coding_axes RT_CONTROL=adjust
 for seed in 0 1 2 3 4; do
     coding_axes RT_CONTROL=match SEED=$seed

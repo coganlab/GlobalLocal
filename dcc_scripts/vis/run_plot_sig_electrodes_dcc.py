@@ -82,7 +82,10 @@ SUBJECTS_DIR = os.environ.get("ECOG_RECON_DIR") or None
 
 # Save figures to dcc_scripts/vis/figs, or figs_subjects-<set> for a set other
 # than the default, so the sets never overwrite each other.
-SAVE_DIR = os.path.join(project_root, "dcc_scripts", "vis", "figs" + SUBJECT_SET_SUFFIX)
+# BRAIN_SAVE_DIR in the environment writes elsewhere (e.g. a dated folder, so
+# a re-render does not replace the figures already in use).
+SAVE_DIR = (os.environ.get("BRAIN_SAVE_DIR")
+            or os.path.join(project_root, "dcc_scripts", "vis", "figs" + SUBJECT_SET_SUFFIX))
 
 # ---- Brain plotting style --------------------------------------------------
 HEMI = "split"             # both | lh | rh | split

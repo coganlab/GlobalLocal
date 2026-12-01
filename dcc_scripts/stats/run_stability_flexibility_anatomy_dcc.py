@@ -233,14 +233,16 @@ _tag = EPOCHS_ROOT_FILE if EPOCHS_ROOT_FILE else (
     else f'synthetic_enr{SYNTHETIC_ENRICHMENT}')
 _scope = ROI_FILTER if isinstance(ROI_FILTER, str) else (
     '-'.join(ROI_FILTER) if ROI_FILTER else 'wholebrain')
-# Scores from an RT-adjusted segregation run (RT_ADJUST_HG=1) get their own
-# folder, so they never overwrite the unadjusted anatomy.
-_rt_tag = ('_rt_adjusted' if SCORES_CSV and
-           '_rt_adjusted' in os.path.basename(os.path.dirname(SCORES_CSV)) else '')
+# Scores from an RT-adjusted (RT_ADJUST_HG=1) or shared-split (SHARED_SPLIT=1)
+# segregation run get their own folder, so they never overwrite the anatomy of
+# the unadjusted or per-electrode-split run. The tags follow the segregation
+# folder's own order.
+_seg_dir = os.path.basename(os.path.dirname(SCORES_CSV)) if SCORES_CSV else ''
+_seg_tags = ''.join(t for t in ('_rt_adjusted', '_shared_split') if t in _seg_dir)
 SAVE_DIR = os.path.join(
     current_script_dir, 'results', _tag,
     f'anatomy_{LABEL_SOURCE}_{_scope}_window_{WINDOW_TMIN}to{WINDOW_TMAX}s_{ELECTRODES}'
-    f'{_rt_tag}{SUBJECT_SET_SUFFIX}')
+    f'{_seg_tags}{SUBJECT_SET_SUFFIX}')
 
 
 def run_analysis():

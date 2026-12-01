@@ -48,10 +48,17 @@ CROSS, CEILING = '#CC79A7', '#009E73'
 # Line style per condition level, as the power traces
 # (src/analysis/config/plotting_parameters.py): i and s dashed, c and r solid.
 LEVEL_LS = {'i': '--', 'c': '-', 's': '--', 'r': '-'}
-# Trajectory cells: shade = congruency (incongruent ink, congruent grey),
-# line style = switch type (LEVEL_LS: switch dashed, repeat solid).
-CELL_STYLE = {'incongruent-switch': (INK, LEVEL_LS['s']), 'incongruent-repeat': (INK, LEVEL_LS['r']),
-              'congruent-switch': (GREY, LEVEL_LS['s']), 'congruent-repeat': (GREY, LEVEL_LS['r'])}
+# Trajectory cells: hue = congruency (incongruent red, congruent teal),
+# line style = switch type (LEVEL_LS: switch dashed, repeat solid). Black /
+# grey until 2026-11-30, when reviewers asked for colour in Figure 4. Red and
+# teal stay clear of the proportion blocks (orange / blue, Figure 5) and of
+# cross / ceiling (reddish purple / bluish green) in the cosine panel beside
+# them; not chosen for colour-blind safety (the dashes carry switch type).
+INCONGRUENT, CONGRUENT = '#D62728', '#1B9E9E'
+CELL_STYLE = {'incongruent-switch': (INCONGRUENT, LEVEL_LS['s']),
+              'incongruent-repeat': (INCONGRUENT, LEVEL_LS['r']),
+              'congruent-switch': (CONGRUENT, LEVEL_LS['s']),
+              'congruent-repeat': (CONGRUENT, LEVEL_LS['r'])}
 # Proportion blocks: the paper's shared palette (Wong 2011;
 # plotting_parameters.PROPORTION_COLORS, also used by the behavioural, power-
 # trace and decoding figures), light 25 %, dark 75 %. Change colours there.
@@ -517,7 +524,9 @@ def _change_bars(ax, cons, own, other):
             mask = (d['cluster'] == sign).to_numpy()
             if not mask.any():
                 continue
-            y = 1.05 + 0.08 * row
+            # just above the axes (2026-11-30: was 1.05 + 0.08 * row, which
+            # left the bar floating well above the panel)
+            y = 1.015 + 0.06 * row
             for start, end in true_runs(mask):
                 ax.hlines(y, d['window_center'].iloc[start] - half,
                           d['window_center'].iloc[end] + half, color=color, lw=2,

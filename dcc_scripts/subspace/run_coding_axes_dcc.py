@@ -5,7 +5,8 @@ Entrypoint for the coding-axes analysis (docs/analysis_plans.md, subspace plan
 trajectories and the block-split separations). Sets the parameters and calls coding_axes_dcc.main(). Wrapped by
 sbatch_coding_axes_dcc.sh; the per-run choices come from submit_coding_axes_dcc.sh
 as environment variables (EPOCHS_ROOT_FILE, DATA_SOURCE, WINDOWS_TMIN,
-WINDOWS_TMAX, WINDOW_SIZE, STEP_SIZE, REMOVE_MEAN, RT_CONTROL, RT_MATCH_BINS,
+WINDOWS_TMAX, WINDOW_SIZE, STEP_SIZE, REMOVE_MEAN, REGRESS_RESPONSIVENESS,
+RT_CONTROL, RT_MATCH_BINS,
 ELECTRODES, ROIS, N_SPLITS,
 N_PERM, N_NULL_SPLITS, N_BOOT, N_BLOCK_PERM, N_BLOCK_NULL_SPLITS, ALPHA, SEED, K_MAX,
 TRAJ_AXES, EFFECT).
@@ -77,6 +78,13 @@ STEP_SIZE = int(os.environ.get('STEP_SIZE', '16'))         # samples between sta
 # control the plan says to run first, §3.3).
 REMOVE_MEAN = _flag('REMOVE_MEAN')
 
+# REGRESS_RESPONSIVENESS=1: the gain control. Regress each electrode's
+# responsiveness (mean |HG|, the anatomy's covariate) out of every coding axis,
+# within participant, before the cosines and the subspace test, on the real
+# labels and every shuffle alike (`coding_axes.regress_out`). The trajectory and
+# block steps are skipped (they build their own axes).
+REGRESS_RESPONSIVENESS = _flag('REGRESS_RESPONSIVENESS')
+
 # RT_CONTROL (§3.3), applied to the trials before scoring:
 #   none   -- no control [default]
 #   adjust -- regress each electrode's pooled within-cell HG~RT slope out of
@@ -109,7 +117,9 @@ ROIS_DICT = select_rois(ROIS)
 # --- splits, null, bootstrap ---
 N_SPLITS = int(os.environ.get('N_SPLITS', '200'))           # split halves, real labels
 N_PERM = int(os.environ.get('N_PERM', '1000'))              # shuffles per factor
-N_NULL_SPLITS = int(os.environ.get('N_NULL_SPLITS', '20'))  # split halves per shuffle
+# Split halves per shuffle. Defaults to N_SPLITS so each null draw averages as
+# many splits as the real statistic; fewer would widen the null (decided 2026-11-29).
+N_NULL_SPLITS = int(os.environ.get('N_NULL_SPLITS') or N_SPLITS)
 N_BOOT = int(os.environ.get('N_BOOT', '2000'))              # bootstrap resamples
 # BOOT_UNIT: what the bootstrap resamples. 'electrode' (default): electrodes
 # within participant, the paper's main-text unit, as for the power traces and
@@ -120,9 +130,10 @@ N_BOOT = int(os.environ.get('N_BOOT', '2000'))              # bootstrap resample
 BOOT_UNIT = os.environ.get('BOOT_UNIT', 'electrode').strip().lower()
 # The shuffled-blocks null of the §6 block contrasts and proportion changes
 # (`coding_trajectories.block_null`): N_BLOCK_PERM draws of N_BLOCK_NULL_SPLITS
-# halves each; 0 skips it (each draw rescores the trajectory sums).
+# halves each (default N_SPLITS, as for N_NULL_SPLITS); 0 skips it (each draw
+# rescores the trajectory sums).
 N_BLOCK_PERM = int(os.environ.get('N_BLOCK_PERM', '0'))
-N_BLOCK_NULL_SPLITS = int(os.environ.get('N_BLOCK_NULL_SPLITS', '20'))
+N_BLOCK_NULL_SPLITS = int(os.environ.get('N_BLOCK_NULL_SPLITS') or N_SPLITS)
 ALPHA = float(os.environ.get('ALPHA', '0.05'))
 SEED = int(os.environ.get('SEED', '0'))                     # every other seed derives from it
 
@@ -148,6 +159,7 @@ SAVE_DIR = os.path.join(current_script_dir, 'results', _tag, 'coding_axes',
                         f'_splits{N_SPLITS}_perm{N_PERM}x{N_NULL_SPLITS}_seed{SEED}'
                         + ('' if EFFECT == 'main' else f'_{EFFECT}')
                         + ('_remove_mean' if REMOVE_MEAN else '')
+                        + ('_resp_regressed' if REGRESS_RESPONSIVENESS else '')
                         + {'none': '', 'adjust': '_rt_adjust'}.get(
                             RT_CONTROL, f'_rt_{RT_CONTROL}{RT_MATCH_BINS}')
                         # named unless it is the original 500 x 20, so earlier
@@ -177,6 +189,7 @@ def run_analysis():
         window_size=WINDOW_SIZE,
         step_size=STEP_SIZE,
         remove_mean=REMOVE_MEAN,
+        regress_responsiveness=REGRESS_RESPONSIVENESS,
         rt_control=RT_CONTROL,
         rt_match_bins=RT_MATCH_BINS,
         electrodes=ELECTRODES,
@@ -205,6 +218,7 @@ def run_analysis():
     print(f"Windows:          {WINDOW_SIZE} samples every {STEP_SIZE} over [{WINDOWS_TMIN}, {WINDOWS_TMAX}] s")
     print(f"Effect:           {EFFECT}")
     print(f"Remove mean:      {REMOVE_MEAN}")
+    print(f"Regress resp.:    {REGRESS_RESPONSIVENESS}")
     print(f"RT control:       {RT_CONTROL}" + (f" ({RT_MATCH_BINS} bins)" if RT_CONTROL in ('match', 'random') else ""))
     print(f"Electrodes:       {ELECTRODES} | ROIs: {list(ROIS_DICT.keys()) if ROIS_DICT else 'all'}")
     print(f"n_splits:         {N_SPLITS} | null: {N_PERM} x {N_NULL_SPLITS} splits per factor")

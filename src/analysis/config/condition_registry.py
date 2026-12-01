@@ -944,6 +944,13 @@ CONDITION_REGISTRY = {
             'i_vs_c_at_sw75': '75% S',
         },
     },
+    # As LWPS's: switch-proportion block shuffled among trials that share the
+    # other three design factors (added 2026-11-30 so the cross-effect panels
+    # use the same test as the LWPC / LWPS panels).
+    'block_permutation': {
+        'column': 'switch_proportion',
+        'strata': ['congruency', 'task_sequence', 'incongruent_proportion'],
+    },
 },
 
 # =========================================================================
@@ -1021,6 +1028,44 @@ CONDITION_REGISTRY = {
             's_vs_r_at_inc25': '25% I',
             's_vs_r_at_inc75': '75% I',
         },
+    },
+    # As LWPC's: incongruent-proportion block shuffled among trials that share
+    # the other three design factors (added 2026-11-30, see above).
+    'block_permutation': {
+        'column': 'incongruent_proportion',
+        'strata': ['task_sequence', 'congruency', 'switch_proportion'],
+    },
+},
+
+# =========================================================================
+# Block-balanced main effects (added 2026-11-30, Fig 3 main-effect decoding):
+#   i vs c (or s vs r) over all four blocks, true vs shuffle. Each class is
+#   the four block cells and balance_strata subsamples them to one size, so
+#   every block weighs the same in both classes: a block difference cannot
+#   leak into the main effect (it can in stimulus_congruency_conditions /
+#   stimulus_switch_type_conditions, whose i trials come mostly from 75 % I
+#   blocks). The decoding analogue of paper_panels.py's equal-weight
+#   main-effect power traces.
+# =========================================================================
+'stimulus_congruency_block_balanced_conditions': {
+    'conditions_obj': experiment_conditions.stimulus_congruency_by_block_conditions,
+    'balance_strata': True,
+    'comparisons': {
+        'i_vs_c': [
+            ['Stimulus_i_MI_MR', 'Stimulus_i_MI_MS', 'Stimulus_i_MC_MR', 'Stimulus_i_MC_MS'],
+            ['Stimulus_c_MI_MR', 'Stimulus_c_MI_MS', 'Stimulus_c_MC_MR', 'Stimulus_c_MC_MS'],
+        ],
+    },
+},
+
+'stimulus_switch_type_block_balanced_conditions': {
+    'conditions_obj': experiment_conditions.stimulus_switch_type_by_block_conditions,
+    'balance_strata': True,
+    'comparisons': {
+        's_vs_r': [
+            ['Stimulus_s_MI_MR', 'Stimulus_s_MI_MS', 'Stimulus_s_MC_MR', 'Stimulus_s_MC_MS'],
+            ['Stimulus_r_MI_MR', 'Stimulus_r_MI_MS', 'Stimulus_r_MC_MR', 'Stimulus_r_MC_MS'],
+        ],
     },
 },
 # =========================================================================

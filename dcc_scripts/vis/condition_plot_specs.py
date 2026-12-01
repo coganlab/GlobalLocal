@@ -120,9 +120,10 @@ def power_trace_set(anova_run_dir, color, include_effects=(), exclude_effects=()
 
 
 def anova_label_set(labels_csv, effect, color, correction="flags", alpha=0.05,
-                    roi=None):
-    """Electrode set selected from an A1 ``anova_labels.csv`` table."""
-    return {
+                    roi=None, label=None):
+    """Electrode set selected from an A1 ``anova_labels.csv`` table.
+    ``label`` is the legend text (default: the set's registry name)."""
+    cfg = {
         "anova_labels_csv": labels_csv,
         "anova_label_effect": effect,
         "anova_label_correction": correction,
@@ -130,6 +131,9 @@ def anova_label_set(labels_csv, effect, color, correction="flags", alpha=0.05,
         "anova_label_roi": roi,
         "color": color,
     }
+    if label is not None:
+        cfg["label"] = label
+    return cfg
 
 
 # ===========================================================================
@@ -203,16 +207,22 @@ ANOVA_LABELS_CSV = os.environ.get("ANOVA_LABELS_CSV", "")
 # 'fdr_bh' at q < .05.
 ANOVA_LABELS_CORRECTION = os.environ.get("ANOVA_LABELS_CORRECTION", "flags")
 
-LPFC_ROIS = {"lpfc": rois_dict["lpfc"]}
+# The lPFC definition the LPFC sets are cut to (src/analysis/config/rois.py).
+# The paper's analyses use lpfc_no_insula since 2026-11-18; until 2026-11-30
+# this was fixed to "lpfc" (with the insular sulci). LPFC_ROI in the
+# environment picks another.
+LPFC_ROI = os.environ.get("LPFC_ROI", "lpfc_no_insula")
+LPFC_ROIS = {LPFC_ROI: rois_dict[LPFC_ROI]}
 
 ELECTRODE_PLOT_SETS = OrderedDict([
     ("all_lpfc", all_chans(ANOVA_EPOCHS_ROOT, color=(0.0, 0.7, 0.0))),
     ("task_relevant_lpfc", sig_chans(
         ANOVA_EPOCHS_ROOT, color=(1.0, 1.0, 0.0))),
-    # Fig 2 coverage. Hue = region (neutral whole brain, yellow LPFC: the
+    # Fig 2 coverage. Hue = region (neutral whole brain, green LPFC: the
     # shared ELECTRODE_SET_COLORS, also used by the electrode-group decoding
-    # figures). LPFC: bright yellow = task significant, dark olive = all
-    # analyzed; whole brain: black = task significant, grey = all analyzed.
+    # figures). LPFC: dark green = task significant, light green = all
+    # analyzed (yellow / olive before 2026-11-30); whole brain: black = task
+    # significant, grey = all analyzed.
     # Each sets its own ROI, so they can share a figure with any ROI.
     # 'label' is the legend text.
     ("all_recon_elecs", {"all_recon": True, "color": (0.5, 0.5, 0.5),
@@ -248,31 +258,31 @@ ELECTRODE_PLOT_SETS = OrderedDict([
     # both_labels (S and F) fits either.
     ("congruency_labels", anova_label_set(
         ANOVA_LABELS_CSV, "congruency", color=(1.0, 0.0, 0.0),
-        correction=ANOVA_LABELS_CORRECTION)),
+        correction=ANOVA_LABELS_CORRECTION, label="Congruency effect")),
     ("switch_type_labels", anova_label_set(
         ANOVA_LABELS_CSV, "switch_type", color=(0.0, 0.0, 1.0),
-        correction=ANOVA_LABELS_CORRECTION)),
+        correction=ANOVA_LABELS_CORRECTION, label="Task-sequence effect")),
     ("congruency_only_labels", anova_label_set(
         ANOVA_LABELS_CSV, "congruency_only", color=(1.0, 0.0, 0.0),
-        correction=ANOVA_LABELS_CORRECTION)),
+        correction=ANOVA_LABELS_CORRECTION, label="Congruency effect only")),
     ("switch_type_only_labels", anova_label_set(
         ANOVA_LABELS_CSV, "switch_type_only", color=(0.0, 0.0, 1.0),
-        correction=ANOVA_LABELS_CORRECTION)),
+        correction=ANOVA_LABELS_CORRECTION, label="Task-sequence effect only")),
     ("both_labels", anova_label_set(
         ANOVA_LABELS_CSV, "both", color=(0.0, 0.0, 0.0),
-        correction=ANOVA_LABELS_CORRECTION)),
+        correction=ANOVA_LABELS_CORRECTION, label="Both effects")),
     ("lwpc_labels", anova_label_set(
         ANOVA_LABELS_CSV, "lwpc", color=(1.0, 0.0, 0.0),
-        correction=ANOVA_LABELS_CORRECTION)),
+        correction=ANOVA_LABELS_CORRECTION, label="LWPC")),
     ("lwps_labels", anova_label_set(
         ANOVA_LABELS_CSV, "lwps", color=(0.0, 0.0, 1.0),
-        correction=ANOVA_LABELS_CORRECTION)),
+        correction=ANOVA_LABELS_CORRECTION, label="LWPS")),
     ("lwpc_only_labels", anova_label_set(
         ANOVA_LABELS_CSV, "lwpc_only", color=(1.0, 0.0, 0.0),
-        correction=ANOVA_LABELS_CORRECTION)),
+        correction=ANOVA_LABELS_CORRECTION, label="LWPC only")),
     ("lwps_only_labels", anova_label_set(
         ANOVA_LABELS_CSV, "lwps_only", color=(0.0, 0.0, 1.0),
-        correction=ANOVA_LABELS_CORRECTION)),
+        correction=ANOVA_LABELS_CORRECTION, label="LWPS only")),
 ])
 
 PLOT_CONDITION_SETS = {

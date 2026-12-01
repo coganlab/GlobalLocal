@@ -75,7 +75,13 @@ SUBJECT_SET_SUFFIX=$(cd ../.. && python -c "from src.analysis.config.subjects im
 # anatomy job then writes to its own _rt_adjusted folder.
 RT_ADJUST_HG=${RT_ADJUST_HG:-0}
 RT_TAG=$([ "$RT_ADJUST_HG" = 1 ] && echo _rt_adjusted)
-SEG_RUN="/hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/${EPOCHS_ROOT_FILE}/segregation_results/window_0.0to1.5s_${ELECTRODES}_${ROI}_proportion_cohens_d_fdr_bh_main_effects${RT_TAG}${SUBJECT_SET_SUFFIX}"
+# SHARED_SPLIT=1 (default) reads the segregation run with one trial split per
+# participant (folder ends in _shared_split; decided 2026-11-29); 0 reads the
+# archived per-electrode-split run. The anatomy job then writes to its own
+# _shared_split folder, so the two never overwrite each other.
+SHARED_SPLIT=${SHARED_SPLIT:-1}
+SPLIT_TAG=$([ "$SHARED_SPLIT" = 1 ] && echo _shared_split)
+SEG_RUN="/hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/${EPOCHS_ROOT_FILE}/segregation_results/window_0.0to1.5s_${ELECTRODES}_${ROI}_proportion_cohens_d_fdr_bh_main_effects${RT_TAG}${SPLIT_TAG}${SUBJECT_SET_SUFFIX}"
 
 ARM=${ARM:-continuous}
 SCORES_CSV=${SCORES_CSV:-"$SEG_RUN/electrodes.csv"}

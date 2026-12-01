@@ -20,6 +20,9 @@ Writes to `args.save_dir`:
                             the marked windows
     coding_axis_cosines.png the §3.2 figure
     run_config.json         every parameter and seed that produced the above
+    responsiveness.csv      with the gain control (`regress_responsiveness`): each
+                            electrode's mean |HG|, regressed out of every axis
+                            (`coding_axes.regress_out`); steps 5-7 are skipped
     rt_*.csv                with an RT control: the HG-on-RT slopes ('adjust'), or
                             the per-participant RT differences before and after
                             and their summary ('match', 'random')
@@ -166,6 +169,8 @@ def run_label(config):
     parts = ['+'.join(rois) if isinstance(rois, list) else str(rois)]
     if config.get('remove_mean'):
         parts.append('remove_mean')
+    if config.get('regress_responsiveness'):
+        parts.append('responsiveness regressed')
     if config.get('rt_control', 'none') != 'none':
         parts.append(_RT_NAMES[config['rt_control']])
     return ', '.join(parts)
@@ -364,6 +369,19 @@ def main(args):
                                         args.window_size, args.step_size)
     axis_hg = ct.axis_window_means(df['hg'].to_numpy(), times, args.traj_axes)
     axis_labels = [f'{tmin}-{tmax}s' for tmin, tmax in args.traj_axes]
+    # The gain control: each electrode's responsiveness, mean |HG| over all of
+    # its trials and samples in the analysis span (the anatomy's covariate,
+    # `sfs.add_responsiveness`), regressed out of the real axes and of every
+    # null draw alike (`ca.regress_out`).
+    regress_resp = getattr(args, 'regress_responsiveness', False)
+    responsiveness = None
+    if regress_resp:
+        responsiveness = sfs.add_responsiveness(
+            pd.DataFrame({'electrode': df['electrode'].unique()}), df).set_index('electrode')['resp']
+
+    def control(per_split):
+        return per_split if responsiveness is None else ca.regress_out(per_split, responsiveness)
+
     labels = df.drop(columns='hg')
     del df
     print(f"{len(grid)} windows of {args.window_size} samples every {args.step_size}")
@@ -375,6 +393,9 @@ def main(args):
                  trajectory_bootstrap=args.seed + 6, block_bootstrap=args.seed + 7,
                  proportion_bootstrap=args.seed + 8, block_null=args.seed + 9)
     os.makedirs(args.save_dir, exist_ok=True)
+    if responsiveness is not None:
+        responsiveness.rename('responsiveness').to_csv(
+            os.path.join(args.save_dir, 'responsiveness.csv'))
 
     # 0. the RT control (§3.3), before anything is scored, so the real axes, every
     #    null draw and the trajectories see the same trials and HG.
@@ -397,10 +418,11 @@ def main(args):
 
     # 1. the coding axes (§3.1) -- proportion blocks weighted equally (W_MAIN), as
     #    in the main-effect anatomy; one split per participant shared by all of its
-    #    electrodes, which the cross-electrode cosines need.
-    per = sfs.main_effect_mean_diffs(labels, hg_windows, n_splits=args.n_splits,
-                                     seed=seeds['halves'], remove_mean=args.remove_mean,
-                                     effect=effect)
+    #    electrodes, which the cross-electrode cosines need. With the gain
+    #    control, these (and per_split_windows.csv) are the residual axes.
+    per = control(sfs.main_effect_mean_diffs(labels, hg_windows, n_splits=args.n_splits,
+                                             seed=seeds['halves'], remove_mean=args.remove_mean,
+                                             effect=effect))
     per = per.merge(grid, on='window')
     per.to_csv(os.path.join(args.save_dir, 'per_split_windows.csv'), index=False)
 
@@ -414,6 +436,7 @@ def main(args):
         for per_null in ca.null_draws(
                 labels, hg_windows, factor, n_perm=args.n_perm, n_splits=args.n_null_splits,
                 seed=seeds[f'null_{factor}'], remove_mean=args.remove_mean, effect=effect):
+            per_null = control(per_null)
             cross.append(ca.cross_cosine(per_null))
             records.append(cs.subspace_null_stats(per_null, factor, k_max=args.k_max))
         null[factor] = np.array(cross)
@@ -448,8 +471,10 @@ def main(args):
                        names=VARIABLE_NAMES[effect])
 
     # 5-7. trajectories, block separations, proportion trajectories: built on the
-    #      main-effect axes, so skipped when scoring the interactions
-    if effect == 'main':
+    #      main-effect axes, so skipped when scoring the interactions. Skipped
+    #      under the gain control too: they rebuild their own axes from the
+    #      trials and would repeat the uncontrolled run.
+    if effect == 'main' and not regress_resp:
         main_effect_extras(args, labels, hg_windows, axis_hg, axis_labels, grid, seeds,
                            time_label)
 
@@ -463,6 +488,7 @@ def main(args):
         window_size=args.window_size, step_size=args.step_size,
         effect_measure='mean_diff', contrast_mode='proportion', effect=effect,
         shared_split=True, remove_mean=args.remove_mean,
+        regress_responsiveness=bool(regress_resp),
         rt_control=args.rt_control, rt_match_bins=args.rt_match_bins,
         n_splits=args.n_splits, n_perm=args.n_perm, n_null_splits=args.n_null_splits,
         n_boot=args.n_boot, boot_unit=args.boot_unit, alpha=args.alpha,

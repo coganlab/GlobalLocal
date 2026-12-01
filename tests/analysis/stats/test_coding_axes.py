@@ -174,6 +174,44 @@ def test_cosine_keeps_the_uniform_part_that_pearson_removes():
     assert row['cross_pearson'] == pytest.approx(-1.0)
 
 
+def test_regress_out_removes_sharing_that_only_scales_with_responsiveness():
+    """Both effects = a gain term (slope x responsiveness, plus a participant
+    offset) + orthogonal patterns: the raw cosine is high, the residual ~0."""
+    rng = np.random.default_rng(4)
+    n = 40
+    subjects = [f'P{i // 10}' for i in range(n)]
+    offset = np.repeat(rng.normal(0, 2, 4), 10)
+    resp = pd.Series(rng.uniform(0.5, 3.0, n), index=[f'e{i}' for i in range(n)])
+    pc = rng.normal(size=n)
+    ps = rng.normal(size=n)
+    # make the patterns orthogonal to each other and to [participant, responsiveness]
+    design = np.column_stack([pd.get_dummies(subjects).to_numpy(float), resp.to_numpy()])
+    proj = design @ np.linalg.pinv(design)
+    pc = pc - proj @ pc
+    ps = ps - proj @ ps
+    ps = ps - pc * (pc @ ps) / (pc @ pc)
+    c = 2.0 * resp.to_numpy() + offset + pc
+    s = 1.5 * resp.to_numpy() + offset + ps
+    per = _per_split(c, s, subjects=subjects)
+
+    raw = ca.coding_axis_cosines(per).iloc[0]
+    res = ca.regress_out(per, resp)
+    out = ca.coding_axis_cosines(res).iloc[0]
+    assert raw['cross'] > 0.8
+    assert out['cross'] == pytest.approx(0.0, abs=1e-10)
+    assert np.allclose(res['mxA'], np.tile(pc, 3))           # the pattern is all that is left
+
+
+def test_regress_out_keeps_nan_and_zeros_a_lone_electrode():
+    per = _per_split([1.0, 2.0, 4.0, 5.0], [2.0, 1.0, 0.0, 3.0], n_splits=2,
+                     subjects=['P0', 'P0', 'P0', 'P1'])
+    per.loc[0, 'mxA'] = np.nan
+    res = ca.regress_out(per, pd.Series([1.0, 2.0, 3.0, 4.0], index=['e0', 'e1', 'e2', 'e3']))
+    assert np.isnan(res.loc[0, 'mxA']) and np.isfinite(res.loc[4, 'mxA'])   # only that cell
+    assert np.allclose(res.loc[res['electrode'] == 'e3', list(ca.AXIS_COLS)], 0.0)
+    assert res[['subject', 'electrode', 'split']].equals(per[['subject', 'electrode', 'split']])
+
+
 def test_ceiling_is_undefined_unless_both_reliabilities_are_positive():
     rng = np.random.default_rng(3)
     per = _per_split(np.zeros(30), rng.normal(size=30), noise=1.0, n_splits=5)

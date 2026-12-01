@@ -68,6 +68,10 @@ HG_BAND = (70., 150.)  # marked with dotted lines
 VLIM = (-2., 2.)       # dB; LFAI9's 0.4-0.8 s 70-150 Hz mean is ~2.5 dB, so +-2 saturates the response
 YSCALE = 'linear'
 XTICKS = (-0.5, 0, 0.5, 1.0, 1.5)  # s; the power traces' 0.5-s spacing (28-pt labels collide at 0.25 s)
+# Space (pt) between each axis label (time, frequency, colourbar power) and its
+# tick labels. 2026-12-01: matplotlib's default 4 pt set the labels against
+# the tick numbers at these font sizes (reviewer comment on Fig 2b).
+LABEL_PAD = 16
 
 # Save figures to the figs folder inside dcc_scripts/spec/figs.
 SAVE_DIR = os.path.join(project_root, "dcc_scripts", "spec", "figs")
@@ -97,7 +101,12 @@ def main():
         plot_channel_spectrogram(spec, CHANNEL, fmin=FREQ_RANGE[0],
                                  fmax=FREQ_RANGE[1], vlim=VLIM,
                                  yscale=YSCALE, band=HG_BAND, ax=ax)
-        ax.set_xlabel(style['x_label'])
+        ax.set_xlabel(style['x_label'], labelpad=LABEL_PAD)
+        ax.yaxis.labelpad = LABEL_PAD
+        # the colourbar is the figure's other axes (plot_channel_spectrogram adds it)
+        for cax in fig.axes:
+            if cax is not ax:
+                cax.yaxis.labelpad = LABEL_PAD
         ax.set_xticks(XTICKS)
         fig.tight_layout()
 

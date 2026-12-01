@@ -38,7 +38,9 @@ Windows whose ceilings' CIs include 0 carry no reliable code and are flagged.
 
 Controls (§3.3): `rt_control` adjusts or RT-matches the trials before scoring
 (with a random-subset control for the matching); `remove_mean` is an option of
-the scorer; the region control is a different electrode selection.
+the scorer; `regress_out` with each electrode's responsiveness is the gain
+control (an uncentred cosine is positive for any two effects that both scale
+with responsiveness); the region control is a different electrode selection.
 """
 
 import warnings
@@ -128,6 +130,47 @@ def coding_axis_cosines(per_split):
         cross_pearson=cross_p, congruency_ceiling_pearson=cc_p,
         switch_ceiling_pearson=cs_p, ceiling_pearson=ceiling_p,
         alignment_pearson=cross_p / ceiling_p))
+
+
+def regress_out(per_split, covariate):
+    """`per_split` with each of `AXIS_COLS` replaced by its residual on a
+    per-electrode `covariate` (a Series indexed by electrode name, e.g. the
+    responsiveness of `sfs.add_responsiveness`).
+
+    Separately for every window, split and column (variable x half): each
+    participant's electrodes are centred, effect and covariate alike, and one
+    slope is fitted across the pooled centred electrodes and removed. This takes
+    out each participant's mean effect (what `remove_mean` takes out, here at
+    the level of the effects) and the part of every effect that scales with the
+    covariate across a participant's electrodes. One pooled slope, not one per
+    participant, so participants with few electrodes are not overfitted. It is
+    the anatomy's control (`prepare_continuous`: regress on responsiveness,
+    centre within participant), with the participant means in the fit.
+
+    Apply it to the real table and to every null draw alike. A participant with
+    a single electrode is left with zeros (nothing within it to compare); NaN
+    effects stay NaN and are left out of the fit. The bootstrap then resamples
+    the residuals; the fit is not redone per draw."""
+    d = per_split if 'window' in per_split else per_split.assign(window=0)
+    r = d['electrode'].map(covariate).to_numpy(float)
+    by_subject = d.groupby(['subject', 'window', 'split'], sort=False).ngroup().to_numpy()
+    by_cell = d.groupby(['window', 'split'], sort=False).ngroup().to_numpy()
+
+    def group_sum(groups, v):                        # each row gets its group's sum
+        return np.bincount(groups, v, groups.max() + 1)[groups]
+
+    out = per_split.copy()
+    for col in AXIS_COLS:
+        y = d[col].to_numpy(float)
+        ok = np.isfinite(y) & np.isfinite(r)
+        y0, r0 = np.where(ok, y, 0.0), np.where(ok, r, 0.0)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            n = group_sum(by_subject, ok.astype(float))
+            yc = np.where(ok, y0 - group_sum(by_subject, y0) / n, 0.0)
+            rc = np.where(ok, r0 - group_sum(by_subject, r0) / n, 0.0)
+            slope = group_sum(by_cell, rc * yc) / group_sum(by_cell, rc * rc)
+        out[col] = np.where(ok, yc - np.nan_to_num(slope) * rc, np.nan)
+    return out
 
 
 RT_CONTROLS = ('none', 'adjust', 'match', 'random')

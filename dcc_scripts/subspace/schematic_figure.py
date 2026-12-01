@@ -244,12 +244,15 @@ def _note(fig, rect, text):
 LEGEND_KW = dict(frameon=False, fontsize=FONT_SIZE - 1.5, handlelength=2.4, columnspacing=1.6)
 
 
-def _row_legend(fig, entries, y):
-    """One legend for a row, centred below it; ``entries`` is a list of
-    (label, colour, line style). Returns its handles, to save it alone too."""
+def _row_legend(fig, entries, y, rect):
+    """One legend for a row, in two columns, centred under ``rect`` (the HG
+    traces' panel, whose line styles it explains; 2026-11-30: was one line
+    centred under the whole row); ``entries`` is a list of (label, colour,
+    line style). Returns its handles, to save it alone too."""
     handles = [plt.Line2D([], [], color=color, ls=ls, lw=1.2, label=label)
                for label, color, ls in entries]
-    fig.legend(handles=handles, loc='center', bbox_to_anchor=(0.5, y), ncol=len(handles), **LEGEND_KW)
+    fig.legend(handles=handles, loc='upper center', bbox_to_anchor=(rect[0] + rect[2] / 2, y),
+               ncol=2, **LEGEND_KW)
     return handles
 
 
@@ -383,6 +386,13 @@ def _axis_labels3d(ax, m, c_tip, s_tip):
             va='bottom', color=GREY)
 
 
+def _t0_label(ax):
+    """'t = t0' (math text: the font has no subscript 0) in the corner of a 3-D 'scores as vectors' panel: the vectors
+    are the scores in one time window, not over time."""
+    ax.text2D(0.02, 0.98, r'$t = t_0$', transform=ax.transAxes, ha='left', va='top',
+              fontsize=SMALL, color=MUTED, style='italic')
+
+
 def _readout_axes(fig, rect, lim):
     """2-D panel: x = the congruency coordinate, y = the task-seq. coordinate
     (oblique), from -lim to lim, with the start marker at 0. The axes are
@@ -403,6 +413,10 @@ def _readout_axes(fig, rect, lim):
 
 
 ROW_HEIGHT = 3.2             # inches per row; the rows are the same size alone and together
+# Row width (in) and the gap between panels (share of the width). 2026-11-30:
+# squished from 10.3 in / 0.06, so the schematic's columns no longer look as
+# if they line up with the data panels beneath it in Figures 4 and 5.
+ROW_WIDTH, GAP = 8.0, 0.05
 AXIS_LW, AXIS_HEAD = 2.4, 11   # the congruency and task-seq. axes in the 3-D panels (pt, head size)
 
 
@@ -413,9 +427,9 @@ def _main_row(fig, m, bars, y):
     j = 1 if bars else 0                                  # index of the 3-D panel - 1
     cell_styles = {k: CELL_STYLE[k] for k in CELL_SIGNS}
     fig.text(0.005, y(0.98), 'Main effects', fontweight='bold', va='top')
-    rects = _row_rects(widths, y(0.14), y(0.76) - y(0.14), gap=0.06)
+    rects = _row_rects(widths, y(0.22), y(0.76) - y(0.22), gap=GAP)
     titles = ['HG per channel'] + (['Congruency and\ntask seq. scores\nper channel'] if bars else []) + [
-        'Scores as\nvectors', 'Condition trajectories\nover time,\non each axis']
+        'Scores as vectors,\nat one time point ($t_0$)', 'Condition trajectories\nover time,\non each axis']
     _headings(fig, rects, titles, y(0.87))
     _traces(fig, rects[0], m['traces'], cell_styles)
     if bars:
@@ -426,12 +440,13 @@ def _main_row(fig, m, bars, y):
     _arrow3d(ax, m['s'], GREY, lw=AXIS_LW, head=AXIS_HEAD)
     _angle_arc3d(ax, m['c_hat'], m['s_hat'], 0.35)
     _axis_labels3d(ax, m, 1.1 * m['c'], 1.1 * m['s'])
+    _t0_label(ax)
 
     ax = _readout_axes(fig, rects[j + 2], lim=0.85)
     for name, end in m['cell_ends'].items():
         _ray2d(ax, _oblique(end, m), *CELL_STYLE[name])
     # the open circle at 0 (stimulus onset) is explained in the caption
-    return _row_legend(fig, [(CELL_LABELS[k], *CELL_STYLE[k]) for k in CELL_SIGNS], y(0.05))
+    return _row_legend(fig, [(CELL_LABELS[k], *CELL_STYLE[k]) for k in CELL_SIGNS], y(0.135), rects[0])
 
 
 def _adaptation_row(fig, m, bars, y):
@@ -444,10 +459,11 @@ def _adaptation_row(fig, m, bars, y):
                     for lev in ('i', 'c')}
     sep, peak = m['sep'], np.argmax(m['gc'])
     fig.text(0.005, y(0.98), 'Adaptation effects', fontweight='bold', va='top')
-    rects = _row_rects(widths, y(0.14), y(0.76) - y(0.14), gap=0.06)
+    rects = _row_rects(widths, y(0.22), y(0.76) - y(0.22), gap=GAP)
     titles = ['HG per channel,\nby proportion'] + (
         ['Congruency scores\nper channel,\nby proportion'] if bars else []) + [
-        'Scores as vectors,\non the same axes', 'Congruency effect\nover time,\non each axis']
+        'Scores as vectors,\non the same axes,\nat one time point ($t_0$)',
+        'Congruency effect\nover time,\non each axis']
     _headings(fig, rects, titles, y(0.87))
     _traces(fig, rects[0], m['block_traces'], block_styles)
     if bars:
@@ -458,6 +474,7 @@ def _adaptation_row(fig, m, bars, y):
     # along the congruency axis, thinner, nudged apart in the plane so both show
     # (channel and axis names left to the main row; each vector named along itself)
     ax = _space(fig, rects[j + 1], labels=False)
+    _t0_label(ax)
     _arrow3d(ax, m['c'], INK, lw=AXIS_LW, head=AXIS_HEAD, zorder=6)
     _arrow3d(ax, m['s'], GREY, lw=AXIS_LW, head=AXIS_HEAD)
     across = _unit(m['s_hat'] - (m['s_hat'] @ m['c_hat']) * m['c_hat'])   # in the plane, across c
@@ -487,7 +504,7 @@ def _adaptation_row(fig, m, bars, y):
         if k == 1:
             ax.set_xlabel('time →', fontsize=SMALL, labelpad=2)
     return _row_legend(fig, [(f'{lev}, {pct}% I', *block_styles[f'{lev}{pct}']) for pct in ('25', '75')
-                             for lev in ('i', 'c')], y(0.04))
+                             for lev in ('i', 'c')], y(0.135), rects[0])
 
 
 def plot_pipeline_schematic(out_stem, bars=True):
@@ -506,7 +523,7 @@ def plot_pipeline_schematic(out_stem, bars=True):
     with plt.rc_context(SVG_RC):
         for stem, drawn in layouts:
             n = len(drawn)
-            fig = plt.figure(figsize=(10.3, ROW_HEIGHT * n))
+            fig = plt.figure(figsize=(ROW_WIDTH, ROW_HEIGHT * n))
             legends = [row(fig, m, bars, lambda f, lo=(n - 1 - i) / n: lo + f / n)
                        for i, row in enumerate(drawn)]          # top row first
             paths += save_figure(fig, stem, formats=('svg', 'pdf', 'png'), dpi=300,
