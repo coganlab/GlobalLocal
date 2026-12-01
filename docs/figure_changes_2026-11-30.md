@@ -304,6 +304,16 @@ Draft sentences:
 - Your univariate-electrode decoding analysis ("see what I get").
 - Illustrator-only items (layout, panel titles, spacing): see
   `COWORK_INSTRUCTIONS.md` in the download folder.
-- `paper_draft.md` was not edited; the numbers above replace the older
-  onsets quoted there (e.g. LWPS decoding "0.69–1.38 s" from the old epochs).
+- ~~`paper_draft.md` was not edited.~~ **2026-12-01 (user override, "update
+  the results section"):** Results updated in `paper_draft.md`. §3.2 (power)
+  and §3.3 (decoding) are now drafted from the numbers above. §3.4 has every
+  number moved to the power-epoch reruns (332 / 137 electrodes, coding-axes
+  controls on the electrode bootstrap, trajectories in oblique coordinates,
+  block-separation bracket). §3.5's first paragraph is now headed "varies
+  modestly with height", because the parcel test went to p = 0.087. Every
+  change carries a dated italic source note. Still in brackets: cluster
+  p-values (not saved by the power runs), per-participant tallies, the RT
+  check, trial counts, and the task-responsive coding-axes and anatomy
+  controls (no power-epoch runs). §3.1, the rest of §3.5, §3.6 and §3.7 are
+  unchanged and still come from older runs.
 - Nothing committed to git.

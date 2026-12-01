@@ -1061,33 +1061,100 @@ manipulation affected the other process (congruency × switch proportion,
 switch type × incongruent proportion; Supplementary S4), so we focus on the two
 within-process adaptation effects." Check the source script first (§1.4, F1).
 
-### 3.2 Adaptation effects in lPFC high gamma (F3) ⬜
+### 3.2 Adaptation effects in lPFC high gamma (Fig. 3) ✏️
 
-**[To write from the ANOVA clusters and the direction tests.]** In this order:
+*2026-12-01, drafted by Claude from the 2026-11-24 power-epoch reruns (good
+set, `lpfc_no_insula`, fixed −0.5–0 s baseline, high-gamma power test for
+task-responsive electrodes); not yet reviewed. Sources: the ROI-level ANOVA
+runs in `power/figs/<E>/anova_within_roi_subjects-good/` (cluster masks in the
+`*_interaction_cluster.npz` and `*_significant_clusters.npz` files; effect
+sizes are the cluster-window means of the 137 electrodes' `*_evoked.npz`
+traces); electrode-level labels from
+`stats/results/<E>/segregation_results/window_0.0to1.5s_sig_lpfc_no_insula_*`.
+Full record: [`figure_changes_2026-11-30.md`](figure_changes_2026-11-30.md) §4.
+The runs did not save cluster p-values (`cluster_p_values` is empty in every
+`*_interaction_cluster.npz`); the brackets mark them. The order (main effects,
+then LWPS/LWPC) follows the new Fig. 3, which has main-effect panels first.*
 
-1. The electrode set: `n_electrodes` and `n_subjects`.
-2. LWPS, then LWPC: the interaction cluster's window, sign and p; each simple
-   effect's sign and cluster; the per-participant tally and the leave-one-out
-   range; the direction against behavior.
-3. One sentence for the off-diagonal that states what was tested and no more,
-   e.g. "No cluster survived for congruency × switch proportion or for switch
-   type × incongruent proportion (Fig. 3b, off-diagonal)." Not "was not
-   modulated by" (§1.4, F3).
-4. The RT check (run 2026-10-05; N4 §19.8): "After removing the component of
-   high gamma linearly related to RT within condition cells, both adaptation
-   effects remained in the behavioral direction across participants (LWPC:
-   mean *d* = 0.08, *t*-test *p* = 0.007, 16 of 21 participants positive;
-   LWPS: 0.12, *p* = 0.007, 15 of 21), keeping 72 % and 77 % of their
-   unadjusted size." Window-mean (0–1.5 s), task-significant electrodes; add
-   the 0–0.5 s rerun if made.
+> Of the 332 lateral prefrontal electrodes (insula excluded; 20 participants),
+> 137 from 19 participants showed a high-gamma response to the stimulus
+> (Methods) and entered the power and decoding analyses. Averaged over these
+> electrodes, high-gamma power was higher on incongruent than on congruent
+> trials from 0.19 s after stimulus onset, and higher on switch than on repeat
+> trials from 0.44 s, both until the end of the analysis window at 1.5 s
+> (cluster-corrected, with each proportion block weighted equally;
+> Fig. 3, main-effect panels **[p]**).
+>
+> Both effects adapted to the block proportions. Switch type interacted with
+> switch proportion (LWPS) from 0.50 to 1.50 s **[p]**: averaged over that
+> window, the switch effect was 0.09 in 25 % switch blocks and 0.04 in 75 %
+> switch blocks, and larger in the 25 % blocks in 94 of the 137 electrodes.
+> Congruency interacted with incongruent proportion (LWPC) from 0.56 to
+> 1.50 s **[p]**: the congruency effect was 0.11 in 25 % incongruent blocks and
+> 0.05 in 75 % incongruent blocks, larger in the 25 % blocks in 85 of 137
+> electrodes. Both effects were thus smaller in the blocks where their demanding
+> trial type was frequent, the direction of the behavioral adaptations
+> **[check against §3.1 once written]**. No cluster survived for congruency ×
+> switch proportion or for switch type × incongruent proportion (Fig. 3,
+> cross-effect panels).
+>
+> Tested electrode by electrode (permutation test, FDR-corrected across the
+> 137 electrodes), 44 electrodes showed a congruency effect and 33 a
+> switch-type effect, 14 of them both (Fig. 2). None showed an LWPC or an LWPS
+> effect after FDR correction (18 and 9 at uncorrected *p* < .05, 3 with
+> both; Supplementary Fig. **[X]**), so we tested the adaptations at the level
+> of the population.
+
+Still to add:
+
+- **[Per-participant tally and leave-one-participant-out range for each
+  interaction.]** Not in the ROI-level runs; the electrode tallies above are
+  descriptive.
+- **[RT check, rerun on the power epochs.]** The 2026-10-05 version (amplitude
+  epochs, 152 electrodes; N4 §19.8) read: "After removing the component of
+  high gamma linearly related to RT within condition cells, both adaptation
+  effects remained in the behavioral direction across participants (LWPC:
+  mean *d* = 0.08, *t*-test *p* = 0.007, 16 of 21 participants positive;
+  LWPS: 0.12, *p* = 0.007, 15 of 21), keeping 72 % and 77 % of their
+  unadjusted size." Its numbers are not from the current epochs; do not
+  quote them as they are.
+- The effect sizes are in the units of the plotted traces (baseline-normalized
+  high-gamma power); say so, or quote them as ratios (about 2× and 2.5×).
 
 Do not read onset times off the bars (§1.4, F3).
 
-### 3.3 Decoding the adaptation effects (F4) ⬜
+### 3.3 Decoding the adaptation effects (Fig. 3) ✏️
 
-**[To write from the decoding runs.]** For each effect: when congruency (switch
-type) is decodable in each block type, peak accuracy, the cluster where the two
-block types differ, trial counts per class, and any pre-stimulus windows.
+*2026-12-01, drafted by Claude; not yet reviewed. Same 137 electrodes, LDA on
+channels × time, 5 bootstraps × 5 splits × 5 repeats, seed 42. Per-block
+windows and peaks: the decoding pickles listed in
+`dcc_scripts/vis/paper_panels_lpfc_no_insula_fixed_2026-11-30/paper_panels_config.json`
+(`decoding_files`; jobs 62691794–97 and 63013961–62), against the 1000-trace
+shuffle null. 25 % vs 75 % windows: the block-permutation tests listed there
+under `contrast_tests` (1000 permutations). Times are window centres.*
+
+> Congruency and switch type could also be decoded from the population. With
+> every proportion block weighted equally in both classes, congruency was
+> decoded above chance from 0.44 to 1.38 s (peak accuracy 0.72 at 1.12 s) and
+> switch type from 0.75 to 1.38 s (peak 0.71 at 1.06 s; Fig. 3, main-effect
+> panels).
+>
+> Decoding showed the same adaptations. Congruency was decodable in 25 %
+> incongruent blocks from 0.56 to 1.38 s (peak 0.83 at 1.00 s) but in no window
+> of 75 % incongruent blocks (peak 0.63), and accuracy was higher in the 25 %
+> blocks from 0.75 to 1.38 s (block-permutation test, minimum *p* = 0.002).
+> Switch type was decodable in 25 % switch blocks from 0.50 to 1.38 s (peak 0.81
+> at 1.06 s) and in 75 % switch blocks from 0.75 to 1.06 s (peak 0.64 at
+> 0.88 s); accuracy was higher in the 25 % blocks from 0.94 to 1.25 s
+> (minimum *p* = 0.008). Neither contrast had a window with higher accuracy in
+> the 75 % blocks, and none was significant before the stimulus. Decoding
+> congruency across switch-proportion blocks, or switch type across
+> incongruent-proportion blocks, gave no difference between the 25 % and 75 %
+> blocks (Supplementary Fig. **[sfig4]**).
+
+Still to add: **[trial counts per class]**. The pre-stimulus "75 % S > 25 % S"
+window of the old contrast test (−0.69–0.06 s) has no block-permutation
+cluster, so the text needs no sentence about it.
 
 ### 3.4 How the two adaptations are organized across lPFC (F5)
 
@@ -1133,65 +1200,95 @@ coding-axes runs' `summary.json`, `subspace_summary.json`,
 decided. Figure letters are the new F4's. The prose still says "switch type";
 the figures say "task seq.", so pick one name for the paper.*
 
-> **LWPC and LWPS share electrodes.** We scored every lPFC electrode (371
+*2026-12-01: numbers updated by Claude to the 2026-11-24 power-epoch reruns
+(good set, lPFC without insula, fixed baseline); not yet reviewed. This
+settles the 2026-11-19 note above: every electrode count is now from
+`lpfc_no_insula` (332 analyzed, 137 task-responsive). Sources, all under
+`dcc_scripts/stats/results/<E>/` or `dcc_scripts/subspace/results/<E>/coding_axes/`:
+the anatomy run `anatomy_a1_lpfc_no_insula_window_0.0to1.5s_all_shared_split_subjects-good/continuous/`
+(`summary.txt`, `score_anatomy.json` → `ceiling`, `overlap_controls.csv`,
+`overlap_loso.csv`, `scores_with_anatomy.csv` for the mean *d*); the
+segregation runs `segregation_results/window_0.0to1.5s_{all,sig}_lpfc_no_insula_proportion_cohens_d_fdr_bh_main_effects_shared_split_subjects-good/summary.txt`;
+the univariate counts from the condition-mode run behind Fig. 2
+(`..._sig_lpfc_no_insula_condition_cohens_d_fdr_bh_subjects-good`); the coding-axes
+paper run `windows_0.0to1.5s_w64s16_all_lpfc_no_insula_mean_diff_splits200_perm1000x200_seed0_blocknull1000x200_bootelectrode_subjects-good/`
+(`summary.json`, `coding_axis_cosines.csv`, `subspace_summary.json`,
+`subspace_dimensions.csv`, `trajectory_summary.json`, `trajectories.csv`
+window 14, `block_summary.json`) and its `remove_mean`, `rt_adjust`,
+`rt_match10` and `rt_random10` (seeds 0–4) twins, all with the electrode
+bootstrap. Figure numbers follow the 2026-11-30 layout: Fig. 4 = main-effect
+coding axes and the congruency–switch scatter, Fig. 5 = adaptation (the
+LWPC–LWPS scatter, block separations); panel letters are still to set. What
+changed in substance: the LWPC–LWPS overlap is smaller (0.09, was 0.11) and
+its leave-one-out *p* now reaches 0.043; LWPS has no measurable
+within-participant reliability (0.01); the trajectory comparison is now in
+oblique coordinates (about 40 %, was "about half"); the task-responsive
+coding-axes control and the task-responsive matched-minus-crossed test have
+no power-epoch run yet.*
+
+> **LWPC and LWPS share electrodes.** We scored every lPFC electrode (332
 > electrodes, 20 participants) for LWPC and LWPS. Across this anatomically
 > defined set both adaptation effects were small on average (mean Cohen's
-> *d* = 0.00 for LWPC and 0.03 for LWPS; 47 % and 55 % of electrodes
+> *d* = −0.01 for LWPC and 0.01 for LWPS; 46 % and 51 % of electrodes
 > positive), and single-electrode estimates were noisy (full-data split-half
-> reliability 0.34 for LWPC and 0.09 for LWPS), so we tested only
+> reliability 0.20 for LWPC and 0.05 for LWPS), so we tested only
 > population-level summaries. Consistent with this, testing each
-> task-responsive electrode separately (Methods; 152 electrodes,
+> task-responsive electrode separately (Methods; 137 electrodes,
 > 19 participants) found none selective for LWPC or LWPS after FDR correction,
-> whereas 42 and 32 were selective for the congruency and switch-type main
-> effects, 16 of them for both. LWPC and LWPS scores from separate halves of the
-> trials were positively correlated within participants (Spearman *r* = 0.11,
-> 95 % CI [0.06, 0.16], *p* < 0.001; 370 electrodes, 19 participants;
-> Fig. 4a), and electrodes positive for each effect did not differ in location
-> (centroid distance 3.0 mm, *p* = 0.80). The overlap did not depend on
-> nonlinear responsiveness (*r* = 0.10), on location (MNI coordinates
-> partialled, *r* = 0.11), on each electrode's coupling to RT (*r* = 0.09) or
-> on any one participant (*r* = 0.09–0.12 with each left out, all
-> *p* ≤ 0.003). It was not detectable, however, once each half's congruency
-> and switch-type effects were partialled out (*r* = 0.03, *p* = 0.19;
+> whereas 44 and 33 were selective for the congruency and switch-type main
+> effects, 14 of them for both. LWPC and LWPS scores from separate halves of the
+> trials were positively correlated within participants (Spearman *r* = 0.09,
+> 95 % CI [0.03, 0.15], *p* = 0.004; 331 electrodes, 19 participants;
+> Fig. 5), and electrodes positive for each effect did not differ in location
+> (centroid distance 2.4 mm, *p* = 0.73). The overlap did not depend on
+> nonlinear responsiveness (*r* = 0.08), on location (MNI coordinates
+> partialled, *r* = 0.09), on each electrode's coupling to RT (*r* = 0.08) or
+> on any one participant (*r* = 0.06–0.10 with each left out, all
+> *p* ≤ 0.043). It was not detectable, however, once each half's congruency
+> and switch-type effects were partialled out (*r* = 0.03, *p* = 0.34;
 > Supplementary **[S-N4]**).
 >
 > **Each adaptation tracks the effect it regulates.** The base effects that the
 > two adaptations act on, congruency and switch type, were scored from the same
 > trials and halves with the proportion blocks weighted equally. They shared
-> electrodes more strongly than the adaptations did (*r* = 0.24, *p* < 0.001),
-> and each adaptation effect correlated more with its own base effect than with
-> the other one (congruency–LWPC *r* = 0.23 vs switch–LWPC 0.13; switch–LWPS
-> 0.16 vs congruency–LWPS 0.13; Supplementary **[S-N4]**). We tested this
-> difference with the correlation between congruency − switch and
+> electrodes more strongly than the adaptations did (*r* = 0.23, *p* < 0.001;
+> Fig. 4), and each adaptation effect correlated more with its own base effect
+> than with the other one (congruency–LWPC *r* = 0.21 vs switch–LWPC 0.16;
+> switch–LWPS 0.15 vs congruency–LWPS 0.08; Supplementary **[S-N4]**). We
+> tested this difference with the correlation between congruency − switch and
 > LWPC − LWPS, whose covariance equals the two matched covariances minus the
 > two crossed ones, so that anything common to all four scores cancels. It was
-> positive (*r* = 0.08, *p* = 0.002) and held with MNI coordinates partialled
-> out (*r* = 0.08, *p* = 0.002), so the link is local rather than a gradient
+> positive (*r* = 0.08, *p* = 0.009) and held with MNI coordinates partialled
+> out (*r* = 0.09, *p* = 0.007), so the link is local rather than a gradient
 > that the two maps share. For LWPS the matched base effect was the less
-> reliable map (within-participant split-half reliability 0.34 [0.25, 0.41]
-> for switch type, 0.48 [0.41, 0.53] for congruency, from trial splits shared
-> by all of a participant's electrodes) and still correlated more, so that
-> difference is not one of reliability **[CI of the reliability difference,
-> run]**. Because the base effects are also the best available proxy for an
+> reliable map (within-participant split-half reliability 0.32 [0.22, 0.38]
+> for switch type, 0.45 [0.37, 0.51] for congruency, from trial splits shared
+> by all of a participant's electrodes; difference 0.13 [0.04, 0.23]) and
+> still correlated more, so that difference is not one of reliability.
+> Because the base effects are also the best available proxy for an
 > electrode's signal-to-noise ratio, partialling them cannot by itself separate
 > "inherited from the base effects" from "shared signal quality"; the
 > process-specific matched > crossed pattern argues for the former.
+> **[New on the power epochs: the LWPS map itself has no measurable
+> within-participant reliability (0.01 [−0.08, 0.09]; LWPC 0.23 [0.14, 0.30]),
+> so its correlations with the other maps are hard to read on their own.
+> Decide whether to say so here or in the Discussion.]**
 >
 > **[Local similarity, draft:]** Electrodes leaning toward LWPC or toward LWPS
 > did not form local patches: their balance (LWPC − LWPS) showed no excess
 > similarity between nearby electrodes (nearest minus farthest distance bin
-> −0.01, *p* = 0.55), whereas LWPC, congruency and switch type alone did
-> (0.17–0.23, *p* ≤ 0.003). The balance itself had no measurable reliability
-> (−0.06 [−0.24, 0.13]), so this is an absence of evidence for patches rather
+> 0.02, *p* = 0.41), whereas LWPC, congruency and switch type alone did
+> (0.21–0.23, *p* ≤ 0.001). The balance itself had no measurable reliability
+> (−0.02 [−0.21, 0.17]), so this is an absence of evidence for patches rather
 > than evidence that the two are intermixed.
 >
-> The task-responsive subset (152 electrodes, 19 participants; 148 and 16 in
-> the overlap tests) pointed the same way at lower power: the point estimates
-> were about 60–75 % of those in all lPFC on 40 % of the electrodes. The base
-> effects shared electrodes (*r* = 0.15, *p* = 0.006), whereas the adaptation
-> overlap (*r* = 0.07, *p* = 0.086) and the matched-minus-crossed test
-> (*r* = 0.06, *p* = 0.16) did not reach significance (Supplementary
-> **[S-N4]**).
+> In the task-responsive subset (137 electrodes, 19 participants; 133 and 16
+> in the overlap test), on 41 % of the electrodes, the base effects shared
+> electrodes at least as strongly as in all lPFC (*r* = 0.26, *p* < 0.001),
+> whereas the adaptation overlap was of similar size but did not reach
+> significance (*r* = 0.07, *p* = 0.12; Supplementary **[S-N4]**).
+> **[Matched-minus-crossed test in this subset: no power-epoch anatomy run on
+> the task-responsive electrodes yet.]**
 >
 > Together, LWPC and LWPS share lPFC electrodes because each is expressed where
 > the effect it regulates is, and those base effects share electrodes. We
@@ -1202,51 +1299,47 @@ the figures say "task seq.", so pick one name for the paper.*
 > patterns.** We treated each electrode's congruency and switch-type effects in
 > every 250-ms window as two population coding axes and compared them across
 > separate halves of the trials, against a label-shuffle null and the
-> split-half ceiling that noise sets (all lPFC, 371 electrodes,
+> split-half ceiling that noise sets (all lPFC, 332 electrodes,
 > 20 participants; Methods §2.6). Both codes were measurable from about 0.5 s
 > after the stimulus (both ceilings above 0 in 16 of 21 windows, 0.44–1.38 s).
 > In a cluster of windows spanning 0.56–1.38 s, the congruency axis from one
 > half was more aligned with the switch-type axis from the other than either
 > shuffle allowed (cluster-corrected). The alignment was partial: averaged over
-> the reliable windows, the cross-half cosine was 0.26 against a ceiling of
-> 0.35, and the alignment (cross / ceiling in each window, then averaged) was
-> 0.71 (95 % CI [0.62, 0.83]; resampling participants instead, 0.72
-> [0.58, 0.97]; Fig. 4b). Because the interval excludes 1, the two codes share
-> a direction but are not a single code measured twice.
+> the reliable windows, the cross-half cosine was 0.25 against a ceiling of
+> 0.37, and the alignment (cross / ceiling in each window, then averaged) was
+> 0.65 (95 % CI [0.56, 0.76]; Fig. 4). Because the interval excludes 1, the
+> two codes share a direction but are not a single code measured twice.
 > Over the whole trial each code was dominated by one pattern (the first
-> dimension held 13–23 % of the held-out variance, the next two about 1 % each),
-> and the smallest principal angle between the two codes' subspaces was 63°
-> (cosine 0.45 against a ceiling of 0.60, or 0.75 [0.68, 0.84] of it): more
+> dimension held 15–25 % of the held-out variance, the next two about 1 % each),
+> and the smallest principal angle between the two codes' subspaces was 66°
+> (cosine 0.41 against a ceiling of 0.60, or 0.68 [0.58, 0.79] of it): more
 > aligned than either shuffle allowed (*p* = 0.001), and below its ceiling. On
-> held-out trials, the switch conditions moved along the congruency axis by
-> about half as much as the congruency conditions did (0.86 against 1.65 at
-> 1.0 s), and the plane of the two axes held about half of the reproducible
-> condition-dependent activity (0.53 [0.46, 0.60]; 362 electrodes,
-> 19 participants; Fig. 4c). Subtracting each trial's mean across a
-> participant's electrodes left the alignment unchanged (0.72 [0.55, 1.00]), so
-> it is not a uniform rise in activity. When RT was equated across the four
-> cells, the codes themselves largely disappeared (0–4 of 21 windows reliable,
-> against 8–13 in random subsets of the same size; five draws each), so the
-> late codes and their alignment are tied to RT. Removing the RT-linked
-> component by regression instead left the alignment in place (0.61 [0.35,
-> 1.00]; Supplementary **[S5]**). The task-responsive subset gave the same
-> alignment (0.63 [0.49, 0.85]; 152 electrodes, 19 participants).
-> **[The control intervals in this paragraph (remove-mean, RT, task-responsive)
-> come from earlier runs that resampled participants; rerun the controls with
-> the electrode bootstrap (the default again) or label them as
-> participant-level. The main-run numbers above are from the electrode run of
-> 2026-11-12; its participant-level twin is in `coding_axes.md` §15.]**
+> held-out trials, in coordinates along the two axes, the switch conditions
+> were separated along the congruency axis by about 40 % as much as the
+> congruency conditions were (0.56 against 1.46 at 1.0 s), and the plane of
+> the two axes held about half of the reproducible condition-dependent
+> activity (0.55 [0.48, 0.63]; 325 electrodes, 19 participants; Fig. 4).
+> Subtracting each trial's mean across a participant's electrodes left the
+> alignment unchanged (0.68 [0.58, 0.81]), so it is not a uniform rise in
+> activity. When RT was equated across the four cells, the codes themselves
+> largely disappeared (0–6 of 21 windows reliable, against 10–14 in random
+> subsets of the same size; five draws each), so the late codes and their
+> alignment are tied to RT. Removing the RT-linked component by regression
+> instead left the alignment in place, though lower (0.50 [0.38, 0.70];
+> Supplementary **[S5]**). **[Task-responsive subset: no power-epoch
+> coding-axes run yet (the amplitude-epoch value was 0.63 [0.49, 0.85],
+> 152 electrodes).]**
 > **[Response-locked result, once run (§1.7).]**
 >
-> **[Projection numbers; update from the oblique rerun of 2026-11-28.]**
-> **[F4d paragraph, to write: the block separations. All lPFC, 0–1.5 s axes
-> (`block_summary.json`): the switch-type separation was larger in 25 % than
-> in 75 % switch blocks (0.41, 95 % CI [0.11, 0.70], *p* = 0.020; own minus
-> other proportion 0.52 [0.22, 0.85], *p* = 0.06); the congruency separation
-> in 25 % than in 75 % incongruent blocks, 0.32 [0.06, 0.56], *p* = 0.13.
-> Decide whether the claim rests on the bootstrap CI or the block-permutation
-> *p* (§1.5) before writing. Task-responsive subset: switch 0.41, *p* = 0.006;
-> own minus other *p* = 0.008.]**
+> **[F5 paragraph, to write: the block separations. All lPFC, 0–1.5 s axes,
+> oblique coordinates (`block_summary.json`, shuffled-blocks null 1000): the
+> switch-type separation was larger in 25 % than in 75 % switch blocks (0.41,
+> 95 % CI [0.24, 0.58], *p* = 0.011; own minus other proportion 0.47
+> [0.27, 0.68], *p* = 0.054); the congruency separation in 25 % than in 75 %
+> incongruent blocks, 0.21 [0.04, 0.38], *p* = 0.31. Decide whether the claim
+> rests on the bootstrap CI or the block-permutation *p* (§1.5) before
+> writing. Task-responsive subset: no power-epoch run yet (amplitude epochs:
+> switch 0.41, *p* = 0.006; own minus other *p* = 0.008).]**
 
 ### 3.5 Anatomy supplement (S-N4)
 
@@ -1266,22 +1359,28 @@ text, §1.6) and is on the good set (all-lPFC anatomy run, `summary.txt`;
 height share from `section15/summary_section15.txt`). The rest of this section
 is still all24 and still needs the same update.*
 
-> **The balance between the two adaptations varies modestly across lPFC.** The
-> balance between the two effects (LWPC − LWPS within each electrode) differed
-> across Destrieux parcels (19 parcels sampled in at least three participants,
-> 370 electrodes; *F* = 1.69, label-exchange permutation *p* = 0.047;
-> *p* = 0.017–0.097 with each participant left out), although no single parcel
-> differed from zero after FDR correction (all *q* ≥ 0.17). It also varied
-> with position (MNI coordinates: block *F* = 3.32, *p* = 0.018): relative to
-> LWPS, LWPC was weaker dorsally (*z* slope −0.0087 SD/mm, 95 % CI [−0.0140,
-> −0.0039] from an electrode bootstrap within participant, *p* = 0.003;
-> Bonferroni-corrected over three axes, *p* = 0.008). The predicted
-> anterior–posterior axis showed no effect (*p* = 0.44), and height explained
-> about 2 % of the balance's variance within participants. In the
-> task-responsive subset neither the parcel test (*F* = 0.74, *p* = 0.42;
-> 13 parcels, 141 electrodes) nor the coordinate test (*F* = 1.34, *p* = 0.34)
-> was significant, with a *z* slope of similar size (−0.0080 SD/mm,
-> *p* = 0.22).
+*2026-12-01: the paragraph below updated by Claude to the power-epoch anatomy
+run (`anatomy_a1_lpfc_no_insula_window_0.0to1.5s_all_shared_split_subjects-good/continuous/summary.txt`;
+height share from `section15/summary_section15.txt`). On these epochs the
+parcel test no longer reaches significance, so the heading now names height
+only. The task-responsive sentence has no power-epoch run behind it. The rest
+of §3.5 below is still from older runs.*
+
+> **The balance between the two adaptations varies modestly with height.** The
+> balance between the two effects (LWPC − LWPS within each electrode) did not
+> differ significantly across Destrieux parcels (17 parcels sampled in at least
+> three participants, 332 electrodes; *F* = 1.44, label-exchange permutation
+> *p* = 0.087; *p* = 0.015–0.17 with each participant left out), and no single
+> parcel differed from zero after FDR correction (all *q* ≥ 0.22). It did vary
+> with position (MNI coordinates: block *F* = 3.58, *p* = 0.027): relative to
+> LWPS, LWPC was weaker dorsally (*z* slope −0.0085 SD/mm, 95 % CI [−0.0141,
+> −0.0031] from an electrode bootstrap within participant, *p* = 0.011;
+> Bonferroni-corrected over three axes, *p* = 0.032). The predicted
+> anterior–posterior axis showed no effect (*p* = 0.32), and height explained
+> about 3 % of the balance's variance within participants. **[Task-responsive
+> subset: no power-epoch anatomy run yet. Amplitude epochs: parcel *F* = 0.74,
+> *p* = 0.42; coordinates *F* = 1.34, *p* = 0.34; *z* slope −0.0080 SD/mm,
+> *p* = 0.22.]**
 
 > **Task-responsive subset.** We repeated the anatomical analyses on the
 > task-responsive lPFC electrodes (171 electrodes, 21 participants), with the
