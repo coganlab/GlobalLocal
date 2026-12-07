@@ -42,8 +42,8 @@ def _stub(monkeypatch, conditions):
     arrays = {'lpfc': {name: rng.normal(size=(24, len(CHANNELS), 16)) + 5.0
                        for name in cells}}
     monkeypatch.setattr(xd, '_build_roi_arrays',
-                        lambda args, lab_root, trial_partitions=None:
-                        ('lpfc', arrays, CHANNELS, cells))
+                        lambda args, lab_root, trial_partitions=None, n_bootstraps=1:
+                        ('lpfc', [arrays] * n_bootstraps, CHANNELS, cells))
     monkeypatch.setattr('src.analysis.utils.general_utils.resolve_lab_root',
                         lambda explicit=None: '/nonexistent')
     fed = []

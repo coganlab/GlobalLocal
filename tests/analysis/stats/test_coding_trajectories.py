@@ -446,3 +446,71 @@ def test_both_bootstrap_units_give_the_same_estimate_and_their_own_intervals():
         ok = t['lo'].notna()
         assert (t.loc[ok, 'lo'] <= t.loc[ok, 'estimate'] + 1e-12).all()
         assert (t.loc[ok, 'hi'] >= t.loc[ok, 'estimate'] - 1e-12).all()
+
+
+# ---------------------------------------------------------------------------
+# direction of each adaptation (docs/coding_axes.md §19)
+# ---------------------------------------------------------------------------
+def test_direction_benchmarks_noise_free_and_against_a_simulation():
+    b = ct.direction_benchmarks(1.0, 1.0, 0.4)
+    assert (b['shared'], b['whole'], b['specific']) == pytest.approx((1.0, 0.0, -0.4))
+
+    # noisy axes: unit c, s at cosine k in many dimensions; each half's axis
+    # estimate is the true one plus noise giving reliabilities r_own (s) and
+    # r_other (c); a noise-free change along each reference direction, read in
+    # oblique coordinates on half A's axes, averaged over draws
+    rng = np.random.default_rng(0)
+    n, k, r_s, r_c = 400, 0.4, 0.5, 0.7
+    c = np.zeros(n); c[0] = 1
+    s = np.zeros(n); s[0], s[1] = k, np.sqrt(1 - k ** 2)
+    sd = {name: np.sqrt((1 - r) / r / n) for name, r in (('c', r_c), ('s', r_s))}
+    changes = {'shared': c + s, 'whole': s, 'specific': s - k * c}
+    sums = {d: np.zeros(2) for d in changes}
+    for _ in range(4000):
+        ch, sh = c + rng.normal(0, sd['c'], n), s + rng.normal(0, sd['s'], n)
+        ch, sh = ch / np.linalg.norm(ch), sh / np.linalg.norm(sh)
+        kh = ch @ sh
+        for d, delta in changes.items():
+            pc, ps = ch @ delta, sh @ delta
+            sums[d] += [(pc - kh * ps) / (1 - kh ** 2), (ps - kh * pc) / (1 - kh ** 2)]
+    want = ct.direction_benchmarks(r_s, r_c, k)          # LWPS: own = switch
+    for d, (x, y) in sums.items():
+        assert x / y == pytest.approx(want[d], abs=0.03), d
+
+
+def _plant_lwps(direction, noise=0.0, seed=9):
+    rng = np.random.default_rng(seed)
+    c, s = rng.normal(size=(2, N_ELEC))
+    df, times = _trial_long(c, s, n_subj=N_SUBJ, n_elec=N_ELEC, n_time=2, noise=noise,
+                            seed=seed)
+    c_all, s_all = np.tile(c, N_SUBJ), np.tile(s, N_SUBJ)
+    unit = lambda v: v / np.linalg.norm(v)
+    k = unit(c_all) @ unit(s_all)
+    delta = {'shared': unit(c_all) + unit(s_all), 'whole': unit(s_all),
+             'specific': unit(s_all) - k * unit(c_all)}[direction].reshape(N_SUBJ, N_ELEC)[0]
+    # identical across participants, so the pooled direction is the planted one
+
+    def change(t):
+        xs = np.where(t['switchType'] == 's', 0.5, -0.5)
+        low_sw = np.where(t['switch_proportion'] == 25, 1.0, -1.0)
+        return np.outer(xs * low_sw, 0.4 * delta)
+
+    planted = _with_terms(df, change)
+    hg, _ = sfs.window_means(planted['hg'].to_numpy(), times, 1, 1)
+    axis = ct.axis_window_means(planted['hg'].to_numpy(), times, [(times[0], times[-1])])
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        table, _ = ct.adaptation_directions(planted.drop(columns='hg'), hg, axis, ['all'],
+                                            n_splits=4, n_boot=100, seed=1)
+    return table.set_index('adaptation'), k
+
+
+@pytest.mark.parametrize('direction', ['shared', 'whole', 'specific'])
+def test_a_planted_lwps_change_is_classified_along_its_direction(direction):
+    table, k = _plant_lwps(direction)
+    lwps = table.loc['LWPS']
+    assert lwps['r_own'] == pytest.approx(1) and lwps['k'] == pytest.approx(k)
+    assert lwps['rho'] == pytest.approx({'shared': 1.0, 'whole': 0.0, 'specific': -k}[direction],
+                                        abs=1e-6)
+    assert lwps['classification'] == direction
+    assert lwps['reported']                    # no null: every row is reported

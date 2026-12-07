@@ -71,10 +71,11 @@ LAB_ROOT = None                      # auto-resolved in main()
 TASK = 'GlobalLocal'
 ACC_TRIALS_ONLY = True
 
-SUBJECTS = ['D0057', 'D0059', 'D0063', 'D0065', 'D0069', 'D0077', 'D0090',
-            'D0094', 'D0100', 'D0102', 'D0103', 'D0107A', 'D0110', 'D0116',
-            'D0117', 'D0121', 'D0133', 'D0134', 'D0137', 'D0138', 'D0139A',
-            'D0144', 'D0145', 'D0146']
+# SUBJECT_SET picks a set of src/analysis/config/subjects.py (default: all
+# 24, the list this file hard-coded before 2026-12-03); another set adds its
+# suffix to the results folder.
+from src.analysis.config.subjects import resolve_subject_set
+SUBJECTS, SUBJECT_SET_SUFFIX = resolve_subject_set()
 
 # --- data source: 'real' (epoched data) or 'synthetic' (validate pipeline) ---
 DATA_SOURCE = os.environ.get('DATA_SOURCE', 'real')
@@ -274,6 +275,20 @@ N_SPLITS = int(os.environ.get('N_SPLITS', '5'))             # CV folds (or resam
 N_REPEATS = int(os.environ.get('N_REPEATS', '10'))          # CV repeats
 EXPLAINED_VARIANCE = float(os.environ.get('EXPLAINED_VARIANCE', '0.8'))
 N_PERM = int(os.environ.get('N_PERM', '500'))               # cluster-test permutations
+# The paper's decoding settings (docs/decoding.md §2.2-2.3), added 2026-12-03:
+# BOOTSTRAPS independent pseudo-trial draws, each decoded N_REPEATS times
+# with true labels and N_SHUFFLE_REPEATS times with shuffled training labels,
+# and CLUSTER_TEST=percentile: windows where the mean true accuracy beats the
+# 95th percentile of the shuffle traces, in runs longer than the 95th
+# percentile of the shuffles' longest runs (every shuffle held out once).
+# The defaults keep the original A4 job (one draw, as many shuffles as
+# repeats, the time_perm_cluster t-test). Settings other than the defaults
+# name the folder.
+BOOTSTRAPS = int(os.environ.get('BOOTSTRAPS') or '1')
+N_SHUFFLE_REPEATS = int(os.environ.get('N_SHUFFLE_REPEATS') or '0') or None
+CLUSTER_TEST = (os.environ.get('CLUSTER_TEST') or 'time_perm').strip().lower()
+if CLUSTER_TEST not in ('time_perm', 'percentile'):
+    raise ValueError(f"CLUSTER_TEST must be time_perm or percentile; got {CLUSTER_TEST!r}")
 MIN_GROUP_SIZE = int(os.environ.get('MIN_GROUP_SIZE', '5'))  # min electrodes per group
 SEED = int(os.environ.get('SEED', '0'))
 
@@ -336,7 +351,8 @@ RT_MATCH_SEED = int(os.environ.get('RT_MATCH_SEED') or SEED)
 # they go in the path — otherwise two runs overwrite each other's results.
 # A synthetic run must never share a folder with the real results, even when
 # the submit script also exports EPOCHS_ROOT_FILE.
-_tag = f'synthetic_{SYNTHETIC_CODE}' if DATA_SOURCE == 'synthetic' else EPOCHS_ROOT_FILE
+_tag = (f'synthetic_{SYNTHETIC_CODE}' if DATA_SOURCE == 'synthetic' else EPOCHS_ROOT_FILE) \
+    + SUBJECT_SET_SUFFIX
 # The 'none' route uses no definition window, contrast mode or correction, so
 # they stay out of its folder name.
 _run_name = (f'cross_decoding_{ROI}_{ELECTRODES}_none' if ELECTRODE_DEFINITION == 'none'
@@ -356,6 +372,11 @@ _rt_tag = '' if RT_MATCH == 'none' else (
     + (f'_seed{RT_MATCH_SEED}' if RT_MATCH_SEED != SEED else ''))
 _act_tag = '' if ACTIVITY_CONTROL == 'none' else f'_{ACTIVITY_CONTROL}'
 _run_name += _split_tag + _rt_tag + _act_tag
+# the paper's decoding settings (BOOTSTRAPS ...), when used
+_dec_tag = ('' if (BOOTSTRAPS, N_SHUFFLE_REPEATS, CLUSTER_TEST) == (1, None, 'time_perm') else
+            f'_boot{BOOTSTRAPS}x{N_REPEATS}_shuf{N_SHUFFLE_REPEATS or N_REPEATS}'
+            f'_pca{EXPLAINED_VARIANCE:g}_{CLUSTER_TEST}')
+_run_name += _dec_tag
 SAVE_DIR = os.environ.get('SAVE_DIR') or os.path.join(
     current_script_dir, 'results', _tag, _run_name, CONDITIONS_NAME)
 if ANOVA_LABELS_CSV and ELECTRODE_DEFINITION == 'csv' and not os.environ.get('SAVE_DIR'):
@@ -416,6 +437,10 @@ def run_analysis():
         first_time_point=FIRST_TIME_POINT,
         n_splits=N_SPLITS,
         n_repeats=N_REPEATS,
+        bootstraps=BOOTSTRAPS,
+        n_jobs=int(os.environ.get('N_JOBS') or os.environ.get('SLURM_CPUS_PER_TASK') or 1),
+        n_shuffle_repeats=N_SHUFFLE_REPEATS,
+        cluster_test=CLUSTER_TEST,
         explained_variance=EXPLAINED_VARIANCE,
         frac_train=FRAC_TRAIN,
         n_perm=N_PERM,
@@ -473,6 +498,9 @@ def run_analysis():
           + (f"{FRAC_TRAIN} (StratifiedShuffleSplit)" if FRAC_TRAIN
              else f"{(N_SPLITS - 1) / N_SPLITS:.2f} (StratifiedKFold default)"))
     print(f"n_perm:           {N_PERM} | min_group_size: {MIN_GROUP_SIZE} | seed: {SEED}")
+    print(f"draws:            {BOOTSTRAPS} pseudo-trial draws x {N_REPEATS} repeats, "
+          f"{N_SHUFFLE_REPEATS or N_REPEATS} shuffles each | test vs shuffle: {CLUSTER_TEST} | "
+          f"PCA {EXPLAINED_VARIANCE}")
     if ELECTRODE_SELECTION_SPLIT:
         print(f"selection split:  {ELECTRODE_SELECTION_FRAC:.0%} select / "
               f"{1 - ELECTRODE_SELECTION_FRAC:.0%} decode (seed {ELECTRODE_SELECTION_SEED})"

@@ -27,7 +27,6 @@ from collections import OrderedDict
 
 from matplotlib.colors import to_rgb
 
-from src.analysis.config.plotting_parameters import ELECTRODE_SET_COLORS
 from src.analysis.config.rois import rois_dict
 
 # ===========================================================================
@@ -214,30 +213,44 @@ ANOVA_LABELS_CORRECTION = os.environ.get("ANOVA_LABELS_CORRECTION", "flags")
 LPFC_ROI = os.environ.get("LPFC_ROI", "lpfc_no_insula")
 LPFC_ROIS = {LPFC_ROI: rois_dict[LPFC_ROI]}
 
+# Fig 2 coverage colours on the brain (2026-12-03): all contacts very light
+# grey, analyzed LPFC pale green, task-significant LPFC dark green, for more
+# contrast between the two LPFC sets than ELECTRODE_SET_COLORS gives.
+BRAIN_SET_COLORS = {'all_recon': (0.85, 0.85, 0.85),
+                    'all_lpfc': to_rgb('#C7E9C0'),
+                    'sig_lpfc': to_rgb('#00441B')}
+
 ELECTRODE_PLOT_SETS = OrderedDict([
     ("all_lpfc", all_chans(ANOVA_EPOCHS_ROOT, color=(0.0, 0.7, 0.0))),
     ("task_relevant_lpfc", sig_chans(
         ANOVA_EPOCHS_ROOT, color=(1.0, 1.0, 0.0))),
-    # Fig 2 coverage. Hue = region (neutral whole brain, green LPFC: the
-    # shared ELECTRODE_SET_COLORS, also used by the electrode-group decoding
-    # figures). LPFC: dark green = task significant, light green = all
-    # analyzed (yellow / olive before 2026-11-30); whole brain: black = task
+    # Fig 2 coverage. Hue = region (neutral whole brain, green LPFC, the
+    # hue of the electrode-group decoding figures' ELECTRODE_SET_COLORS).
+    # LPFC: dark green = task significant, pale green = all analyzed; every
+    # localized contact in very light grey, so it recedes. Since 2026-12-03
+    # the brain uses its own, more contrasting greens (BRAIN_SET_COLORS):
+    # the palette's '#7FBF7B' / '#1B7837' were too close on the brain, and
+    # the pale green would be too faint as a decoding line.
+    # (yellow / olive before 2026-11-30); whole brain: black = task
     # significant, grey = all analyzed.
     # Each sets its own ROI, so they can share a figure with any ROI.
     # 'label' is the legend text.
-    ("all_recon_elecs", {"all_recon": True, "color": (0.5, 0.5, 0.5),
+    # 'alpha' (optional, default 1) is the set's electrode opacity: every
+    # contact is drawn see-through so it recedes behind the LPFC sets.
+    ("all_recon_elecs", {"all_recon": True, "color": BRAIN_SET_COLORS['all_recon'],
+                         "alpha": 0.35,
                          "label": "All electrodes"}),
     ("all_elecs", all_chans(
         ANOVA_EPOCHS_ROOT, color=(0.6, 0.6, 0.6), rois_dict=None,
         label="Analyzed electrodes")),
     ("all_lpfc_elecs", all_chans(
-        ANOVA_EPOCHS_ROOT, color=to_rgb(ELECTRODE_SET_COLORS['all']), rois_dict=LPFC_ROIS,
+        ANOVA_EPOCHS_ROOT, color=BRAIN_SET_COLORS['all_lpfc'], rois_dict=LPFC_ROIS,
         label="Analyzed LPFC electrodes")),
     ("sig_elecs", sig_chans(
         ANOVA_EPOCHS_ROOT, color=(0.0, 0.0, 0.0), rois_dict=None,
         label="Task-significant electrodes")),
     ("sig_lpfc_elecs", sig_chans(
-        ANOVA_EPOCHS_ROOT, color=to_rgb(ELECTRODE_SET_COLORS['sig']), rois_dict=LPFC_ROIS,
+        ANOVA_EPOCHS_ROOT, color=BRAIN_SET_COLORS['sig_lpfc'], rois_dict=LPFC_ROIS,
         label="Task-significant LPFC electrodes")),
     ("congruency_only", power_trace_set(
         _FULL_RUN, color=(1.0, 0.0, 0.0),

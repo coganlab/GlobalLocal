@@ -768,6 +768,14 @@ Settings from the good-set all-lPFC segregation run.*
 here, so the cross-decoding and brain–behavior sections are now §2.7 and
 §2.8.*
 
+*2026-12-07 (Claude, not yet reviewed): added "Testing whether the two codes
+were one" (the user's wording; it replaces the bootstrap CI as the test,
+and the CI stays as a description; the single-code check is one sentence,
+decided 2026-12-07),
+"Direction of each adaptation in the coding plane" (the user's wording) and a
+short "Decoding the parts of the axes" paragraph for the supplement. Sources:
+[`coding_axes.md`](coding_axes.md) §18–20.*
+
 > **Coding axes.** For every lateral prefrontal electrode (371 electrodes,
 > 20 participants; the anatomy set; correct trials only) we computed the
 > congruency effect (mean high gamma on incongruent minus congruent trials,
@@ -802,14 +810,43 @@ here, so the cross-decoding and brain–behavior sections are now §2.7 and
 > window was shared where, for each null, the cross cosine exceeded the null's
 > 95th percentile within a run of windows longer than the 95th percentile of
 > the longest run under that null, the cluster correction used for decoding.
-> To test whether the two
-> codes were one, we resampled electrodes with replacement within each
-> participant (**[2,000]** resamples), recomputed the alignment averaged over
-> the reliable windows in each resample, and asked whether its 95 % CI
-> excluded 1. Resampling whole participants instead gave the same conclusion.
-> For display, Fig. 4b also marks the windows where the 95 % CI of
-> ceiling − cross excluded 0; these marks are pointwise, not corrected across
-> windows, and descriptive.
+>
+> **Testing whether the two codes were one.** If congruency and task sequence
+> were coded along a single direction across electrodes, the identities of
+> the two coding axes would be interchangeable, and the cross cosine would
+> reach the ceiling up to noise. We tested this with a permutation test that
+> exchanged the axes' identities. The statistic in each window was the gap
+> G = cos~C~ · cos~T~ − cos~cross~ · |cos~cross~|, where cos~C~ and cos~T~
+> are the two variables' split-half cosines. This is the squared form of the
+> ceiling minus the cross cosine: it is approximately 0 under a single code,
+> and unlike the ceiling or the alignment it is defined in every permutation.
+> Before permuting, the task-sequence effects in each half of each split were
+> rescaled to the norm of the congruency effects in the same half, which
+> leaves every cosine unchanged. In each permutation, each participant was
+> independently assigned, with probability 0.5, to have the congruency and
+> task-sequence effects of all of their electrodes exchanged in the second
+> half of every split. For those participants, ceiling pairs became cross
+> pairs and vice versa. The same assignment was applied in every split and
+> window, and G was recomputed from cosines averaged over the same 200 splits
+> as for the real data (1,000 permutations). Windows where the observed G
+> exceeded the 95th percentile of the null formed candidate clusters, which
+> were tested by length (one-sided; Statistical procedures). These clusters
+> mark where the two axes were less aligned than a single code allows.
+>
+> To summarize over the trial without selecting windows on the ceilings, G
+> was averaged over the windows shared under both label-shuffle nulls, which
+> were selected on the cross cosine alone. This average was compared with
+> the same average in each permutation, with P = (1 + the number of
+> permutations whose average was at least as large) / 1,001. The alignment
+> and its electrode-bootstrap 95 % CI (2,000 resamples of electrodes within
+> participant) describe how much of the ceiling the cross cosine reached;
+> inference rests on the permutation test.
+>
+> The exchange assumes that the two effects would be equally reliable under
+> a single code, and congruency was the more reliable code. On data with the
+> real trial-to-trial noise and one planted code matched to the observed
+> reliabilities (500 data sets), the test was conservative: it flagged a
+> cluster in 0.6 % of them at α = 0.05.
 >
 > **Subspace test.** On each half we stacked each variable's per-window axes
 > into an electrode × window matrix and took its leading left singular vectors
@@ -869,6 +906,75 @@ here, so the cross-decoding and brain–behavior sections are now §2.7 and
 > participant and describe each estimate's precision; inference rests on the
 > permutation test.
 >
+> **Direction of each adaptation in the coding plane.** For each adaptation,
+> we asked along which direction in the plane of the two coding axes its
+> change lay. For LWPS, the change was the task-sequence separation
+> (switch − repeat) on the held-out half in 25 % minus 75 % switch blocks,
+> expressed in the oblique coordinates of the trajectories: *x* along the
+> congruency axis and *y* along the task-sequence axis. We compared it with
+> three reference directions:
+>
+> - *Shared*: the direction the two codes have in common, the bisector of the
+>   two axes, along which a single difficulty or demand signal would move
+>   activity.
+> - *Whole code*: the task-sequence axis itself, along which a proportional
+>   change of the whole task-sequence code would move activity.
+> - *Specific*: the part of the task-sequence axis orthogonal to the
+>   congruency axis, along which only a change specific to task sequence
+>   would move activity.
+>
+> With noise-free axes whose cosine is *k*, these directions give a
+> direction ratio ρ = *x*/*y* of 1, 0 and −*k*, respectively. Because the
+> axes were estimated from noisy halves of the trials, the expected ratios
+> also depend on the axes' split-half reliabilities, *r*~C~ and *r*~T~.
+> Assuming noise independent between halves and of equal variance across
+> electrodes, they are:
+>
+> ρ~shared~ = √(*r*~C~/*r*~T~) · (1 − *k r*~T~)/(1 − *k r*~C~)
+> ρ~whole~ = √(*r*~C~/*r*~T~) · *k*(1 − *r*~T~)/(1 − *k*² *r*~C~)
+> ρ~specific~ = −*k* √(*r*~C~ *r*~T~)
+>
+> Here *r*~C~ and *r*~T~ are the cosines between each axis's estimates from
+> the two halves, and *k* is the noise-corrected alignment of the two axes,
+> their cross cosine divided by √(*r*~C~ *r*~T~). All three were computed
+> for the axes used here (high-gamma power averaged over 0–1.5 s) and
+> averaged over splits and both assignments of halves. For LWPC, the same
+> benchmarks applied to *y*/*x*, with C and T exchanged. ρ was computed from
+> the split-averaged components, with a 95 % CI from the electrode
+> bootstrap. Whether a change occurred was decided by the block-permutation
+> test above. ρ describes the direction of a change and was reported only
+> where the component in its denominator differed from zero under that
+> test. A change was classified as lying along a reference direction when
+> the CI of ρ included that direction's benchmark and excluded the other
+> two. ρ describes only the part of each change within the plane of the two
+> axes.
+>
+> **Decoding the parts of the axes (supplement).** To ask whether each code
+> could be read out after the part it shares with the other was removed, we
+> decoded congruency and task sequence from pseudo-trials (one trial of the
+> same design cell from each participant, all of its electrodes taken from
+> that trial; the 16 design cells balanced) in each 250-ms window. In each of
+> five cross-validation folds, the two coding axes were estimated from the
+> training trials only. Each variable was then decoded from the held-out
+> trials:
+>
+> - by projection on its own axis, on the other variable's axis, on the
+>   bisector of the two, and on the part of its own axis orthogonal to the
+>   other, each classified at the midpoint of the two training classes;
+> - by PCA (90 % of the variance) and LDA with equal priors on all
+>   electrodes, and with the bisector projected out.
+>
+> We used 20 fold assignments. Chance came from 1,000 refits per variable,
+> with that variable's training labels shuffled among trials sharing the
+> other three factors. Because the axes are estimated from noisy trials,
+> their orthogonal parts carry some of a single shared code. We therefore
+> also compared every readout with 100 single-code data sets, each built
+> from the real trials with their condition means removed and their cells
+> reassigned within participant, plus one pattern per window (the bisector
+> of the observed axes) sized to the observed reliabilities, decoded with
+> four fold assignments each. Accuracies were averaged over the
+> windows shared under both label-shuffle nulls.
+>
 > **Controls.** We repeated every analysis (i) after subtracting, on every
 > trial and time point, the mean across each participant's electrodes; (ii)
 > after removing the RT-linked component of high gamma by regression within
@@ -880,31 +986,37 @@ here, so the cross-decoding and brain–behavior sections are now §2.7 and
 
 ### 2.7 Congruency ↔ switch-type cross-decoding (S5)
 
-*Copied from [`archive/methods.md` › A4](archive/methods.md#a4-congruency--switch-type-cross-decoding), Methods.*
+*Copied from [`archive/methods.md` › A4](archive/methods.md#a4-congruency--switch-type-cross-decoding), Methods.
+Updated by Claude on 2026-12-07 to the rerun with the paper's decoding settings
+(jobs 63227550, task-responsive; `decoding.md` › A4 §14); not yet reviewed. The
+controls paragraph still describes the earlier runs (old epochs, 24
+participants): they have not been rerun with these settings.*
 
 > **Data and electrodes.** We used the stimulus-locked high-gamma epochs described
 > above (70–150 Hz, −1.0 to 1.5 s, decimated to 256 Hz; correct trials only; the
-> first trial of each block omitted). We decoded all lateral prefrontal electrodes
-> whose high gamma exceeded their pre-stimulus baseline (171 electrodes from 21
-> participants). Electrodes were not selected for a congruency or switch-type
+> first trial of each block omitted). We decoded the task-responsive lateral
+> prefrontal electrodes, the electrodes of the Fig. 3 decoding (137 electrodes,
+> 19 participants). Electrodes were not selected for a congruency or switch-type
 > effect. As a regional comparison we repeated every analysis on the task-responsive
 > occipital electrodes (54 electrodes from **[N]** participants).
 >
 > **Conditions and pseudopopulation.** Trials were sorted into the four congruency
 > × switch-type cells, each pooled over the four block types. For each cell, each
 > electrode's outlier trials were removed and the electrode was randomly subsampled
-> to the smallest number of clean trials of any electrode in that cell
-> (**[n]** pseudo-trials per cell). Electrodes from all participants were then
+> to the smallest number of clean trials of any electrode in that cell (58, 47, 88
+> and 80 pseudo-trials for incongruent-repeat, incongruent-switch,
+> congruent-repeat and congruent-switch). Electrodes from all participants were then
 > concatenated into one pseudopopulation. Because electrodes were sampled
 > independently, a pseudo-trial combines different trials of the same condition
 > across electrodes, including electrodes from the same participant.
 >
 > **Decoding.** Each 250-ms window (64 samples, stepped by 62.5 ms; 37 windows) was
 > decoded separately. The features were every electrode's samples in that window.
-> The classifier was principal component analysis (components explaining 80% of the
+> The classifier was principal component analysis (components explaining 90% of the
 > training variance, refit in each fold) followed by linear discriminant analysis
-> with equal class priors. We used stratified five-fold cross-validation, repeated
-> ten times. Folds were stratified on the four cells, so every test fold was
+> with equal class priors, as for the Fig. 3 decoding. The pseudopopulation was
+> drawn five times independently, and each draw was decoded with stratified
+> five-fold cross-validation repeated five times (25 accuracy traces per decode). Folds were stratified on the four cells, so every test fold was
 > balanced on both labellings. Accuracy was the mean of the two classes' hit rates.
 >
 > **Cross-decoding.** On each fold we trained one classifier on congruency
@@ -919,10 +1031,14 @@ here, so the cross-decoding and brain–behavior sections are now §2.7 and
 > was significant.
 >
 > **Statistics.** For each decode, the null distribution came from permuting the
-> training labels within each fold and refitting. True-label accuracies (ten CV
-> repeats) were compared with the null by a one-tailed cluster-based permutation
-> test over windows (500 permutations, α = 0.05). The same test compared each
-> transfer with its ceiling. Windows centred at or before −0.125 s, which contain no
+> training labels within each fold and refitting, 200 times per pseudopopulation
+> draw (1,000 null traces). As for the Fig. 3 decoding, windows where the mean
+> true accuracy exceeded the null's 95th percentile formed candidate clusters,
+> which were tested by length against the null's longest runs (one-sided,
+> α = 0.05). Each transfer was compared with its ceiling by a one-tailed
+> cluster-based permutation test on the 25 accuracy traces (1,000
+> permutations); because these traces are cross-validation repeats and draws
+> of one data set, this comparison is descriptive. Windows centred at or before −0.125 s, which contain no
 > post-stimulus sample, served as a check on artifacts. Because the samples entering
 > these tests are CV repeats of a single pseudopopulation rather than participants,
 > we treat the window-wise results as a within-dataset reliability measure, not as
@@ -1307,8 +1423,19 @@ no power-epoch run yet.*
 > shuffle allowed (cluster-corrected). The alignment was partial: averaged over
 > the reliable windows, the cross-half cosine was 0.25 against a ceiling of
 > 0.37, and the alignment (cross / ceiling in each window, then averaged) was
-> 0.65 (95 % CI [0.56, 0.76]; Fig. 4). Because the interval excludes 1, the
-> two codes share a direction but are not a single code measured twice.
+> 0.65 (95 % CI [0.56, 0.76]; Fig. 4). The two codes were also less aligned
+> than a single code allows. A permutation test that exchanged the two axes'
+> identities between halves, participant by participant (Methods), found
+> the gap between ceiling and cross cosine larger than under exchange from
+> 0.69 to 1.06 s (cluster-corrected), and over the shared windows as a whole
+> (*P* = 0.007). The two codes therefore share a direction but are not a single code measured
+> twice. Decoding told the same story (Supplementary **[S5]**). Each variable
+> was decoded less well along the other variable's axis than a single code
+> with the same noise would allow (congruency 0.63 against 0.66 in simulated
+> single-code data, *P* = 0.04; task sequence 0.58 against 0.63, *P* = 0.01).
+> Decoding from the part of each axis orthogonal to the other could not
+> separate the two accounts: in single-code data, noise in the estimated axes
+> left that part almost as decodable (0.64 and 0.58, against 0.67 and 0.60).
 > Over the whole trial each code was dominated by one pattern (the first
 > dimension held 15–25 % of the held-out variance, the next two about 1 % each),
 > and the smallest principal angle between the two codes' subspaces was 66°
@@ -1330,6 +1457,23 @@ no power-epoch run yet.*
 > coding-axes run yet (the amplitude-epoch value was 0.63 [0.49, 0.85],
 > 152 electrodes).]**
 > **[Response-locked result, once run (§1.7).]**
+>
+> **[Draft, 2026-12-07 (Claude, not yet reviewed): the direction of each
+> adaptation, for the F5 paragraph. It uses the block-permutation *p* as the
+> test, as the Methods now say, which settles the decision below in favour
+> of the permutation test.]** Within the plane of the two axes, LWPS moved the
+> task-sequence separation along the part of the task-sequence axis
+> orthogonal to the congruency axis. Its component along the task-sequence
+> axis was 0.41 (95 % CI [0.24, 0.58], *p* = 0.011), with −0.15
+> ([−0.33, 0.02], *p* = 0.44) along the congruency axis: a direction ratio
+> of −0.37 [−0.92, 0.04]. That holds the benchmark for a task-sequence-specific
+> change (−0.38) and excludes those for a proportional change of the whole
+> task-sequence code (0.65) and for a change along the shared direction
+> (1.26; split-half reliabilities 0.56 for congruency and 0.46 for task
+> sequence, noise-corrected alignment 0.75). Axes from 0.6–1.4 s gave the same
+> classification (−0.42 [−0.84, −0.07]). LWPC's component along its own axis
+> did not differ from zero under the block permutation (0.21 [0.04, 0.38],
+> *p* = 0.31), so its direction was not interpreted.
 >
 > **[F5 paragraph, to write: the block separations. All lPFC, 0–1.5 s axes,
 > oblique coordinates (`block_summary.json`, shuffled-blocks null 1000): the
@@ -1497,48 +1641,40 @@ scores as matched small multiples with shared axes and one legend
 
 ### 3.6 Congruency ↔ switch-type cross-decoding (S5)
 
-*Copied from [`archive/methods.md` › A4](archive/methods.md#results-draft), Results (draft). It
-states only what the full-trial runs support. Choose the bracketed variants once
-the seeds and the electrode-matched region comparison are in.*
+*Rewritten by Claude on 2026-12-07 for the rerun with the paper's decoding
+settings (task-responsive lPFC, good set, power epochs; job 63227550;
+[`decoding.md`](decoding.md) › A4 §14); not yet reviewed. Panels:
+`dcc_scripts/decoding/results/<E>_subjects-good/cross_decoding_lpfc_no_insula_sig_none_boot5x5_shuf200_pca0.9_percentile/stimulus_main_effect_conditions/panels/`.
+The all-lPFC rerun is not reported: its congruency decode is above the
+shuffle before the stimulus (12 windows), most likely a block confound of the
+unbalanced 4-cell set. The RT and overall-activity controls of the earlier
+draft (old epochs, 24 participants, PCA 0.80) have not been rerun with these
+settings; the bracketed sentences keep their old numbers until they are.*
 
-> Congruency and switch type were each decodable from the task-responsive lPFC
-> population. Congruency was decodable from the window centred at +0.12 s, with
-> peak accuracy 0.76. Switch type was decodable from +0.31 s, with peak 0.76. A
-> congruency decoder also predicted switch type, and a switch-type decoder
-> predicted congruency, but only from the window centred at +0.62 s (covering
-> 0.50–0.75 s) onward, and well below the within-contrast accuracy. The
-> congruency decoder retained 47% of switch type's above-chance accuracy, and
-> was below it in 19 of 37 windows. The switch-type decoder retained 26% of
-> congruency's, and was below it in 28 windows. No window before the stimulus
-> was significant in any of the four decodes. Removing each participant's mean
+> Congruency and task sequence were each decodable from the task-responsive lPFC
+> population (137 electrodes, 19 participants), from the windows centred at
+> 0.19 s and 0.31 s, with peak accuracies of 0.76 and 0.70. A congruency
+> decoder also predicted task sequence, and a task-sequence decoder predicted
+> congruency, but only from 0.69 s and 0.75 s onward, and below the
+> within-contrast accuracy. The congruency decoder retained 62 % of
+> task sequence's above-chance accuracy, and the task-sequence decoder 29 % of
+> congruency's. No window before the stimulus was significant in any of the
+> four decodes. The two contrasts thus share part of their population code,
+> late in the trial, without being one code.
+>
+> **[Overall activity, old run, to rerun:]** Removing each participant's mean
 > activity lowered both within-contrast accuracies (peaks 0.63 and 0.65) but
-> left the transfers nearly unchanged (15 and 14 windows; 81% and 77%
-> retained). The shared component is therefore not a uniform rise in activity.
-> The two contrasts thus engage the same electrodes along partly shared
-> population codes, sharing a component that appears only late in the trial.
+> left the transfers nearly unchanged (81 % and 77 % retained), so the shared
+> component is not a uniform rise in activity.
 >
-> *(2026-10-16: "largely distinct" changed to "partly shared" here; the
-> coding axes put the noise-corrected alignment at about 0.7 (§3.4).
-> [`archive/methods.md`](archive/methods.md) and [`decoding.md` › A4 §13.8.4](decoding.md#138-results-2026-10-01)
-> still have the old wording. The RT sentence for the main text is now §3.4's;
-> the bracketed RT choice below is for S5, once A4's own seeds are in.)*
->
-> **[One of the following, depending on the seeds:]** *(if the RT-matched −
-> random gap exceeds the seed spread)* After matching RTs across the four
-> cells, the transfer was reduced relative to a trial-count control
-> (congruency → switch: 43% vs 70% retained; switch → congruency: 12% vs 39%)
-> and confined to 0.5–1.1 s after the stimulus, before most responses (median
-> RT 1.17 s). Part of the shared component therefore reflects the RT difference
-> shared by incongruent and switch trials. *(otherwise)* RT matching did not
-> change the transfer beyond the variability between pseudopopulation draws.
->
-> **[Region sentence, once lPFC has been subsampled to 54 electrodes:]**
-> Occipital electrodes showed a transfer retaining a similar share of their
-> ceilings (54% and 23%), but at +1.0 s and later rather than at 0.5–1.0 s.
-
-⚠️ Before quoting the RT-matched switch → congruency share (12 %), recompute it
-over post-stimulus windows only: 6 of that ceiling's 20 significant windows are
-pre-stimulus ([`decoding.md` › A4 §13.8.3](decoding.md#138-results-2026-10-01)).
+> **[RT, old run, to rerun; one of the following, depending on the seeds:]**
+> *(if the RT-matched − random gap exceeds the seed spread)* After matching RTs
+> across the four cells, the transfer was reduced relative to a trial-count
+> control (congruency → task sequence: 43 % vs 70 % retained; task sequence →
+> congruency: 12 % vs 39 %). Part of the shared component therefore reflects
+> the RT difference shared by incongruent and switch trials. *(otherwise)* RT
+> matching did not change the transfer beyond the variability between
+> pseudopopulation draws.
 
 ### 3.7 Brain–behavior (S-BB)
 
@@ -1748,6 +1884,11 @@ S-N4.*
 > (purple; cluster-corrected by run length) and where the 95 % CI of ceiling − cross
 > excludes 0 (green; pointwise and uncorrected, shown descriptively; the test
 > that the codes are not one is the window-averaged alignment, see text).
+> **[2026-12-07: the "not one code" test is now the axis-exchange permutation
+> test (Methods). Consider drawing its cluster (0.69–1.06 s, cluster-corrected)
+> as the green bar instead of the pointwise bootstrap mark; `swap_test.csv` →
+> `cluster` in the paper run's `swap_test/`. The figure has not been
+> changed.]**
 > Supplementary: cross / ceiling with its 95 % CI.
 > **[Bootstrap unit (2026-11-13): electrodes within participant in the main
 > text, as the power traces and the anatomy; the participant-level numbers

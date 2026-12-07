@@ -35,6 +35,10 @@ The two tests of §3.2, both needed for "partly shared":
     because a participant's electrodes share trials): its CI excludes 0.
 Windows whose ceilings' CIs include 0 carry no reliable code and are flagged.
 `compare_coding_axes` computes all of it from the in-memory tables.
+`swap_test` is the permutation version of "not one code" (exchange the two
+axes' identities per participant; docs/coding_axes.md §18), and
+`single_code` / `single_code_surrogate` make data with the real noise and
+one planted code to check it (and the axis decoding) against.
 
 Controls (§3.3): `rt_control` adjusts or RT-matches the trials before scoring
 (with a random-subset control for the matching); `remove_mean` is an option of
@@ -62,6 +66,18 @@ _PAIRS = {'cA_sB': ('mxA', 'myB'), 'cB_sA': ('mxB', 'myA'),
           'sA_sA': ('myA', 'myA'), 'sB_sB': ('myB', 'myB')}
 
 
+def _complete_rows(per_split):
+    """`per_split`'s rows of the electrodes defined on every split and window,
+    sorted by window, split and electrode: the order of `axis_arrays`."""
+    d = per_split if 'window' in per_split else per_split.assign(window=0)
+    n_cells = d.groupby(['window', 'split']).ngroups
+    d = d.dropna(subset=list(AXIS_COLS))
+    d = d[d.groupby('electrode')['split'].transform('size') == n_cells]
+    if d.empty:
+        raise ValueError("no electrode has all four effects on every split and window")
+    return d.sort_values(['window', 'split', 'electrode'])
+
+
 def axis_arrays(per_split):
     """``(subjects, {col: (windows, splits, electrodes)})`` for `AXIS_COLS`;
     `subjects` names each electrode's participant, in electrode order.
@@ -69,13 +85,7 @@ def axis_arrays(per_split):
     Keeps the electrodes defined on every split and window, so every cosine is
     over the same electrodes (the rule `map_reliability` uses). The subspace
     test (`coding_subspaces`) reads its effect matrices from here too."""
-    d = per_split if 'window' in per_split else per_split.assign(window=0)
-    n_cells = d.groupby(['window', 'split']).ngroups
-    d = d.dropna(subset=list(AXIS_COLS))
-    d = d[d.groupby('electrode')['split'].transform('size') == n_cells]
-    if d.empty:
-        raise ValueError("no electrode has all four effects on every split and window")
-    d = d.sort_values(['window', 'split', 'electrode'])
+    d = _complete_rows(per_split)
     shape = (d['window'].nunique(), d['split'].nunique(), d['electrode'].nunique())
     subjects = d.drop_duplicates('electrode')['subject'].to_numpy()   # electrode order
     return subjects, {c: d[c].to_numpy(float).reshape(shape) for c in AXIS_COLS}
@@ -431,3 +441,190 @@ def compare_coding_axes(per_split, null=None, n_boot=2000, seed=0, alpha=0.05,
         n_boot=n_boot, boot_unit=boot_unit, seed=seed, alpha=alpha,
         n_perm={f: int(len(d)) for f, d in (null or {}).items()})
     return table, summary
+
+
+# ---------------------------------------------------------------------------
+# "Not one code?" as a permutation test: exchange the two axes' identities
+# ---------------------------------------------------------------------------
+
+def _participant_sums(x, index, n):
+    """(windows, splits, electrodes) -> (participants, windows, splits): each
+    participant's sum over its electrodes (`index` maps electrode -> participant)."""
+    out = np.zeros((n,) + x.shape[:2])
+    np.add.at(out, index, np.moveaxis(x, -1, 0))
+    return out
+
+
+def _swap_cosines(totals, deltas, z):
+    """Split-averaged (cross, cos_C, cos_T), each (draws, windows), with the
+    half-B congruency and switch effects of the participants where `z`
+    (draws, participants) is 1 exchanged. `totals` hold every dot product
+    with nobody swapped, `deltas` each participant's change in it on swapping
+    (`swap_test`)."""
+    d = {k: totals[k][None] + np.tensordot(z, v, axes=([1], [0])) for k, v in deltas.items()}
+    aa, ss = totals['cA_cA'][None], totals['sA_sA'][None]
+
+    def cos(ab, a2, b2):
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return ab / np.sqrt(a2 * b2)
+    cross = 0.5 * (cos(d['cA_sB'], aa, d['sB_sB']) + cos(d['sA_cB'], ss, d['cB_cB']))
+    cos_c = cos(d['cA_cB'], aa, d['cB_cB'])
+    cos_t = cos(d['sA_sB'], ss, d['sB_sB'])
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', RuntimeWarning)
+        return tuple(np.nanmean(v, axis=-1) for v in (cross, cos_c, cos_t))
+
+
+def ceiling_gap(cross, cos_c, cos_t):
+    """G = cos_C * cos_T - cross * |cross|: the squared form of ceiling - cross,
+    about 0 under a single code and defined whatever the ceilings' signs."""
+    return cos_c * cos_t - cross * np.abs(cross)
+
+
+def swap_test(per_split, summary_windows=None, n_perm=1000, seed=0, alpha=0.05,
+              chunk=250):
+    """Were the two codes one? A permutation test that exchanges the axes'
+    identities (docs/coding_axes.md §18).
+
+    Under a single code the congruency and switch axes are the same direction
+    up to noise, so which is which does not matter. Each draw picks every
+    participant with probability 0.5 and, for those picked, exchanges the
+    congruency and switch effects of all of their electrodes in half B of
+    every split: their ceiling pairs become cross pairs and back. The same
+    assignment holds in every split and window. The statistic, per window, is
+    `ceiling_gap` of the split-averaged cosines.
+
+    Before permuting, each half's switch effects are rescaled to the norm (over
+    the pooled electrodes) of the congruency effects in the same half, split
+    and window; every cosine is unchanged, but the swapped vectors are then on
+    the same scale as what they replace.
+
+    `per_split` is the real-label table (module docstring); `summary_windows`
+    (window indices or a boolean mask) are the windows G is averaged over for
+    the one-number test (the paper uses the windows shared under both
+    label-shuffle nulls, chosen on the cross cosine alone). Draws are seeded
+    from `seed`; the observed assignment (nobody swapped) is not among them.
+
+    Returns ``(table, summary, null)``: `table` one row per window with
+    cross, cos_C, cos_T, G, the null's (1 - alpha) percentile `null_hi`,
+    pointwise one-sided `p` and `cluster` (inside a run of windows above
+    `null_hi` longer than the null's runs: `shared_windows`); `summary` the
+    cluster windows, the window-averaged G with its permutation p
+    (1 + draws at least as large) / (n_perm + 1), and the settings; `null`
+    the (n_perm, windows) G of every draw."""
+    subjects, a = axis_arrays(per_split)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        scale = {h: np.linalg.norm(a[f'mx{h}'], axis=-1, keepdims=True)
+                 / np.linalg.norm(a[f'my{h}'], axis=-1, keepdims=True) for h in 'AB'}
+    cA, cB = a['mxA'], a['mxB']
+    sA, sB = a['myA'] * scale['A'], a['myB'] * scale['B']
+    names, index = np.unique(subjects, return_inverse=True)
+    n_subj = len(names)
+    ps = {k: _participant_sums(x, index, n_subj) for k, x in dict(
+        cA_sB=cA * sB, cA_cB=cA * cB, sA_cB=sA * cB, sA_sB=sA * sB,
+        cB_cB=cB * cB, sB_sB=sB * sB, cA_cA=cA * cA, sA_sA=sA * sA).items()}
+    totals = {k: v.sum(0) for k, v in ps.items()}
+    # what swapping one participant changes: B's congruency <-> switch
+    deltas = dict(cA_sB=ps['cA_cB'] - ps['cA_sB'], cA_cB=ps['cA_sB'] - ps['cA_cB'],
+                  sA_cB=ps['sA_sB'] - ps['sA_cB'], sA_sB=ps['sA_cB'] - ps['sA_sB'],
+                  cB_cB=ps['sB_sB'] - ps['cB_cB'], sB_sB=ps['cB_cB'] - ps['sB_sB'])
+
+    cross, cos_c, cos_t = (v[0] for v in _swap_cosines(totals, deltas, np.zeros((1, n_subj))))
+    observed = ceiling_gap(cross, cos_c, cos_t)
+    rng = np.random.default_rng(seed)
+    null = []
+    for start in range(0, n_perm, chunk):
+        z = (rng.random((min(chunk, n_perm - start), n_subj)) < 0.5).astype(float)
+        null.append(ceiling_gap(*_swap_cosines(totals, deltas, z)))
+    null = np.concatenate(null)
+
+    pct = 100 * (1 - alpha)
+    table = pd.DataFrame(dict(window=np.arange(len(observed)), cross=cross, cos_C=cos_c,
+                              cos_T=cos_t, G=observed))
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', RuntimeWarning)
+        table['null_hi'] = np.nanpercentile(null, pct, axis=0)
+    table['p'] = ((null >= observed).sum(0) + 1) / (n_perm + 1)
+    table['cluster'] = shared_windows(observed, null, percentile=pct, cluster_percentile=pct)
+
+    summary = dict(n_perm=n_perm, seed=seed, alpha=alpha, n_subjects=n_subj,
+                   n_electrodes=len(subjects),
+                   cluster_windows=table.loc[table['cluster'], 'window'].tolist(),
+                   any_cluster=bool(table['cluster'].any()))
+    if summary_windows is not None:
+        mask = np.zeros(len(observed), bool)
+        sw = np.asarray(summary_windows)
+        mask[sw if sw.dtype != bool else np.flatnonzero(sw)] = True
+        if mask.any():
+            obs_mean = float(np.nanmean(observed[mask]))
+            null_mean = np.nanmean(null[:, mask], axis=1)
+            summary.update(summary_windows=np.flatnonzero(mask).tolist(), mean_G=obs_mean,
+                           p_mean=float(((null_mean >= obs_mean).sum() + 1) / (n_perm + 1)))
+        else:
+            summary.update(summary_windows=[], mean_G=None, p_mean=None)
+    return table, summary, null
+
+
+def single_code(per_split):
+    """The one code `single_code_surrogate` plants, fitted to the real axes:
+    per window, one unit pattern u over electrodes, the bisector of the
+    observed congruency and switch axes (each averaged over splits and halves),
+    and the two effects' sizes a and b, with a^2 and b^2 the observed
+    reproducible energies, split-averaged sum_e c_A c_B and s_A s_B (0 where
+    negative). In expectation each planted axis then has the observed
+    split-half reliability and size, while the two are one code.
+
+    `per_split` is the real-label table. Returns a small dict (electrodes,
+    `pattern` (windows, electrodes), `size_c`, `size_s` (windows,)), cheap to
+    pass to parallel workers."""
+    subjects, a = axis_arrays(per_split)
+    electrodes = _complete_rows(per_split).drop_duplicates('electrode')['electrode'].to_numpy()
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', RuntimeWarning)
+        c_bar = 0.5 * (a['mxA'] + a['mxB']).mean(1)          # (windows, electrodes)
+        s_bar = 0.5 * (a['myA'] + a['myB']).mean(1)
+        unit = lambda v: v / np.linalg.norm(v, axis=-1, keepdims=True)
+        pattern = np.nan_to_num(unit(unit(c_bar) + unit(s_bar)))
+        energy_c = np.nanmean((a['mxA'] * a['mxB']).sum(-1), 1)
+        energy_s = np.nanmean((a['myA'] * a['myB']).sum(-1), 1)
+    return dict(electrodes=electrodes, pattern=pattern,
+                size_c=np.sqrt(np.clip(energy_c, 0, None)),
+                size_s=np.sqrt(np.clip(energy_s, 0, None)))
+
+
+def single_code_surrogate(df, hg_windows, code, rng):
+    """Trial data with ONE planted code, the real noise and design: the
+    simulation that checks `swap_test` and the axis decoding against what a
+    single code plus noise gives.
+
+    1. Noise: each electrode's HG minus its mean in each of the 16 design cells
+       (congruency x switch type x both proportions), per window, so every real
+       condition effect is removed and the trial-to-trial noise is kept. Each
+       participant's trials are then reassigned to the design cells at random
+       (one permutation per participant, shared by its electrodes, so the noise
+       correlations between electrodes are kept; cell counts are kept), so each
+       call gives a fresh noise draw.
+    2. Code: `code` (from `single_code`): the congruency effect size_c * u and
+       the switch effect size_s * u, added as +/- half the effect on each
+       factor's two levels. Electrodes not in `code` get none.
+
+    `df`, `hg_windows` as for `main_effect_mean_diffs`. Returns
+    ``(df, hg_windows)`` to score like the real data."""
+    hg = np.asarray(hg_windows, float)
+    design = list(DESIGN_COLS)
+    cell = df.groupby(['electrode', *design], sort=False, dropna=False).ngroup().to_numpy()
+    sums = np.zeros((cell.max() + 1, hg.shape[1]))
+    counts = np.zeros_like(sums)
+    ok = np.isfinite(hg)
+    np.add.at(sums, cell, np.where(ok, hg, 0.0))
+    np.add.at(counts, cell, ok.astype(float))
+    with np.errstate(divide='ignore', invalid='ignore'):
+        noise = hg - (sums / counts)[cell]
+    out = permute_within_cells(df, design, rng)          # every factor: within participant
+    work, _ = sfs._proportion_work(out)
+    sign_c = np.where(work['_scond'].to_numpy() == 1.0, 0.5, -0.5)
+    sign_s = np.where(work['_fcond'].to_numpy() == 1.0, 0.5, -0.5)
+    pos = pd.Index(code['electrodes']).get_indexer(out['electrode'].to_numpy())
+    pattern = np.where(pos[:, None] >= 0, code['pattern'].T[np.clip(pos, 0, None)], 0.0)
+    planted = pattern * (sign_c[:, None] * code['size_c'] + sign_s[:, None] * code['size_s'])
+    return out, noise + planted

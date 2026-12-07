@@ -984,3 +984,29 @@ def test_anatomy_job_runs_the_section15_and_16_followups_on_its_outputs(tmp_path
     # §19 as the follow-up script writes it, in the run's own folder
     assert 'LONG_DF_CSV not set' in (out / 'summary_section19.txt').read_text()
     assert 'slope_by_electrode' in (out / 'section19.json').read_text()
+
+
+def test_local_similarity_main_effect_balance_tells_intermixed_from_patchy():
+    """The congruency − switch balance (dm, added 2026-12-07) behaves as the
+    LWPC − LWPS one: with the main effects carried in mx / my, an intermixed
+    pair of maps leaves the balance no local excess, a patchy pair does, and
+    the comparison sets the balance against its own two single scores."""
+    def with_main_effects(world):
+        tab, ps = world
+        return tab, ps.assign(mxA=ps['xA'], mxB=ps['xB'], myA=ps['yA'], myB=ps['yB'])
+
+    mixed = sfa.local_similarity(*reversed(with_main_effects(_local_world('intermixed'))),
+                                 n_perm=500, n_boot=200)
+    patchy = sfa.local_similarity(*reversed(with_main_effects(_local_world('patchy'))),
+                                  n_perm=500, n_boot=200)
+    for res in (mixed, patchy):
+        assert _near(res, 'congruency')['p_greater'] < 0.01
+    assert (_near(mixed, 'congruency − switch')['excess']
+            < 0.25 * _near(mixed, 'congruency')['excess'])
+    assert _near(patchy, 'congruency − switch')['p_greater'] < 0.01
+    cmp = mixed['comparison']
+    own = cmp[cmp['balance'] == 'congruency − switch']
+    assert set(own['score']) == {'congruency', 'switch'}
+    assert (own['difference_hi'] < 0).all()        # the balance shares less than either map
+    # the LWPC − LWPS balance is still compared with the single scores, not with dm
+    assert 'congruency − switch' not in set(cmp.loc[cmp['balance'] == 'LWPC − LWPS', 'score'])

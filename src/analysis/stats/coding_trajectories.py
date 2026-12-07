@@ -209,7 +209,8 @@ def trajectory_sums(df, hg_windows, axis_hg, n_splits=200, seed=0, remove_mean=F
     over each participant's electrodes defined everywhere (axes on every split
     and axis window; every cell of every block on every split, half and time
     bin). `info` has the subjects, the electrodes kept and dropped per
-    participant, and `unit_subjects`, each unit's participant.
+    participant, `electrodes` (the kept ones' names) and `unit_subjects`, each
+    unit's participant.
     """
     axis_hg = np.asarray(axis_hg, float)
     if axis_hg.ndim == 1:
@@ -219,7 +220,7 @@ def trajectory_sums(df, hg_windows, axis_hg, n_splits=200, seed=0, remove_mean=F
     if by not in ('participant', 'electrode'):
         raise ValueError(f"by must be 'participant' or 'electrode', not {by!r}")
     parts = {k: [] for k in _TRAJECTORY_SUMS}
-    info = dict(subjects=[], n_kept=[], n_dropped=[], unit_subjects=[])
+    info = dict(subjects=[], n_kept=[], n_dropped=[], unit_subjects=[], electrodes=[])
     # per-electrode products, then summed over the participant's electrodes
     # unless the units are electrodes
     unit = (lambda x: x) if by == 'electrode' else (lambda x: x.sum(0))
@@ -235,6 +236,7 @@ def trajectory_sums(df, hg_windows, axis_hg, n_splits=200, seed=0, remove_mean=F
         info['subjects'].append(subj)
         info['n_kept'].append(int(ok.sum()))
         info['n_dropped'].append(int((~ok).sum()))
+        info['electrodes'] += list(np.asarray(elecs)[ok])
         c, s, centred, blocks = c[ok], s[ok], centred[ok], blocks[ok]
         info['unit_subjects'] += [subj] * (int(ok.sum()) if by == 'electrode' else 1)
         parts['cc'].append(unit(c * c))
@@ -476,6 +478,21 @@ def _with_overall(a, axis=-2):
     return np.concatenate([a, a.mean(axis, keepdims=True)], axis)
 
 
+def _block_draws(sums, info, coordinates, n_boot, boot_seed, boot_unit, chunk=25):
+    """Bootstrap draws (`boot_unit`) of the block separations and contrasts,
+    each with the overall bin appended (`_with_overall`): (n_boot, variables,
+    2 axes, n_axes, time + 1, blocks or contrasts). Everything is a ratio of
+    electrode sums, so a draw only re-weights them."""
+    rng = np.random.default_rng(boot_seed)
+    b_seps, b_cons = [], []
+    for start in range(0, n_boot, chunk):
+        w = _boot_weights(info, min(chunk, n_boot - start), rng, boot_unit)
+        draws = _separations(_weighted(sums, w), coordinates)   # (draws, variables, 2, axes, time, blocks)
+        b_seps.append(_with_overall(draws))
+        b_cons.append(_with_overall(_contrasts(draws)))
+    return np.concatenate(b_seps), np.concatenate(b_cons)
+
+
 def block_separations(df, hg_windows, axis_hg, axis_labels=None, n_splits=200, seed=0,
                       remove_mean=False, coordinates='oblique', n_boot=1000, alpha=0.05, boot_seed=None,
                       chunk=25, null=None, boot_unit='electrode'):
@@ -526,18 +543,11 @@ def block_separations(df, hg_windows, axis_hg, axis_labels=None, n_splits=200, s
     seps, cons = _with_overall(total), _with_overall(_contrasts(total))
     p = None if null is None else _perm_p(cons, null[key])
 
-    # bootstrap (`boot_unit`); everything is a ratio of electrode sums, so a
-    # draw only re-weights them
-    rng = np.random.default_rng(seed if boot_seed is None else boot_seed)
-    b_seps, b_cons = [], []
-    for start in range(0, n_boot, chunk):
-        w = _boot_weights(info, min(chunk, n_boot - start), rng, boot_unit)
-        draws = _separations(_weighted(sums, w), coordinates)   # (draws, variables, 2, axes, time, blocks)
-        b_seps.append(_with_overall(draws))
-        b_cons.append(_with_overall(_contrasts(draws)))
+    b_seps, b_cons = _block_draws(sums, info, coordinates, n_boot,
+                                  seed if boot_seed is None else boot_seed, boot_unit, chunk)
     q = [100 * alpha / 2, 100 * (1 - alpha / 2)]
-    seps_lo, seps_hi = np.percentile(np.concatenate(b_seps), q, axis=0)
-    cons_lo, cons_hi = np.percentile(np.concatenate(b_cons), q, axis=0)
+    seps_lo, seps_hi = np.percentile(b_seps, q, axis=0)
+    cons_lo, cons_hi = np.percentile(b_cons, q, axis=0)
 
     n_t = seps.shape[-2]
     windows = [*range(n_t - 1), -1]
@@ -805,3 +815,122 @@ def proportion_trajectories(df, hg_windows, axis_hg, axis_labels=None, n_splits=
                    alpha=alpha, remove_mean=bool(remove_mean),
                    n_null=None if null is None else int(len(null['changes'])))
     return pd.DataFrame(traj_rows), pd.DataFrame(change_rows), summary
+
+
+# ---------------------------------------------------------------------------
+# Direction of each adaptation in the coding plane (docs/coding_axes.md §19)
+# ---------------------------------------------------------------------------
+
+ADAPTATIONS = {'congruency': 'LWPC', 'switchType': 'LWPS'}
+DIRECTIONS = ('shared', 'whole', 'specific')
+
+
+def direction_benchmarks(r_own, r_other, k):
+    """The direction ratio rho = (component along the other axis) / (along
+    the variable's own axis) that a change along each reference direction
+    gives, on axes estimated from noisy halves.
+
+    shared    the bisector of the two axes (one difficulty / demand signal)
+    whole     the variable's own axis (a proportional change of its code)
+    specific  the part of its own axis orthogonal to the other axis
+
+    `r_own`, `r_other` are the two axes' split-half reliabilities (the cosine
+    between each axis's estimates from the two halves), `k` the noise-corrected
+    alignment, cross / sqrt(r_own r_other). Noise-free (r = 1) they are 1, 0
+    and -k. Assumes noise independent between halves and of equal variance
+    across electrodes: the estimated unit axes then carry sqrt(r) of the true
+    ones and their cosine is k sqrt(r_own r_other), and the oblique coordinates
+    follow. For LWPS (own = task sequence) rho is x / y, for LWPC y / x."""
+    root = np.sqrt(r_other / r_own)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        return dict(shared=root * (1 - k * r_own) / (1 - k * r_other),
+                    whole=root * k * (1 - r_own) / (1 - k ** 2 * r_other),
+                    specific=-k * np.sqrt(r_own * r_other))
+
+
+def _classify(lo, hi, bench):
+    """The reference direction whose benchmark the CI [lo, hi] contains while
+    excluding the other two; 'none' if it contains none, 'ambiguous' if
+    several."""
+    inside = [d for d in DIRECTIONS if lo <= bench[d] <= hi]
+    return inside[0] if len(inside) == 1 else ('none' if not inside else 'ambiguous')
+
+
+def adaptation_directions(df, hg_windows, axis_hg, axis_labels=None, n_splits=200, seed=0,
+                          remove_mean=False, n_boot=1000, alpha=0.05, boot_seed=None,
+                          chunk=25, null=None, boot_unit='electrode'):
+    """Along which direction in the coding plane does each adaptation move
+    the separation?
+
+    Each adaptation is the change of its variable's held-out separation with
+    its own proportion (LWPC: congruency, 25 % minus 75 % incongruent blocks;
+    LWPS: task sequence, 25 % minus 75 % switch blocks), averaged over time
+    bins, in the oblique coordinates of `block_separations` (the same axes,
+    halves, electrodes and, with the same `boot_seed`, bootstrap draws). Its
+    direction ratio rho = other-axis component / own-axis component (LWPS:
+    x / y; LWPC: y / x) is compared with `direction_benchmarks`, computed from
+    the reliabilities and alignment of the same axes (HG averaged over each
+    axis window, split-averaged, both pairings of halves).
+
+    rho describes the in-plane direction of a change, so it is reported only
+    where the own-axis component differs from 0 under `null` (the
+    `block_null` draws of the same data: two-sided p < `alpha`); without
+    `null` every row is reported. A change lies along a reference direction
+    when rho's bootstrap CI holds that direction's benchmark and not the
+    other two (`classification`).
+
+    Returns ``(table, summary)``: one row per axis window and adaptation with
+    the two components (CIs, p), rho and its CI, r_own, r_other, cross, k, the
+    three benchmarks, `reported` and `classification`; and the same as a dict."""
+    sums, info, axis_labels = _present_sums(df, hg_windows, axis_hg, axis_labels, n_splits,
+                                            seed, remove_mean, _PROJECTION_SUMS)
+    total = _separations(_weighted(sums, np.ones(len(sums['cc']))))
+    cons = _with_overall(_contrasts(total))
+    _, b_cons = _block_draws(sums, info, 'oblique', n_boot,
+                             seed if boot_seed is None else boot_seed, boot_unit, chunk)
+    p = None if null is None else _perm_p(cons, null['contrasts'])
+
+    # the axes' reliabilities and alignment, on the same halves and electrodes
+    axis_hg = np.asarray(axis_hg, float).reshape(len(df), -1)
+    axes = sfs.main_effect_mean_diffs(df, axis_hg, remove_mean=remove_mean,
+                                      halves=sfs.shared_halves(df, n_splits=n_splits, seed=seed))
+    cos = ca.coding_axis_cosines(axes[axes['electrode'].isin(info['electrodes'])])
+
+    q = [100 * alpha / 2, 100 * (1 - alpha / 2)]
+    rows = []
+    for a, label in enumerate(axis_labels):
+        r_c = float(cos.loc[a, 'congruency_ceiling'])
+        r_t = float(cos.loc[a, 'switch_ceiling'])
+        cross = float(cos.loc[a, 'cross'])
+        k = cross / np.sqrt(r_c * r_t) if r_c > 0 and r_t > 0 else np.nan
+        for v, var in enumerate(VARIABLES):
+            j = CONTRASTS.index(OWN_PROPORTION[var])
+            own, other = cons[v, 0, a, -1, j], cons[v, 1, a, -1, j]
+            b_own, b_other = b_cons[:, v, 0, a, -1, j], b_cons[:, v, 1, a, -1, j]
+            with np.errstate(divide='ignore', invalid='ignore'):
+                rho, b_rho = other / own, b_other / b_own
+            r_own, r_other = (r_c, r_t) if var == 'congruency' else (r_t, r_c)
+            bench = direction_benchmarks(r_own, r_other, k)
+            lo, hi = np.nanpercentile(b_rho, q)
+            p_own = None if p is None else float(p[v, 0, a, -1, j])
+            reported = p_own is None or p_own < alpha
+            rows.append(dict(
+                axes=label, adaptation=ADAPTATIONS[var], variable=var,
+                proportion=OWN_PROPORTION[var],
+                own_component=float(own), own_lo=float(np.percentile(b_own, q[0])),
+                own_hi=float(np.percentile(b_own, q[1])), p_own=p_own,
+                other_component=float(other), other_lo=float(np.percentile(b_other, q[0])),
+                other_hi=float(np.percentile(b_other, q[1])),
+                p_other=None if p is None else float(p[v, 1, a, -1, j]),
+                rho=float(rho), rho_lo=float(lo), rho_hi=float(hi),
+                r_own=r_own, r_other=r_other, cross=cross, k=float(k),
+                **{f'benchmark_{d}': float(bench[d]) for d in DIRECTIONS},
+                reported=bool(reported),
+                classification=_classify(lo, hi, bench) if reported else 'not reported'))
+    table = pd.DataFrame(rows)
+    summary = dict(rows=table.to_dict('records'), n_electrodes=int(sum(info['n_kept'])),
+                   n_subjects=int(sum(k > 0 for k in info['n_kept'])), n_splits=n_splits,
+                   n_boot=n_boot, boot_unit=boot_unit, seed=seed, boot_seed=boot_seed,
+                   alpha=alpha, remove_mean=bool(remove_mean),
+                   n_null=None if null is None else int(len(null['contrasts'])))
+    return table, summary

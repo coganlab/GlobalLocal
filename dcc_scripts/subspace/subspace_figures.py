@@ -700,3 +700,96 @@ def plot_proportion_trajectories(traj, changes, label, out_path):
     traj = traj[traj['axes'] == label]
     return _plane_panels(traj, _proportion_panel, SIZES['proportion_trajectories'],
                          _stem(out_path))
+
+
+# ---- follow-ups to "not one code" (docs/coding_axes.md §18, §20) -------------
+
+def plot_swap_test(table, out_path, time_label=time_axis_label(), shared=None):
+    """The identity-swap test (§18): the gap G = cos_C cos_T - cross |cross|
+    over time against its swap null (the band up to the null's 95th
+    percentile, `null_hi`), a bar over the windows where G is above the null
+    (run-length clusters), and a thin bar over `shared` (the windows G is
+    averaged over for the one-number test). `table` is swap_test.csv."""
+    t = table['window_center'].to_numpy()
+    half = np.median(np.diff(t)) / 2 if len(t) > 1 else 0.05
+    with plt.rc_context(RC):
+        fig, ax = plt.subplots(figsize=SIZES['cosines'])
+        _zero(ax)
+        ax.fill_between(t, np.minimum(0, table['null_hi']), table['null_hi'], color=SHUFFLE,
+                        alpha=BAND_ALPHA, lw=0, zorder=1, label='Swap null (95th pct.)')
+        ax.plot(t, table['G'], color=CEILING, lw=LW, zorder=5,
+                label='Ceiling² − cross²')
+        top = np.nanmax(np.r_[table['G'], table['null_hi']])
+        rows = [('cluster', CEILING, 'G > swap null')]
+        if shared is not None:
+            table = table.assign(shared=np.asarray(shared, bool))
+            rows.append(('shared', CROSS, 'Averaged (shared)'))
+        names_at = ax.get_yaxis_transform()
+        for i, (col, color, text) in enumerate(rows):
+            y = top * (1.1 + 0.1 * i)
+            for start, end in true_runs(table[col]):
+                ax.hlines(y, t[start] - half, t[end] + half, color=color, lw=2 if i == 0 else 1)
+            ax.annotate(text, (1.0, y), xycoords=names_at, xytext=(4, 0),
+                        textcoords='offset points', ha='left', va='center',
+                        fontsize=FONT_SIZE - 1.5, color=LABEL_INK, annotation_clip=False)
+        ax.set(xlabel=time_label, ylabel='Gap G')
+        ax.legend(loc='upper left', bbox_to_anchor=(1.02, 0.6), frameon=False,
+                  borderaxespad=0, handlelength=1.6)
+        return _save(fig, _stem(out_path))
+
+
+# The axis-decoding readouts (§20): (method, colour, line style, label).
+DECODING_ROWS = {
+    'readouts': (('own', CEILING, '-', 'Own axis'), ('specific', INK, '-', 'Specific part'),
+                 ('shared', GREY, '-', 'Shared (bisector)'), ('other', CROSS, '-', 'Other axis')),
+    'lda': (('lda_full', CEILING, '-', 'PCA–LDA, all'),
+            ('lda_residual', INK, '-', 'PCA–LDA, shared removed'))}
+
+
+def plot_axis_decoding(table, out_path, time_label=time_axis_label()):
+    """The axis decoding (§20): one column per variable, the 1-D readouts on
+    top and PCA -> LDA below. Each line is the mean accuracy over CV repeats;
+    the grey band is the chance null's 95th percentile (the strictest over
+    the methods drawn); dotted lines are the single-code surrogates' mean for
+    the specific readout and the residual LDA, the references for 'more than
+    a single code plus noise'. Bars above: windows above chance (solid, run-
+    length clusters) and above the single-code reference (thin)."""
+    t = table['window_center'].to_numpy()
+    t = np.unique(t)
+    half = np.median(np.diff(t)) / 2 if len(t) > 1 else 0.05
+    with plt.rc_context(RC):
+        fig, axes = plt.subplots(2, 2, figsize=(7.2, 4.6), sharex=True, sharey='row')
+        for col, var in enumerate(('congruency', 'switchType')):
+            for row, group in enumerate(('readouts', 'lda')):
+                ax = axes[row, col]
+                ax.axhline(0.5, color=MUTED, lw=0.5, zorder=0)
+                sub = table[table['variable'] == var]
+                methods = [m for m, *_ in DECODING_ROWS[group]]
+                hi = sub[sub['method'].isin(methods)].groupby('window')['null_hi'].max()
+                ax.fill_between(t, 0.5, hi.to_numpy(), color=SHUFFLE, alpha=BAND_ALPHA, lw=0)
+                top = sub[sub['method'].isin(methods)]['accuracy'].max()
+                bar = 0
+                for m, color, ls, label in DECODING_ROWS[group]:
+                    d = sub[sub['method'] == m].sort_values('window')
+                    ax.plot(t, d['accuracy'], color=color, ls=ls, lw=LW, label=label)
+                    if 'single_mean' in d and m in ('specific', 'lda_residual'):
+                        ax.plot(t, d['single_mean'], color=color, ls=':', lw=LW,
+                                label=f'{label}, one code')
+                    for flag, lw in (('above_chance', 2), ('above_single', 0.8)):
+                        if flag not in d or not d[flag].any():
+                            continue
+                        y = top + 0.03 + 0.025 * bar
+                        for start, end in true_runs(d[flag].to_numpy(bool)):
+                            ax.hlines(y, t[start] - half, t[end] + half, color=color, lw=lw)
+                        bar += 1
+                if row == 0:
+                    ax.set_title(_sentence(NAMES['congruency' if var == 'congruency'
+                                                 else 'switch']), fontsize=FONT_SIZE)
+                if col == 0:
+                    ax.set_ylabel('Decoding accuracy')
+                if row == 1:
+                    ax.set_xlabel(time_label)
+                if col == 1:
+                    ax.legend(loc='upper left', bbox_to_anchor=(1.02, 1), frameon=False,
+                              borderaxespad=0, handlelength=1.6, fontsize=FONT_SIZE - 2)
+        return _save(fig, _stem(out_path))

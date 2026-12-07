@@ -1791,3 +1791,213 @@ cosine more than the ceilings, so alignment drops by about 0.08 and θ₁'s shar
 of its ceiling by about 0.14, with overlapping CIs. Some of the shared
 direction is a gain-scaled component (both effects larger where an electrode
 is more task-driven), and most of it is not. The shared windows are unchanged.
+
+## 18. "Not one code" as a permutation test: exchanging the axes (2026-12-03)
+
+*Drafted by Claude from the run outputs; not yet reviewed.*
+
+**Why.** The bootstrap CI of the alignment (§1) asks whether cross < ceiling
+beyond resampling noise, but it is not a test of a single-code null. This test
+builds that null directly. Under a single code the two axes are one direction
+up to noise, so which is which does not matter.
+
+**What it does** (`coding_axes.swap_test`; runner
+`ANALYSIS=swap_test`, `followups_dcc.run_swap_test`):
+
+- The statistic per window is G = cos_C · cos_T − cross · |cross|, the
+  squared form of ceiling − cross. It is ≈ 0 under one code and is defined in
+  every window, unlike the ceiling.
+- In each half of each split, the switch effects are rescaled to the norm of
+  the congruency effects. Every cosine is unchanged.
+- In each of 1,000 draws, each participant is picked with p = 0.5. For the
+  picked participants, the congruency and switch effects of all their
+  electrodes are exchanged in half B of every split. The same assignment is
+  used in every split and window, and G is recomputed from the
+  split-averaged cosines. It is computed from per-participant dot-product
+  sums, so a draw costs almost nothing.
+- Clusters are windows above the null's 95th percentile, judged by run length
+  (as everywhere). The one-number test is G averaged over the windows shared
+  under both label shuffles, with P = (1 + #draws ≥ observed) / 1,001.
+- **Check on single-code surrogates** (`single_code`,
+  `single_code_surrogate`):
+  - Noise: the real trials minus each electrode's 16 design-cell means, with
+    each participant's trials randomly reassigned to cells (one permutation per
+    participant, so the noise correlations are kept).
+  - Code: one planted pattern per window, the bisector of the observed axes.
+    Congruency and switch sizes are set to the observed reproducible energies
+    (split-averaged Σ c_A c_B, Σ s_A s_B), so each axis keeps its observed
+    split-half reliability and size.
+  - Each surrogate is rescored on 200 fresh splits and tested with 1,000 swaps.
+
+**Run:** job 63226109 (COMPLETED, 4.5 min, 32 cores), on the paper run
+`…all_lpfc_no_insula_mean_diff_splits200_perm1000x200_seed0_blocknull1000x200_bootelectrode_subjects-good`
+(sigtest_power epochs, 332 electrodes, 20 participants). Outputs are in its
+`swap_test/`. Seeds: swaps 10, surrogates 11 (offsets from SEED, `followups_dcc.SEED_OFFSETS`).
+
+**Results.**
+
+| | |
+|---|---|
+| Cluster (G > swap null) | windows 9–15, centres 0.69–1.06 s |
+| G averaged over the 14 shared windows (0.56–1.38 s) | 0.086, **P = 0.007** |
+| Surrogates with a cluster | **3 / 500 (0.6 %)** at α = 0.05 |
+| Surrogates with window-averaged P < 0.05 | 11 / 500 (2.2 %) |
+| Surrogate vs observed ceilings | matched to ±0.01 in every reliable window (`swap_test_summary.json` → `simulations`) |
+
+**Reading.** The two axes are less aligned than a single code allows, from
+about 0.7 to 1.05 s and on average over the shared stretch. The exchange
+assumes the two effects would be equally reliable under one code. With
+congruency the more reliable code, the surrogates show this makes the test
+conservative, not liberal: 0.6 % false clusters and 2.2 % false window-averaged
+results at a nominal 5 %. For the Methods text: "[X] simulated data sets" = 500,
+"flagged a cluster in [X]%" = 0.6 %.
+
+## 19. Direction of each adaptation in the coding plane (2026-12-03)
+
+*Drafted by Claude from the run outputs; not yet reviewed.*
+
+**What it does** (`coding_trajectories.adaptation_directions`,
+`direction_benchmarks`; `ANALYSIS=adaptation_direction`):
+
+- Each adaptation is the change of its variable's held-out separation with
+  its own proportion (25 % − 75 %), averaged over time. It is taken in the
+  oblique coordinates of the block separations (same axes, halves, electrodes
+  and bootstrap seed, so the components are `block_contrasts.csv`'s window −1
+  rows, checked at run time).
+- ρ = other-axis component / own-axis component (LWPS: x / y; LWPC: y / x),
+  with an electrode-bootstrap CI (2,000 draws).
+- Benchmarks are computed from the same axes' reliabilities r_own and r_other
+  and the noise-corrected alignment k:
+  - shared: √(r_other/r_own)(1 − k r_own)/(1 − k r_other)
+  - whole: √(r_other/r_own) k(1 − r_own)/(1 − k² r_other)
+  - specific: −k √(r_own r_other)
+- The formulas were checked by Monte Carlo in
+  `tests/analysis/stats/test_coding_trajectories.py`, and a planted LWPS
+  change along each direction is classified correctly.
+- ρ is reported only where the own-axis component's block-permutation p < 0.05
+  (the run's `null_block.npz`, 1,000 permutations). A change is classified
+  when the CI holds one benchmark and excludes the other two.
+
+**Run:** job 63226110 (COMPLETED, 2 min). Outputs are in `adaptation_direction/`.
+
+**Results** (main axes, 0–1.5 s; r_C = 0.564, r_T = 0.457, cross cosine
+0.378, k = 0.745; 325 electrodes; the specific benchmark −k√(r_C r_T) equals
+−cross):
+
+| Adaptation | Own component [95 % CI], p | Other component [CI], p | ρ [95 % CI] | Benchmarks: shared / whole / specific | Classification |
+|---|---|---|---|---|---|
+| LWPS | +0.410 [0.241, 0.578], p = 0.011 | −0.150 [−0.328, 0.016], p = 0.44 | **−0.37 [−0.92, 0.04]** | 1.26 / 0.65 / −0.38 | **specific** |
+| LWPC | +0.206 [0.036, 0.381], p = 0.31 | +0.257 [0.092, 0.423], p = 0.13 | (1.25 [0.31, 6.67]) | 0.79 / 0.39 / −0.38 | not reported (own p ≥ 0.05) |
+
+Axes from 0.6–1.4 s give the same picture: LWPS ρ = −0.42 [−0.84, −0.07],
+specific (benchmarks 1.24 / 0.50 / −0.42), and LWPC not reported. The early
+axes (0.1–0.5 s) carry no reliable code (r_T = 0.007), so their rows mean
+nothing.
+
+**Reading.**
+- LWPS moves the task-sequence separation along the part of the
+  task-sequence axis orthogonal to congruency. This is not a whole-code
+  rescaling: the CI excludes 0.65 and 1.26.
+- LWPC has no significant change along its own axis under the block
+  permutation, so its direction is not interpreted.
+- ρ describes only the in-plane part of each change.
+
+## 20. Decoding along the axes with the shared part removed (2026-12-03)
+
+*Zac's suggestion; drafted by Claude from the run outputs (2026-12-07), not
+yet reviewed. Code: `src/analysis/decoding/axis_decoding.py`;
+`ANALYSIS=axis_decoding`; job 63226111 (COMPLETED, 22 min, 32 cores),
+outputs in the paper run's `axis_decoding/`.*
+
+**What it does.** Within each of 5 CV folds, using the training trials only:
+
+- **Axes.** c and s are each electrode's mean differences (16 design cells
+  weighted equally), stacked over all participants' electrodes, per 250-ms
+  window. From them:
+  - shared = the bisector of ĉ and ŝ
+  - specific = each axis's part orthogonal to the other
+- **Pseudo-trials.**
+  - Each design cell gets 25 training and 10 test pseudo-trials per fold.
+  - A pseudo-trial takes one trial of its cell from each participant, and all
+    of a participant's electrodes take that same trial.
+  - The 16 cells are balanced, so a proportion block cannot carry a class.
+- **Readouts.** Each variable is decoded on the held-out pseudo-trials:
+  - (i) 1-D readouts along its own axis (the ceiling), the other axis, the
+    shared direction and its specific part, each thresholded at the training
+    class means' midpoint;
+  - (ii) PCA (90 %) → LDA (equal priors) on all electrodes;
+  - (iii) the same with the shared direction projected out of training and
+    test data.
+- **Repeats.** 20 fold splits.
+- **Chance.** 1,000 refits per variable, with that variable's training labels
+  shuffled within the cells of the other three factors.
+- **"Destroyed by randomness" reference.** The same decoding is run on 100
+  single-code surrogates (§18; 4 fold splits each). The specific readout and
+  the residual LDA are tested against them (`above_single`, `p_mean_vs_single`).
+  This is the comparison that separates "orthogonal" from "noise in the axes".
+- **Summary.** Accuracy is averaged over the windows shared under both label
+  shuffles.
+
+On synthetic data (`tests/analysis/decoding/test_axis_decoding.py`):
+
+- **One code:** the residual LDA falls to chance, and the specific readout
+  stays slightly above it (≈ 0.58) from axis noise alone.
+- **Two orthogonal codes:** the specific readout equals the full axis.
+
+**Results** (332 electrodes, 20 participants). Accuracy is averaged over the
+14 shared windows (0.56–1.38 s). "Single code" is the mean [2.5–97.5 %] of
+100 surrogates; p_hi and p_lo are the shares of surrogates at or above, and
+at or below, the observed value (+1 / 101). Every readout beats its shuffle
+null (p ≤ 0.003).
+
+| Variable | Readout | Observed | Single code | p_hi | p_lo |
+|---|---|---|---|---|---|
+| Congruency | own axis | 0.683 | 0.674 [0.646, 0.710] | 0.29 | 0.72 |
+| | other axis | 0.625 | 0.658 [0.625, 0.692] | 0.97 | **0.040** |
+| | shared (bisector) | 0.682 | 0.685 | 0.59 | 0.42 |
+| | specific part | 0.665 | 0.638 [0.604, 0.679] | 0.099 | 0.91 |
+| | PCA–LDA, all | 0.636 | 0.657 | 0.92 | 0.089 |
+| | PCA–LDA, shared removed | 0.537 | 0.519 [0.498, 0.541] | 0.079 | 0.93 |
+| | own − other | 0.059 | 0.016 | **0.030** | |
+| Task seq. | own axis | 0.616 | 0.623 [0.589, 0.664] | 0.66 | 0.35 |
+| | other axis | 0.582 | 0.632 [0.596, 0.664] | 1.00 | **0.010** |
+| | shared (bisector) | 0.611 | 0.641 | 0.99 | **0.020** |
+| | specific part | 0.602 | 0.584 [0.546, 0.621] | 0.18 | 0.83 |
+| | PCA–LDA, all | 0.604 | 0.601 | 0.35 | 0.66 |
+| | PCA–LDA, shared removed | 0.521 | 0.489 [0.471, 0.507] | **0.010** | 1.00 |
+| | own − other | 0.034 | −0.008 | **0.010** | |
+
+**Reading.**
+- **The surrogates are calibrated.** Each variable's own-axis accuracy is the
+  surrogates' (0.683 vs 0.674; 0.616 vs 0.623), so the single-code reference
+  has the real data's signal and noise.
+- **Zac's criterion as posed is not diagnostic at this signal-to-noise.**
+  Under one code, noise in the training axes already lets the "specific part"
+  decode at 0.64 (congruency) and 0.58 (task seq.), close to the own axis.
+  The real specific readouts are above that, but not significantly (p = 0.10,
+  0.18). So "the specific part still decodes" cannot tell orthogonal from
+  "destroyed by randomness" here, which was the worry about Fig 4D.
+- **Removing the shared direction** leaves task sequence above what one code
+  allows (0.521 vs 0.489, p = 0.010), and congruency nearly so (p = 0.079).
+- **Decoding along the other variable's axis gives the clearest answer.** It
+  is lower than one code predicts: congruency on the task-seq. axis p = 0.040,
+  task seq. on the congruency axis p = 0.010. The own − other gap is larger
+  than one code gives (p = 0.030, 0.010). This is the decoding counterpart of
+  the swap test (§18): the two axes are less interchangeable than a single
+  code allows.
+- **For the text:** use the own − other gap or the other-axis readout against
+  the single-code surrogates, together with the swap test. Do not use the
+  specific readout against chance.
+
+**Caveats.**
+- The shuffle nulls are not centred on 0.5 for every readout. The shared
+  readout's null sits at 0.57–0.60, because the bisector includes the other
+  variable's real axis, which carries real signal for the decoded variable
+  (the codes are partly shared). The residual-LDA null sits at 0.47 (balanced
+  resampling with shuffled labels runs slightly below chance). Every p above
+  is against its own null, so neither shift biases the tests. The figure's
+  grey band is the strictest null among the readouts drawn.
+- Each surrogate averages 4 fold splits and the real data 20, so the
+  surrogate spread is a little wide (conservative for p_hi and p_lo).
+- One seed.
+

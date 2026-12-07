@@ -604,7 +604,8 @@ def main(args):
             subjects_no_zeros, subj_dir=subjects_dir, picks=sorted(indices),
             rm_wm=args.rm_wm, hemi=args.hemi, color=color, size=args.size,
             transparency=args.transparency, fig=fig, show=show_brain,
-            zoom=brain_zoom, fig_size=brain_size)
+            zoom=brain_zoom, fig_size=brain_size,
+            elec_alpha=args.conditions[name].get("alpha", 1.0))
     if mutually_exclusive and overlap:
         print(f"  overlap: {len(overlap)} electrodes shared by >1 condition.")
         fig = plot_on_average(
@@ -641,7 +642,7 @@ def main(args):
             subjects_no_zeros, subj_dir=subjects_dir, picks=sorted(indices),
             rm_wm=args.rm_wm, hemi=args.hemi, color=color, size=args.size,
             transparency=args.transparency, show=show_brain, zoom=brain_zoom,
-            fig_size=brain_size)
+            fig_size=brain_size, elec_alpha=args.conditions[name].get("alpha", 1.0))
         cpath = os.path.join(args.save_dir, f"brain_{name}.png")
         if save_brain_image(cfig, cpath, n_panels):
             print(f"  Saved brain for {name} -> {cpath}")

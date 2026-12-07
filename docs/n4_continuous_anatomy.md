@@ -3634,6 +3634,67 @@ Methods and Results wording: [`paper_draft.md`](paper_draft.md) §2.5 and §3.4.
 
 ---
 
+## 20. Are congruency and task-sequence electrodes intermixed? (2026-12-07)
+
+*Drafted by Claude from the outputs; not yet reviewed. Asked to support "not
+one code": if the two codes lived in separate subregions, separate population
+codes would be trivial.*
+
+**What was run.** All on the power-epoch, good-set, `lpfc_no_insula` anatomy
+run (`anatomy_a1_lpfc_no_insula_window_0.0to1.5s_all_shared_split_subjects-good/continuous/`):
+
+1. **Local similarity of the balance.** `local_similarity` now also scores the
+   congruency − switch balance (`dm`, each half scaled as `dm` is;
+   `_local_score_halves`, 2026-12-07). The comparison table now sets each
+   balance against its own single scores. It was run on the job's own
+   shared-split table (200 splits):
+   `python dcc_scripts/stats/n4_section19_followups.py --anatomy-dir <run>/continuous --per-split-shared <run>/continuous/per_split_shared.csv --sections 3 --out-dir <run>/continuous/section19_main_balance_2026-12-07`.
+   The LWPC − LWPS, LWPC, LWPS, congruency and switch rows reproduce the
+   job's own `local_similarity.csv`.
+2. **Centres.** `score_centers_per_subject` with weights |congruency| and
+   |switch| (`cong_s`, `switch_s`). It compares the weighted medoids per
+   participant × hemisphere, with a within-electrode swap null of 10,000
+   draws. It is descriptive, as its docstring says. Run inline; not saved.
+3. **Counts** in the task-responsive set behind Fig. 1 (FDR, condition mode):
+   30 congruency only, 19 switch only, 14 both, 74 neither (137).
+
+**Results** (331 electrodes, 19 participants; linear gradient and
+responsiveness removed, ranks, within participant):
+
+| Score | Reliability [95 % CI, electrode level] | Excess < 10 mm, p (electrode / participant) | Nearest − farthest, p (electrode / participant) |
+|---|---|---|---|
+| congruency | 0.245 [0.115, 0.376] | +0.195, 0.0003 / 0.044 | +0.219, 0.0005 / 0.050 |
+| switch | 0.208 [0.083, 0.332] | +0.174, 0.0006 / 0.0014 | +0.234, 0.00005 / 0.003 |
+| **congruency − switch** | **0.099 [−0.058, 0.255]** | **+0.078, 0.10 / 0.22** | **+0.104, 0.069 / 0.22** |
+| LWPC − LWPS (for reference) | −0.016 [−0.206, 0.174] | +0.020, 0.39 / 0.45 | +0.020, 0.41 / 0.46 |
+
+- The balance's reliability without ranking or the gradient and
+  responsiveness removal (the overlap section of the same summary) is 0.126
+  [0.042, 0.232], clearly positive. The local-similarity processing leaves
+  less of it.
+- Nearest-bin excess as a share of reliability (participant level, where
+  defined): balance 0.81, congruency 0.80, switch 0.84. The differences have
+  95 % CIs [−4.9, 0.42] and [−5.2, 0.47], so this is uninformative.
+- Centres: the mean congruency − switch displacement was −0.3, −3.4 and
+  +4.7 mm in x, y and z, with p = 0.83, 0.14 and 0.18 (23 participant ×
+  hemisphere groups). For reference, LWPC − LWPS gave p = 0.21, 0.67 and
+  0.30.
+
+**Reading.**
+- **No evidence of separate subregions.** The two maps share electrodes
+  (separate-half r = 0.23, noise-corrected 0.61), their centres do not
+  differ, and 14 of the 63 selective electrodes carry both effects.
+- **Fine-scale intermixing is not shown.** Each map is locally patchy (strong
+  excess within 10 mm), and the balance shows a smaller, non-significant
+  excess. But the balance's reliability after this test's processing is not
+  clearly positive (0.10, CI includes 0). Relative to that reliability, its
+  local excess is the same share as for the single maps (about 0.8). So the
+  balance's reliable part could be as patchy as either map. This is absence
+  of evidence for patches, as for LWPC − LWPS, not evidence of intermixing.
+- **Wording, if used:** "the two codes were not carried by separate
+  subregions: they shared electrodes, their centres did not differ, and 14
+  electrodes carried both". Do not write "intermixed at the recorded scale".
+
 ## Archive: superseded results and drafts
 
 *Everything below is superseded by §0 and §16–§19. It keeps its original

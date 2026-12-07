@@ -9,7 +9,9 @@ WINDOWS_TMAX, WINDOW_SIZE, STEP_SIZE, REMOVE_MEAN, REGRESS_RESPONSIVENESS,
 RT_CONTROL, RT_MATCH_BINS,
 ELECTRODES, ROIS, N_SPLITS,
 N_PERM, N_NULL_SPLITS, N_BOOT, N_BLOCK_PERM, N_BLOCK_NULL_SPLITS, ALPHA, SEED, K_MAX,
-TRAJ_AXES, EFFECT).
+TRAJ_AXES, EFFECT), and ANALYSIS for the follow-ups of followups_dcc.py
+(N_JOBS, N_SWAP_PERM, N_SIM, DEC_REPEATS, DEC_PERM, SIM_REPEATS, DEC_FOLDS,
+DEC_TRAIN, DEC_TEST, EXPLAINED_VARIANCE).
 """
 import sys
 import os
@@ -34,6 +36,7 @@ if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
 from dcc_scripts.subspace.coding_axes_dcc import main
+from dcc_scripts.subspace.followups_dcc import ANALYSES as FOLLOWUPS
 from src.analysis.config.subjects import resolve_subject_set
 
 
@@ -151,6 +154,23 @@ TRAJ_AXES = [tuple(float(v) for v in w.split(':'))
              for w in os.environ.get('TRAJ_AXES', '0.0:1.5,0.1:0.5,0.6:1.4').split(',')]
 
 # --- output ---
+# The follow-ups (docs/coding_axes.md §18-20, followups_dcc.py): with the same
+# settings as a finished run they read its outputs and write into a subfolder
+# of its directory. ANALYSIS=coding_axes (the default) is the run itself.
+ANALYSIS = os.environ.get('ANALYSIS', 'coding_axes').strip().lower()
+if ANALYSIS != 'coding_axes' and ANALYSIS not in FOLLOWUPS:
+    raise ValueError(f"ANALYSIS must be coding_axes or one of {sorted(FOLLOWUPS)}; got {ANALYSIS!r}")
+N_JOBS = int(os.environ.get('N_JOBS') or os.environ.get('SLURM_CPUS_PER_TASK') or 1)
+N_SWAP_PERM = int(os.environ.get('N_SWAP_PERM', '1000'))    # identity-swap draws
+N_SIM = int(os.environ.get('N_SIM', '0'))                   # single-code surrogates
+DEC_REPEATS = int(os.environ.get('DEC_REPEATS', '20'))      # axis decoding: CV fold splits
+DEC_PERM = int(os.environ.get('DEC_PERM', '1000'))          # its shuffles per variable
+SIM_REPEATS = int(os.environ.get('SIM_REPEATS', '4'))       # fold splits per surrogate
+DEC_FOLDS = int(os.environ.get('DEC_FOLDS', '5'))
+DEC_TRAIN = int(os.environ.get('DEC_TRAIN', '25'))          # pseudo-trials per design cell
+DEC_TEST = int(os.environ.get('DEC_TEST', '10'))
+EXPLAINED_VARIANCE = float(os.environ.get('EXPLAINED_VARIANCE', '0.9'))
+
 _tag = EPOCHS_ROOT_FILE if EPOCHS_ROOT_FILE else f'synthetic_rho{SYNTHETIC_RHO}'
 _roi_tag = 'all_rois' if ROIS_DICT is None else '-'.join(ROIS_DICT)
 SAVE_DIR = os.path.join(current_script_dir, 'results', _tag, 'coding_axes',
@@ -207,6 +227,17 @@ def run_analysis():
         traj_axes=TRAJ_AXES,
         effect=EFFECT,
         save_dir=SAVE_DIR,
+        analysis=ANALYSIS,
+        n_jobs=N_JOBS,
+        n_swap_perm=N_SWAP_PERM,
+        n_sim=N_SIM,
+        dec_repeats=DEC_REPEATS,
+        dec_perm=DEC_PERM,
+        sim_repeats=SIM_REPEATS,
+        dec_folds=DEC_FOLDS,
+        dec_train=DEC_TRAIN,
+        dec_test=DEC_TEST,
+        explained_variance=EXPLAINED_VARIANCE,
     )
 
     print("=" * 70)
@@ -230,8 +261,10 @@ def run_analysis():
     print(f"Save dir:         {SAVE_DIR}")
     print("=" * 70)
 
+    if ANALYSIS != 'coding_axes':
+        print(f"Follow-up:        {ANALYSIS} (n_jobs {N_JOBS}) into {SAVE_DIR}/")
     try:
-        main(args)
+        (main if ANALYSIS == 'coding_axes' else FOLLOWUPS[ANALYSIS])(args)
         print("\n✓ Analysis completed successfully!")
     except Exception as e:
         print(f"\n✗ Analysis failed with error: {e}")

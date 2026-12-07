@@ -287,8 +287,8 @@ def _stub_data_loading(monkeypatch, cells, labels, channel_names):
     arrays = {'lpfc': _fake_roi_arrays(cells)}
     monkeypatch.setattr(xd, '_resolve_labels', lambda args, df=None: labels)
     monkeypatch.setattr(xd, '_build_roi_arrays',
-                        lambda args, lab_root, trial_partitions=None:
-                        ('lpfc', arrays, channel_names, cells))
+                        lambda args, lab_root, trial_partitions=None, n_bootstraps=1:
+                        ('lpfc', [arrays] * n_bootstraps, channel_names, cells))
     monkeypatch.setattr('src.analysis.utils.general_utils.resolve_lab_root',
                         lambda explicit=None: '/nonexistent')
 
@@ -366,7 +366,7 @@ def test_the_pseudo_trial_counts_reach_the_json_and_summary(tmp_path, monkeypatc
     import json
     cells = cd.condition_cells(ec.stimulus_main_effect_conditions)
     _stub_data_loading(monkeypatch, cells, LABELS, CHANNEL_NAMES)
-    arrays = xd._build_roi_arrays(None, None)[1]['lpfc']
+    arrays = xd._build_roi_arrays(None, None)[1][0]['lpfc']
     real = {'Stimulus_ir': 24, 'Stimulus_is': 18, 'Stimulus_cr': 24, 'Stimulus_cs': 20}
     for name, n in real.items():
         arrays[name][n:] = np.nan                     # padding up to 24 rows

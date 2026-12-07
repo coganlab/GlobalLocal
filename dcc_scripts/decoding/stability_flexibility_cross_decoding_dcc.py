@@ -127,7 +127,8 @@ from src.analysis.decoding import activity_control
 from src.analysis.decoding import block_transfer as bt
 from src.analysis.decoding import cross_decoding as cd
 from src.analysis.decoding.accuracy_stats import (
-    compute_accuracies, perform_time_perm_cluster_test_for_accuracies)
+    compute_accuracies, perform_time_perm_cluster_test_for_accuracies,
+    find_significant_clusters_of_series_vs_distribution_based_on_percentile)
 from src.analysis.config import experiment_conditions
 
 STAB, FLEX, BOTH = "#2c7fb8", "#d95f0e", "#31a354"
@@ -202,15 +203,26 @@ def save_results(results, save_dir):
 # ---------------------------------------------------------------------------
 # one decode -> a summarised result dict
 # ---------------------------------------------------------------------------
-def _summarise(out, p_thresh=0.05, n_perm=200, seed=42):
+def _summarise(out, p_thresh=0.05, n_perm=200, seed=42, test='time_perm'):
     """Confusion matrices -> accuracy traces + a cluster-corrected verdict.
 
-    The true and shuffle traces come straight from the ordinary pipeline, so the
-    same `time_perm_cluster` test used everywhere else corrects across windows.
+    `test='time_perm'` (the original A4 job): the `time_perm_cluster` t-test of
+    the true against the shuffle traces. `test='percentile'` (the paper's
+    decoding figures, docs/decoding.md §2.3): windows where the mean true
+    accuracy is above the shuffle traces' (1 - p_thresh) percentile, in runs
+    longer than that percentile of the shuffles' longest runs.
     """
     acc_true, acc_shuffle = compute_accuracies(out['cm_true'], out['cm_shuffle'])
-    sig, cluster_p = perform_time_perm_cluster_test_for_accuracies(
-        acc_true, acc_shuffle, p_thresh=p_thresh, n_perm=n_perm, seed=seed)
+    if test == 'percentile':
+        pct = 100 * (1 - p_thresh)
+        sig = np.zeros(acc_true.shape[0], bool)
+        for start, end in find_significant_clusters_of_series_vs_distribution_based_on_percentile(
+                acc_true.mean(axis=1), acc_shuffle.T, percentile=pct, cluster_percentile=pct):
+            sig[start:end + 1] = True
+        cluster_p = None
+    else:
+        sig, cluster_p = perform_time_perm_cluster_test_for_accuracies(
+            acc_true, acc_shuffle, p_thresh=p_thresh, n_perm=n_perm, seed=seed)
     sig = np.asarray(sig).astype(bool).ravel()
     per_window = acc_true.mean(axis=1)
     return dict(
@@ -666,10 +678,43 @@ def _decoded_group(args, arrays, roi, channel_names, keep):
     return restricted, n_kept, info
 
 
+def _decode_draws(args, draws, roi, channel_names, keep, pairs, dec_kw):
+    """Cross-decodes of the electrode group `keep` on every pseudo-trial draw
+    (`_build_roi_arrays`), as the ordinary decoder's bootstraps. `pairs` maps a
+    name to (train_strings, test_strings). Draw b is decoded with
+    `random_state` seed + b, `args.n_repeats` true-label CV repeats and
+    `args.n_shuffle_repeats` shuffled-label refits (default: as many), and the
+    draws' confusion matrices are pooled along the repeat axis, so each
+    decode has BOOTSTRAPS x N_REPEATS true and BOOTSTRAPS x N_SHUFFLE_REPEATS
+    shuffle traces. Every (pair, draw) runs in parallel over `args.n_jobs`
+    processes. Returns {name: `cd.run_cross_decoding`'s dict, pooled}."""
+    from joblib import Parallel, delayed
+
+    def one(arrays, b, tr, te):
+        restricted, _, _ = _decoded_group(args, arrays, roi, channel_names, keep)
+        kw = dict(dec_kw, random_state=dec_kw.get('random_state', 42) + b,
+                  n_shuffle_repeats=getattr(args, 'n_shuffle_repeats', None))
+        return cd.run_cross_decoding(restricted, roi, tr, te, **kw)
+
+    tasks = [(name, b, arrays, tr, te) for name, (tr, te) in pairs.items()
+             for b, arrays in enumerate(draws)]
+    outs = Parallel(n_jobs=min(len(tasks), getattr(args, 'n_jobs', 1) or 1))(
+        delayed(one)(arrays, b, tr, te) for _, b, arrays, tr, te in tasks)
+    pooled = {}
+    for name in pairs:
+        mine = [o for (n, *_), o in zip(tasks, outs) if n == name]
+        out = dict(mine[0])
+        for key in ('cm_true', 'cm_shuffle'):
+            out[key] = np.concatenate([o[key] for o in mine], axis=1)
+        pooled[name] = out
+    return pooled
+
+
 # ---------------------------------------------------------------------------
 # the decoded ROI pseudopopulation (real data)
 # ---------------------------------------------------------------------------
-def _build_roi_arrays(args, LAB_root, trial_partitions=None, required_fields=None):
+def _build_roi_arrays(args, LAB_root, trial_partitions=None, required_fields=None,
+                      n_bootstraps=1):
     """Load the epochs and build the ROI LabeledArray this job decodes.
 
     Mirrors `decoding_dcc.main`'s setup so A4 decodes exactly what the ordinary
@@ -680,10 +725,13 @@ def _build_roi_arrays(args, LAB_root, trial_partitions=None, required_fields=Non
     every pseudo-trial is complete (the only NaN left are whole padding rows where
     conditions differ in trial count, which `build_cross_decoding_arrays` drops).
 
-    Returns `(roi, arrays, channel_names, cells)`, where `channel_names` is the
-    array's own channel labelling (`subject-electrode`, in order — the thing
-    `_restrict_to_electrodes` slices against) and `cells` is the condition->factor
-    table the contrasts are derived from.
+    Returns `(roi, draws, channel_names, cells)`: `draws` is a list of
+    `n_bootstraps` ROI arrays, each an independent pseudo-trial draw (the
+    ordinary decoder's bootstraps; the first is the one draw the job always
+    made); `channel_names` is the arrays' own channel labelling
+    (`subject-electrode`, in order — the thing `_restrict_to_electrodes`
+    slices against, the same in every draw) and `cells` is the
+    condition->factor table the contrasts are derived from.
     """
     from src.analysis.utils.general_utils import (
         get_sig_chans_per_subject, make_sig_electrodes_per_subject_and_roi_dict,
@@ -752,15 +800,17 @@ def _build_roi_arrays(args, LAB_root, trial_partitions=None, required_fields=Non
     # complete ones.
     built = make_bootstrapped_roi_labeled_array_with_nan_trials_removed_for_each_channel(
         roi, subjects_mne_objects, condition_names, args.subjects, electrodes,
-        n_bootstraps=1, obs_axs=0, chans_axs=1, time_axs=2,
+        n_bootstraps=n_bootstraps, obs_axs=0, chans_axs=1, time_axs=2,
         random_state=getattr(args, 'seed', 42))
     if not built:
         raise ValueError(f"no electrode of ROI {roi!r} survived for these subjects")
-    arrays = {roi: built[0]}
-    channel_names = _roi_channel_names(arrays, roi)
+    draws = [{roi: b} for b in built]
+    channel_names = _roi_channel_names(draws[0], roi)
+    if any(_roi_channel_names(d, roi) != channel_names for d in draws[1:]):
+        raise RuntimeError("pseudo-trial draws differ in their channels")
     print(f"ROI {roi!r} pseudopopulation: {len(channel_names)} channels "
-          f"({args.electrodes} electrodes)")
-    return roi, arrays, channel_names, cells
+          f"({args.electrodes} electrodes), {len(draws)} pseudo-trial draw(s)")
+    return roi, draws, channel_names, cells
 
 
 RT_MATCH_MODES = ('none', 'rt', 'random')
@@ -1232,7 +1282,7 @@ def run_block_transfer_job(args):
                 design_args = SimpleNamespace(
                     **{**vars(args),
                        'conditions': getattr(experiment_conditions, conditions_name)})
-                roi, arrays, channel_names, cells = _build_roi_arrays(
+                roi, (arrays, *_), channel_names, cells = _build_roi_arrays(
                     design_args, LAB_root, required_fields=(contrast, block_col))
                 arrays, act_info = _activity_controlled(args, arrays, roi, channel_names)
                 loaded[conditions_name] = (roi, arrays, channel_names, cells)
@@ -1302,6 +1352,8 @@ def main(args):
                   random_state=getattr(args, 'seed', 42))
     cluster_kw = dict(n_perm=getattr(args, 'n_perm', 200),
                       seed=getattr(args, 'seed', 42))
+    # the label transfer's test against shuffle ('percentile': the paper's)
+    cluster_test = getattr(args, 'cluster_test', 'time_perm')
 
     # 1. assemble the ROI LabeledArrays + electrode groups -----------------------
     definition = getattr(args, 'electrode_definition', 'anova')
@@ -1334,8 +1386,11 @@ def main(args):
         print(f"DATA SOURCE: synthetic ({args.synthetic_code} code) — validates the path "
               "and that A4 discriminates shared vs orthogonal codes")
         roi = 'synthetic'
-        arrays = cd.synthetic_roi_labeled_arrays(
-            code=args.synthetic_code, seed=getattr(args, 'seed', 0))
+        # one synthetic draw per bootstrap, each from its own seed
+        draws = [cd.synthetic_roi_labeled_arrays(code=args.synthetic_code,
+                                                 seed=getattr(args, 'seed', 0) + b)
+                 for b in range(getattr(args, 'bootstraps', 1))]
+        arrays = draws[0]
         cells = cd.synthetic_condition_cells()
         n_ch = next(iter(arrays[roi].values())).shape[1]
         channel_names = [f'ch{i}' for i in range(n_ch)]
@@ -1397,8 +1452,10 @@ def main(args):
                       + "  ".join(f"{g}={n}" for g, n in interaction_overlap.items()))
 
         # (ii) the decode runs on the ordinary ROI LabeledArray pseudopopulation
-        roi, arrays, channel_names, cells = _build_roi_arrays(
-            args, LAB_root, trial_partitions=trial_partitions)
+        roi, draws, channel_names, cells = _build_roi_arrays(
+            args, LAB_root, trial_partitions=trial_partitions,
+            n_bootstraps=getattr(args, 'bootstraps', 1))
+        arrays = draws[0]
 
     # The unselected reference set, so label transfer / temporal generalization
     # are not only ever read off interaction-selected subsets.
@@ -1560,16 +1617,19 @@ def main(args):
         if act_info['mode'] != 'none':
             print(f"     [{g}] activity control: {activity_control.describe(act_info)}")
         entry = {}
-        for direction, (tr, te) in transfer_pairs:
-            out = cd.run_cross_decoding(restricted, roi, tr, te, **dec_kw)
-            entry[direction] = _summarise(out, **cluster_kw)
+        decoded = _decode_draws(args, draws, roi, channel_names, elset, dict(transfer_pairs),
+                                dec_kw)
+        for direction, out in decoded.items():
+            entry[direction] = _summarise(out, **cluster_kw, test=cluster_test)
             entry[direction]['n_channels'] = n_kept
             entry[direction]['activity_control'] = act_info
         for direction, ceiling in _TRANSFER_CEILINGS.items():
             if direction in entry and ceiling in entry:
                 below, _ = perform_time_perm_cluster_test_for_accuracies(
                     entry[ceiling]['acc_true'], entry[direction]['acc_true'], **cluster_kw)
-                entry[direction]['n_below_ceiling'] = int(np.asarray(below).astype(bool).sum())
+                below = np.asarray(below).astype(bool).ravel()
+                entry[direction]['n_below_ceiling'] = int(below.sum())
+                entry[direction]['below_ceiling_windows'] = below
                 entry[direction]['retained'] = _retained(entry[direction], entry[ceiling])
         lt[g] = entry
     results['label_transfer'] = lt

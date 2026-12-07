@@ -2553,6 +2553,92 @@ methods and a results paragraph:
 
 ---
 
+### 14. The supplement rerun with the paper's decoding settings (2026-12-03)
+
+*Added by Claude; results from jobs 63227550 (sig, 4.4 h) and 63227551 (all, 13.7 h), 20 cores each, both COMPLETED. Not yet reviewed.*
+
+The A4 runs in §13.8 used the old epochs, the 24-participant set, `lpfc`,
+PCA 0.80, one pseudo-trial draw, 10 CV repeats and 10 shuffle refits, and the
+`time_perm_cluster` t-test against the shuffle. The supplement for "not one
+code" reruns the label transfer with the settings of the Fig 3 decoding
+(§2.2–2.3). Three runner options were added for this. Their defaults keep the
+old job, and any non-default setting names the folder (`_boot…_shuf…_pca…_<test>`):
+
+| Variable | Default | Paper rerun | What it does |
+|---|---|---|---|
+| `BOOTSTRAPS` | 1 | 5 | independent pseudo-trial draws (`_build_roi_arrays(n_bootstraps=)`); each is decoded with `random_state` SEED + b, and the draws' traces are pooled (`_decode_draws`) |
+| `N_SHUFFLE_REPEATS` | `N_REPEATS` | 200 | shuffled-training-label refits per draw: 5 × 200 = 1,000 null traces |
+| `CLUSTER_TEST` | `time_perm` | `percentile` | the true-vs-shuffle rule of every paper decoding figure: mean true accuracy above the shuffles' 95th percentile, in runs longer than the 95th percentile of the shuffles' longest runs |
+
+Also new: `SUBJECT_SET` (the runner used to hard-code all 24), parallel
+decoding of draws × directions over the job's cores (`N_JOBS`, default
+`SLURM_CPUS_PER_TASK`), and `below_ceiling_windows` in `cross_decoding.json`.
+
+Command (the submit script's `ACTIVITY_CONTROL` default is `remove_mean`, and
+`TEMPGEN_GROUPS` defaults to `all`, so both are set explicitly; the jobs were
+submitted with `sbatch` directly to get 20 cores):
+
+```bash
+cd dcc_scripts/decoding && source ../epochs_root.sh
+export EPOCHS_ROOT_FILE SUBJECT_SET=good DATA_SOURCE=real CONDITIONS=stimulus_main_effect_conditions \
+  ROI=lpfc_no_insula ELECTRODE_DEFINITION=none REFERENCE_GROUP=all WINDOW_SIZE=64 STEP_SIZE=16 \
+  N_SPLITS=5 N_REPEATS=5 EXPLAINED_VARIANCE=0.9 N_PERM=1000 SEED=0 BOOTSTRAPS=5 \
+  N_SHUFFLE_REPEATS=200 CLUSTER_TEST=percentile TEMPGEN_GROUPS= ACTIVITY_CONTROL=none RT_MATCH=none \
+  CONTRAST_MODE=condition FDR_CORRECTION=none OMP_NUM_THREADS=1
+for E in sig all; do ELECTRODES=$E sbatch --job-name=xdec_paper_$E -c 20 --mem=192G \
+  --time=24:00:00 --export=ALL sbatch_stability_flexibility_cross_decoding_dcc.sh; done
+```
+
+Panels: `python plot_cross_decoding_panels.py <run folder>` writes
+`<run folder>/panels/cross_decoding_{stab_to_flex,flex_to_stab}*`, one panel
+per direction in the Fig 3 style:
+- the transfer in reddish purple and its ceiling in bluish green (the coding
+  axes' cross and ceiling colours);
+- the shuffle as a grey dashed line;
+- bars for within > shuffle, transfer > shuffle and within > transfer.
+
+**Caveat.** The within > transfer bar is still the `time_perm_cluster` t-test
+over the 25 true traces (CV repeats × draws). Its samples are not independent,
+so it is liberal (§2.3, "What the samples are"). Use it for display only; the
+inference for "not one code" is the coding axes' swap test
+([`coding_axes.md`](coding_axes.md) §18).
+
+**Results** (good set, `lpfc_no_insula`; 25 true and 1,000 shuffle traces per
+decode; pseudo-trials per cell ir 58, is 47, cr 88, cs 80 (cs 76 for all);
+windows centred −0.875 to 1.375 s). Folders:
+`results/<sigtest_power epochs>_subjects-good/cross_decoding_lpfc_no_insula_{sig,all}_none_boot5x5_shuf200_pca0.9_percentile/stimulus_main_effect_conditions/`,
+panels in `panels/`.
+
+| Electrodes | Decode | > shuffle (windows) | Peak | Ceiling > cross | Retained | Pre-stimulus windows > shuffle |
+|---|---|---|---|---|---|---|
+| Task-sig. (137) | congruency within | 20, 0.19–1.38 s | 0.755 at 0.94 s | | | 0 |
+| | task seq. within | 18, 0.31–1.38 s | 0.698 at 1.00 s | | | 0 |
+| | congruency → task seq. | 12, 0.69–1.38 s | 0.660 at 1.00 s | 18 windows | 62 % | 0 |
+| | task seq. → congruency | 11, 0.75–1.38 s | 0.629 at 1.00 s | 20 windows | 29 % | 0 |
+| All lPFC (332) | congruency within | 36 | 0.789 at 0.88 s | | | **12** |
+| | task seq. within | 18, 0.31–1.38 s | 0.715 at 1.12 s | | | 0 |
+| | congruency → task seq. | 18 | 0.682 at 1.06 s | 26 windows | 67 % | **6** |
+| | task seq. → congruency | 11, 0.75–1.38 s | 0.635 at 1.06 s | 37 windows | 26 % | 0 |
+
+**Reading.**
+- With the paper's settings the old A4 picture holds. Each transfer appears
+  only from about 0.7 s, well below its ceiling, keeping 62 % and 29 % of the
+  ceiling's above-chance accuracy (the old run: 47 % and 26 %). That is
+  shared in part, not one code.
+- Use the task-significant run for the supplement. It is clean before the
+  stimulus, and it is the Fig 3 electrode set.
+- **Do not use the all-lPFC run as it stands.** Its congruency decode, and the
+  congruency → task-seq. transfer, beat the shuffle before the stimulus (12
+  and 6 windows). The most likely cause is the 4-cell condition set: it pools
+  the blocks without balancing them, so incongruent trials come mostly from
+  75 %-incongruent blocks, and a tonic block difference across 332 electrodes
+  can be decoded as congruency (§2.1, the reason for the `_block_balanced`
+  sets). A block-balanced rerun would be needed before the all-lPFC version
+  is used.
+- In the task-seq. → congruency panel the cross trace dips just below
+  chance around 0.4–0.5 s, before the shared component appears. It is not
+  tested (no below-chance test).
+
 ### Related documents
 
 - [`analysis_guide.md`](analysis_guide.md) §17 — A4's design and the reasons behind it; §17.5 — the runbook for the main-effect populations and task controls

@@ -94,7 +94,7 @@ ZOOM = None               # per-panel camera zoom; <1 zooms out, None = default
 # to the two hemispheres, so 1600 gives about 2200 px across: ~4.9 in (125 mm)
 # at the 450 dpi TIFF. ~2350 fills a 183 mm double column.
 BRAIN_PANEL_PX = 1600
-MARKER_SIZE = 0.25   # was 0.15; larger so the dots stay visible when the panel is shrunk
+MARKER_SIZE = 0.45   # 0.15, then 0.25, then 0.45 (2026-12-03): one size for every set, large enough to read when the panel is shrunk
 TRANSPARENCY = 0.2
 RM_WM = False               # drop white-matter electrodes when plotting
 

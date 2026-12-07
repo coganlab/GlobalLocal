@@ -3353,6 +3353,9 @@ def figure5_top(scores, out_dir, frac=0.2, per_split=None, seg_dir=None, axis='m
 # their neighbours but the balance does not, the balance varies on a finer
 # scale than the sampling, i.e. it is intermixed there.
 LOCAL_BINS_MM = (10.0, 20.0, 40.0)
+# The balance scores of `local_similarity` (`_local_score_halves`), as opposed
+# to single scores.
+LOCAL_BALANCES = ('LWPC − LWPS', 'congruency − switch')
 
 
 def _channel_poles(electrode):
@@ -3365,21 +3368,33 @@ def _channel_poles(electrode):
 
 def _local_score_halves(per_split, scores):
     """``{name: (half-A column, half-B column)}`` for the scores the per-split
-    table can give, with the balance built as ``delta`` is: each effect's half
-    divided by its full-data pooled scale (read off ``scores``)."""
+    table can give, with each balance built as its full-data version is: each
+    effect's half divided by its full-data pooled scale (read off ``scores``).
+    'LWPC − LWPS' is ``delta`` and, with the main effects in the table,
+    'congruency − switch' is ``dm`` (added 2026-12-07: are congruency- and
+    switch-leaning electrodes intermixed?)."""
     s = scores.drop_duplicates('electrode').set_index('electrode')
-    sd = {k: float(np.nanmedian(s[f'{k}_score'] / s[f'{k}_s']))
-          for k in ('lwpc', 'lwps') if f'{k}_score' in s and f'{k}_s' in s}
-    if len(sd) < 2:
-        sd = {'lwpc': float(np.nanstd(per_split[['xA', 'xB']].to_numpy(), ddof=1)),
-              'lwps': float(np.nanstd(per_split[['yA', 'yB']].to_numpy(), ddof=1))}
+    # (score, scaled score, per-split columns) per effect
+    effects = {'lwpc': ('lwpc', 'x'), 'lwps': ('lwps', 'y'),
+               'cong': ('cong', 'mx'), 'switch': ('switch', 'my')}
     ps = per_split.copy()
+    sd = {}
+    for k, (stem, col) in effects.items():
+        if not {f'{col}A', f'{col}B'} <= set(ps.columns):
+            continue
+        if f'{stem}_score' in s and f'{stem}_s' in s:
+            sd[k] = float(np.nanmedian(s[f'{stem}_score'] / s[f'{stem}_s']))
+        else:
+            sd[k] = float(np.nanstd(ps[[f'{col}A', f'{col}B']].to_numpy(), ddof=1))
     for h in ('A', 'B'):
         ps[f'balance{h}'] = ps[f'x{h}'] / sd['lwpc'] - ps[f'y{h}'] / sd['lwps']
     names = {'LWPC − LWPS': ('balanceA', 'balanceB'), 'LWPC': ('xA', 'xB'),
              'LWPS': ('yA', 'yB')}
-    if {'mxA', 'mxB', 'myA', 'myB'} <= set(ps.columns):
-        names.update({'congruency': ('mxA', 'mxB'), 'switch': ('myA', 'myB')})
+    if {'cong', 'switch'} <= set(sd):
+        for h in ('A', 'B'):
+            ps[f'main_balance{h}'] = ps[f'mx{h}'] / sd['cong'] - ps[f'my{h}'] / sd['switch']
+        names.update({'congruency − switch': ('main_balanceA', 'main_balanceB'),
+                      'congruency': ('mxA', 'mxB'), 'switch': ('myA', 'myB')})
     return ps, names
 
 
@@ -3729,24 +3744,33 @@ def local_similarity(per_split, scores_with_coords, bins_mm=LOCAL_BINS_MM,
                                   p_greater_electrode=(float(norm.sf(obs_c / se_c))
                                                        if se_c > 0 else np.nan)))
 
+    # each balance against single scores: LWPC − LWPS against every single
+    # score (as before 2026-12-07), congruency − switch against its own two
     comparison = []
-    first = 'LWPC − LWPS'
-    for name, d in rel_draws.items():
-        if name == first:
+    balances = {'LWPC − LWPS': [n for n in rel_draws if n not in LOCAL_BALANCES],
+                'congruency − switch': ['congruency', 'switch']}
+    for first, singles in balances.items():
+        if first not in rel_draws:
             continue
-        row = dict(bin=labels[0], score=name)
-        if rel_draws.get(first) is None or d is None:
-            row.update(balance_relative=np.nan, score_relative=np.nan, difference_lo=np.nan,
-                       difference_hi=np.nan, note='a reliability is not clearly positive')
-        else:
-            diff = rel_draws[first][:, 0] - d[:, 0]
-            row.update(balance_relative=float(np.nanmedian(rel_draws[first][:, 0])),
-                       score_relative=float(np.nanmedian(d[:, 0])),
-                       difference_lo=float(np.nanpercentile(diff, 2.5)),
-                       difference_hi=float(np.nanpercentile(diff, 97.5)), note='')
-        row.update(_relative_difference_electrode(
-            elv, el, first, name, [W[0] / max(el[first]['n_near'], 1.0) for W in W_bins]))
-        comparison.append(row)
+        for name in singles:
+            if name not in rel_draws:
+                continue
+            d = rel_draws[name]
+            row = dict(bin=labels[0], balance=first, score=name)
+            if rel_draws.get(first) is None or d is None:
+                row.update(balance_relative=np.nan, score_relative=np.nan,
+                           difference_lo=np.nan, difference_hi=np.nan,
+                           note='a reliability is not clearly positive')
+            else:
+                diff = rel_draws[first][:, 0] - d[:, 0]
+                row.update(balance_relative=float(np.nanmedian(rel_draws[first][:, 0])),
+                           score_relative=float(np.nanmedian(d[:, 0])),
+                           difference_lo=float(np.nanpercentile(diff, 2.5)),
+                           difference_hi=float(np.nanpercentile(diff, 97.5)), note='')
+            row.update(_relative_difference_electrode(
+                elv, el, first, name,
+                [W[0] / max(el[first]['n_near'], 1.0) for W in W_bins]))
+            comparison.append(row)
 
     return dict(table=pd.DataFrame(rows), contrasts=pd.DataFrame(contrasts),
                 comparison=pd.DataFrame(comparison), notes=notes, bins=labels,
@@ -3915,17 +3939,18 @@ def local_similarity_lines(loc, unit='electrode'):
                      f"p = {r['p_greater' + sfx]:.3g}")
     for _, r in loc['comparison'].iterrows():
         note = r['note' + sfx]
+        balance = r.get('balance', 'LWPC − LWPS')
         if note:
-            lines.append(f"    nearest bin, share of reliability, LWPC − LWPS vs {r['score']}: "
+            lines.append(f"    nearest bin, share of reliability, {balance} vs {r['score']}: "
                          f"not defined ({note})")
         else:
-            lines.append(f"    nearest bin, share of reliability: LWPC − LWPS "
+            lines.append(f"    nearest bin, share of reliability: {balance} "
                          f"{r['balance_relative' + sfx]:+.2f} vs {r['score']} "
                          f"{r['score_relative' + sfx]:+.2f}  difference 95 % CI "
                          f"[{r['difference_lo' + sfx]:+.2f}, {r['difference_hi' + sfx]:+.2f}]")
     lines += [f"    NOTE: {n}" for n in loc.get('notes', [])
               if (unit == 'electrode') == ('electrode level' in n)]
-    lines.append("    read: intermixed = no excess for LWPC − LWPS at short range while the "
+    lines.append("    read: intermixed = no excess for a balance at short range while its "
                  "single scores show one; if the single scores show none either, the test "
                  "has no power")
     return lines

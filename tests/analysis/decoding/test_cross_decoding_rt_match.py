@@ -194,7 +194,7 @@ def test_rt_matched_trials_with_outlier_electrodes_still_decode(tmp_path, monkey
                  epochs_root_file='epochs', task='GlobalLocal', electrodes='sig',
                  acc_trials_only=True, conditions=ec.stimulus_main_effect_conditions,
                  LAB_root=None)
-    roi, arrays, channels, cells = xd._build_roi_arrays(args, '/nonexistent')
+    roi, (arrays, *_), channels, cells = xd._build_roi_arrays(args, '/nonexistent')
     matched = seen['matched']
 
     assert channels == [f'{sub}-E{e}' for sub in s for e in range(2)]
@@ -231,9 +231,9 @@ def test_summary_records_the_split_and_rt_matching(tmp_path, monkeypatch):
     arrays = {'lpfc': {name: rng.normal(size=(24, 6, 16)) for name in cells}}
     channels = [f'D{i // 3}-E{i % 3}' for i in range(6)]
 
-    def fake_build(args, lab_root, trial_partitions=None):
+    def fake_build(args, lab_root, trial_partitions=None, n_bootstraps=1):
         args.rt_match_log.append('[rt-match] RT-matched, kept 1 of 2 trials (50%)')
-        return 'lpfc', arrays, channels, cells
+        return 'lpfc', [arrays] * n_bootstraps, channels, cells
 
     monkeypatch.setattr(xd, '_build_roi_arrays', fake_build)
     monkeypatch.setattr('src.analysis.utils.general_utils.resolve_lab_root',
@@ -258,3 +258,26 @@ def test_summary_records_the_split_and_rt_matching(tmp_path, monkeypatch):
     assert 'RT matching of the decode trials:' in text
     assert 'kept 1 of 2 trials' in text
     assert results['rt_match'] == ['[rt-match] RT-matched, kept 1 of 2 trials (50%)']
+
+
+def test_summarise_percentile_rule_marks_a_planted_run_and_not_noise():
+    """CLUSTER_TEST=percentile (2026-12-03): the paper's run-length rule against
+    the shuffle traces. A run of windows decoded well above the shuffles is
+    marked; the same decode without signal is not."""
+    rng = np.random.default_rng(0)
+    n_win, n_true, n_shuf = 20, 25, 400
+
+    def cms(acc):                        # (windows, samples) accuracies -> 2x2 confusion matrices
+        acc = np.clip(acc, 0, 1)
+        return np.stack([np.stack([[[a, 1 - a], [1 - a, a]] for a in row]) for row in acc])
+
+    shuffle = 0.5 + 0.03 * rng.normal(size=(n_win, n_shuf))
+    signal = 0.5 + 0.03 * rng.normal(size=(n_win, n_true))
+    signal[8:14] += 0.2
+    noise = 0.5 + 0.03 * rng.normal(size=(n_win, n_true))
+    hit = xd._summarise(dict(cm_true=cms(signal), cm_shuffle=cms(shuffle), conditions=[]),
+                        test='percentile')
+    miss = xd._summarise(dict(cm_true=cms(noise), cm_shuffle=cms(shuffle), conditions=[]),
+                         test='percentile')
+    assert hit['significant_windows'][8:14].all() and not hit['significant_windows'][:8].any()
+    assert not miss['any_sig']
