@@ -10,15 +10,15 @@ line up when stacked. Each is saved full and without its x and/or y axis label
 
 Fig 3: the windowed-ANOVA runs' per-electrode cell means (`*_evoked.npz`). By
 default (`PAPER_DESIGN`, since 2026-12-10) the terms come from the two 8-cell
-block-balanced runs: each cell is one block type, and each trace is the
-equal-weight mean of the term's cells over the other proportion, so the power
-traces group trials as the block-balanced decoding does. `--power-design
-two_way` draws each term from its own pooled 2 x 2 run (the paper's design
-2026-11-10 to 12-10), whose four cells hold every trial of that condition at
-that proportion level; in the cross terms those cells mix the other
-proportion's blocks about 3:1 vs 1:3, so a block offset enters the contrast
-(docs/analysis_plans.md, Power-trace ANOVA design §2). `four_way` draws from
-the full 16-cell run. Mean +- SEM across electrodes,
+block-balanced runs: each cell is one condition in one block type, and each
+trace is the equal-weight mean of the term's cells over the other proportion,
+so the power traces group trials as the block-balanced decoding beside them
+does. `--power-design two_way` draws each term from its own pooled 2 x 2 run
+(the paper's design 2026-11-10 to 12-10), whose four cells hold every trial of
+that condition at that proportion level; in the cross terms those cells mix the
+other proportion's blocks about 3:1 vs 1:3, so a block offset enters the
+contrast (docs/analysis_plans.md, Power-trace ANOVA design §2). `four_way` draws
+from the full 16-cell run, whose weighting matches the behavioural analysis. Mean +- SEM across electrodes,
 with the term's cluster-corrected interaction mask (`*_interaction_cluster.npz`).
 Colour = proportion block (`PROPORTION_COLORS`, shared with the behavioural and
 decoding figures), line style = condition (solid c / r, dashed i / s); one
@@ -53,6 +53,7 @@ SIG_TRIALS_TAGS); the paper's is ``correct`` (since 2026-12-07).
 
     python dcc_scripts/vis/paper_panels.py [--baseline fixed|random] [--subject-set good]
                                            [--sig-trials correct|all]
+                                           [--electrodes sig|all]
                                            [--electrodes sig|all]
                                            [--power-design two_way|four_way] [--out DIR]
 """
@@ -117,7 +118,9 @@ POWER_CONDITIONS = {
 }
 # The design the paper's Fig 3 uses; the others are drawn on request. Block-
 # balanced since 2026-12-10, to match the block-balanced decoding beside it and
-# to keep block offsets out of the cross terms (two_way until then).
+# to keep block offsets out of the cross terms (two_way until then; on all lPFC
+# its two cross clusters, one starting before the stimulus, vanish when the
+# blocks are balanced).
 PAPER_DESIGN = 'three_way'
 # Fig 4 decoding job per panel, by (baseline, subject set, task-responsive
 # selection's trials, electrodes). Every results folder holds several runs per

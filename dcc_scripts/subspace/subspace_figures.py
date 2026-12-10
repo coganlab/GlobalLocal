@@ -139,6 +139,33 @@ def _save(fig, stem):
     return paths
 
 
+# Significance rows above the curves: the first at 1.1 x the data's top (in
+# data units, so autoscaling makes room for it), each next row a fixed number
+# of points higher, so the rows' names, written to the right of the axes, never
+# overlap whatever the y range (before 2026-12-10 the gap was a fraction of the
+# data's top, and the names collided on short y ranges).
+SIG_ROW_PT = 1.4 * (FONT_SIZE - 1.5)
+
+
+def _sig_rows(ax, t, half, rows, top):
+    """Draw significance rows ``[(mask, colour, name, linewidth)]`` over window
+    centres ``t`` (each window +- ``half``), bottom row first, above ``top``,
+    the data's maximum (assumed > 0). Each row is a bar over every run of True
+    in its mask, named at the right edge of the axes."""
+    from matplotlib.transforms import offset_copy
+    y = top * 1.1
+    names_at = ax.get_yaxis_transform()          # x in axes units, y in data
+    for i, (mask, color, text, lw) in enumerate(rows):
+        lift = ax.transData if i == 0 else offset_copy(ax.transData, fig=ax.figure,
+                                                       y=SIG_ROW_PT * i, units='points')
+        for start, end in true_runs(mask):
+            ax.hlines(y, t[start] - half, t[end] + half, color=color, lw=lw, zorder=5,
+                      transform=lift, clip_on=False)
+        ax.annotate(text, (1.0, y), xycoords=names_at, xytext=(4, SIG_ROW_PT * i),
+                    textcoords='offset points', ha='left', va='center',
+                    fontsize=FONT_SIZE - 1.5, color=LABEL_INK, annotation_clip=False)
+
+
 def _zero(ax, vertical=False):
     ax.axhline(0, color=MUTED, lw=0.5, zorder=0)
     if vertical:
@@ -207,16 +234,8 @@ def plot_coding_axes(table, out_path, time_label=time_axis_label(), title=None):
         # names, outside the data.
         top = np.nanmax(table[[c for c in ('cross_hi', 'ceiling_hi', 'cross', 'ceiling')
                                if c in table]].to_numpy())
-        names_at = ax.get_yaxis_transform()          # x in axes units, y in data
-        for i, (col, color, text) in enumerate(SIG_BARS):
-            if col not in table or not table[col].any():
-                continue
-            y = top * (1.1 + 0.08 * i)
-            for start, end in true_runs(table[col]):
-                ax.hlines(y, t[start] - half, t[end] + half, color=color, lw=2, zorder=5)
-            ax.annotate(text, (1.0, y), xycoords=names_at, xytext=(4, 0),
-                        textcoords='offset points', ha='left', va='center',
-                        fontsize=FONT_SIZE - 1.5, color=LABEL_INK, annotation_clip=False)
+        _sig_rows(ax, t, half, [(table[col], color, text, 2) for col, color, text in SIG_BARS
+                                if col in table and table[col].any()], top)
         ax.set(xlabel=time_label,
                ylabel=_sentence(f"{NAMES['congruency']}–{NAMES['switch']} cosine"))
         ax.legend(*zip(*handles), loc='upper left', bbox_to_anchor=(1.02, 0.72),
@@ -724,14 +743,8 @@ def plot_swap_test(table, out_path, time_label=time_axis_label(), shared=None):
         if shared is not None:
             table = table.assign(shared=np.asarray(shared, bool))
             rows.append(('shared', CROSS, 'Averaged (shared)'))
-        names_at = ax.get_yaxis_transform()
-        for i, (col, color, text) in enumerate(rows):
-            y = top * (1.1 + 0.1 * i)
-            for start, end in true_runs(table[col]):
-                ax.hlines(y, t[start] - half, t[end] + half, color=color, lw=2 if i == 0 else 1)
-            ax.annotate(text, (1.0, y), xycoords=names_at, xytext=(4, 0),
-                        textcoords='offset points', ha='left', va='center',
-                        fontsize=FONT_SIZE - 1.5, color=LABEL_INK, annotation_clip=False)
+        _sig_rows(ax, t, half, [(table[col], color, text, 2 if i == 0 else 1)
+                                for i, (col, color, text) in enumerate(rows)], top)
         ax.set(xlabel=time_label, ylabel='Gap G')
         ax.legend(loc='upper left', bbox_to_anchor=(1.02, 0.6), frameon=False,
                   borderaxespad=0, handlelength=1.6)

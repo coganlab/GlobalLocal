@@ -147,6 +147,9 @@ FILES = {
         (f'{AXES_SIG}/coding_axis_cosines.{FMT}', ''),
         (f'{AXES_SIG}/trajectories_0.0-1.5s_below.{FMT}', ''),
         (f'{AXES_SIG}/trajectories_0.6-1.4s_below.{FMT}', ''),
+        # side by side, as in Fig 4, so the supplement can reuse Fig 4's layout
+        (f'{AXES_SIG}/trajectories_0.0-1.5s.{FMT}', ''),
+        (f'{AXES_SIG}/trajectories_0.6-1.4s.{FMT}', ''),
         (f'{AXES_SIG}/subspace_test.{FMT}', ''),
         (f'{AXES_SIG}/coding_axis_cosines_alignment.{FMT}', ''),
         (f'{AXES_SIG}/swap_test/swap_test.{FMT}', ''),

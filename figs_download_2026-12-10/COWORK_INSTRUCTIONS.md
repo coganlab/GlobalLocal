@@ -23,6 +23,41 @@ supplementary figures that repeat Fig 3 on all lPFC electrodes (332) and
 Figs 4–5 on the task-responsive electrodes (129), plus a swap-test panel.
 Figs 4 and 5 themselves did not change.
 
+## Fixes after your first pass (2026-12-10, later the same day)
+
+Some panels were re-exported to fix what you reported, and the Fig 3 power
+panels were redrawn with a new trial grouping (item 4). Do these first if you
+already did the steps below; the folder was re-downloaded with them.
+
+1. **Fig 2 all-trials power trace:** the tick labels no longer collide. The
+   y axis still runs to −0.1 but is labelled from 0, as in your hand fix and
+   the older panel. Replace the panel with the new
+   `Fig2_power_trace_all_trials/…_sem_shading.pdf` (same name, same scale);
+   this replaces your placeholder deletion.
+2. **New S5 (Fig 4 on the task-responsive electrodes):** rebuild it as a copy
+   of Fig 4, not the custom layout. `Supplement/Fig4_task_responsive/` now
+   has the side-by-side trajectories (`trajectories_0.0-1.5s.pdf`,
+   `trajectories_0.6-1.4s.pdf`), the same size as Fig 4's. Use the same
+   window Fig 4 uses. The cosine panel there (`coding_axis_cosines.pdf`) was
+   re-exported with "Ceiling > cross" and "Cross > shuffle" spaced apart, so
+   no hand spacing is needed: place it as it is.
+3. **Swap-test panels** (`Supplement/coding_axes_swap_test/swap_test.pdf` and
+   the task-responsive one in `Supplement/Fig4_task_responsive/`): re-exported
+   with their two row names spaced apart. Replace them if placed.
+
+Fig 4d itself (all lPFC) was not re-exported; keep your hand spacing there.
+
+4. **Fig 3 power panels, both versions (main Fig 3 and the all-lPFC
+   supplement):** all `fig3_*` power panels were redrawn with a different
+   trial grouping (each block type weighted equally, matching the decoding).
+   Replace every `fig3_*` file again, with the same names and the same scale,
+   in `Fig3_power_and_decoding/` and in `Supplement/Fig3_all_lpfc/`. The
+   decoding panels (`fig4_*`) did not change. Bars change slightly in the main
+   figure (the LWPS bar now starts at 0.56 s instead of 0.50 s). In the
+   all-lPFC supplement, the two cross-effect power panels
+   (`fig3_congruency_x_switchprop_cross`, `fig3_switch_x_incprop_cross`) now
+   have **no** bar; that is the result, not a missing file.
+
 ## Ground rules
 
 1. Before changing anything, save a copy of each Illustrator file as
@@ -126,8 +161,10 @@ and say so.
 2. **Fig 4 on the task-responsive electrodes (new).** Duplicate the finished
    Figure 4 artboard **without the schematic** (data panels only), then
    replace each data panel with the same-named file from
-   `Supplement/Fig4_task_responsive/` (`coding_axis_cosines`,
-   `trajectories_…_below`, `fig5_height_main_effects_scatter`). Header:
+   `Supplement/Fig4_task_responsive/` (`coding_axis_cosines`, the
+   trajectories in the same variant Fig 4 uses (side by side
+   `trajectories_<window>.pdf` or stacked `…_below.pdf`),
+   `fig5_height_main_effects_scatter`). Header:
    "Task-responsive electrodes (n = 129)".
 3. **Fig 5 on the task-responsive electrodes (new).** Same as 2, from the
    Figure 5 artboard and `Supplement/Fig5_task_responsive/`

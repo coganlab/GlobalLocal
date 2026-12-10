@@ -35,6 +35,10 @@ DEFAULT_PLOT_STYLE = {
     'title': None,        # None = auto-generate from ROI name
     'x_label': 'Time (s)',
     'y_label': 'Power (z)',
+    # gap (points) between the y tick labels and the y label; matplotlib's
+    # default. Raise it when narrow tick labels let the label's descenders
+    # reach them.
+    'y_labelpad': 4.0,
 
     # Font sizes
     'title_font_size': 14,
@@ -382,7 +386,8 @@ def plot_power_trace_for_roi(evks_dict, roi, condition_names, conditions_save_na
     if s['show_xlabel']:
         ax.set_xlabel(s['x_label'], fontsize=s['axis_font_size'], color=text_color)
     if s['show_ylabel']:
-        ax.set_ylabel(s['y_label'], fontsize=s['axis_font_size'], color=text_color)
+        ax.set_ylabel(s['y_label'], fontsize=s['axis_font_size'], color=text_color,
+                      labelpad=s['y_labelpad'])
 
     ax.axhline(y=0, **REFERENCE_LINE_STYLE)
     ax.axvline(x=0, **REFERENCE_LINE_STYLE)
@@ -649,7 +654,8 @@ def apply_plot_style(ax, roi, style=None):
         ax.set_xlabel('')
 
     if s['show_ylabel']:
-        ax.set_ylabel(s['y_label'], fontsize=s['axis_font_size'], color=s['text_color'])
+        ax.set_ylabel(s['y_label'], fontsize=s['axis_font_size'], color=s['text_color'],
+                      labelpad=s['y_labelpad'])
     else:
         ax.set_ylabel('')
 

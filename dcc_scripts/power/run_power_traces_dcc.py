@@ -275,8 +275,13 @@ PLOT_STYLE = {
 
 # Per-condition changes to PLOT_STYLE, keyed by CONDITION_LABEL.
 PLOT_STYLE_BY_CONDITION = {
-    # F2c: every stimulus-locked trial, over the example spectrogram's -0.5 to 1.5 s window
-    'stimulus_all_conditions': {'xlim': (-0.5, 1.5), 'y_label': 'HG power (z)'},
+    # F2c: every stimulus-locked trial, over the example spectrogram's -0.5 to 1.5 s window.
+    # The y axis still runs to -0.1 but is labelled from 0: at this figure's
+    # font size a '-0.1' label collides with the '-0.5' x label in the corner
+    # (2026-12-10; the trace stays above -0.03, so no label is lost). The
+    # narrower tick labels then let the 'p' of 'power' reach '0.1', hence the pad.
+    'stimulus_all_conditions': {'xlim': (-0.5, 1.5), 'y_label': 'HG power (z)',
+                                'yticks': [0, 0.1, 0.2, 0.3, 0.4], 'y_labelpad': 14},
 }
 # y axes by baseline, shared with the paper panels (POWER_TRACE_AXES in
 # plotting_parameters.py). Epochs that are not one of EPOCHS_ROOT_FILES (e.g.
