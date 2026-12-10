@@ -20,7 +20,8 @@ supplement, which this table summarizes.
 
 Sources (good set, lpfc_no_insula, fixed baseline; `E` = the power epochs
 root, `E_SIG` = `E` + the selection's tag):
-- power: `power/figs/<E_SIG>/anova_within_roi{,_all_elecs}_subjects-good`
+- power: `power/figs/<E_SIG>/anova_within_roi{,_all_elecs}_subjects-good`,
+  the runs of paper_panels' `PAPER_DESIGN` (block-balanced since 2026-12-10)
   (`report_task_responsive_numbers.power_results`);
 - decoding: the paper_panels jobs per electrode set
   (`report_task_responsive_numbers.decoding_results` for the main effects;
@@ -311,7 +312,8 @@ def build(sig_trials):
 
     params = dict(sig_trials=sig_trials, epochs_root=e, epochs_root_selection=e_sig,
                   roi=ROI, subject_set=SET.lstrip('_'),
-                  power={s: power[s][1] for s in SETS}, decoding_dir=dec_dir,
+                  power={s: power[s][1] for s in SETS}, power_design=pp.PAPER_DESIGN,
+                  decoding_dir=dec_dir,
                   decoding_jobs=jobs, block_permutation_tag=pp.BLOCK_PERM_TAG,
                   labels={'condition': cond_csv, 'proportion': prop_csv}, anatomy=cont,
                   coding_axes={s: axes_run(s) for s in SETS},

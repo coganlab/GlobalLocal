@@ -140,7 +140,10 @@ else:
 
 P_THRESH_FOR_TIME_PERM_CLUSTER_STATS = 0.05
 P_CLUSTER = 0.05
-N_PERM = 500
+# 1000 to match the paper's other permutation tests (500 before 2026-12-10).
+# Named POWER_N_PERM, not N_PERM: other launchers pass N_PERM, and sbatch's
+# --export=ALL would carry a stray one in from the submitting shell.
+N_PERM = int(os.environ.get('POWER_N_PERM', 1000))
 TAILS = 2
 
 # ============================================================================

@@ -1,15 +1,1 @@
-Fig1_brain_coverage: vis/figs_subjects-good_2026-12-10/coverage/brain_all_recon_elecs__all_lpfc_elecs__sig_lpfc_elecs.pdf
-Fig1_brain_coverage: vis/figs_subjects-good_2026-12-10/coverage/brain_all_recon_elecs__all_lpfc_elecs__sig_lpfc_elecs.png
-Fig1_brain_coverage: vis/figs_subjects-good_2026-12-10/coverage/legend_all_recon_elecs__all_lpfc_elecs__sig_lpfc_elecs.pdf
-Fig1_brain_coverage: vis/figs_subjects-good_2026-12-10/coverage/legend_all_recon_elecs__all_lpfc_elecs__sig_lpfc_elecs.png
-Fig1_brain_coverage: vis/figs_subjects-good_2026-12-10/coverage/legend_all_recon_elecs__all_lpfc_elecs__sig_lpfc_elecs.svg
-Supplement/Fig3_all_lpfc: vis/paper_panels_lpfc_no_insula_fixed_sigtrials-correct_all-elecs/fig3_*.pdf
-Supplement/Fig3_all_lpfc: vis/paper_panels_lpfc_no_insula_fixed_sigtrials-correct_all-elecs/fig3_*.png
-Supplement/Fig3_all_lpfc: vis/paper_panels_lpfc_no_insula_fixed_sigtrials-correct_all-elecs/fig4_*.pdf
-Supplement/Fig3_all_lpfc: vis/paper_panels_lpfc_no_insula_fixed_sigtrials-correct_all-elecs/fig4_*.png
-Supplement/Fig3_all_lpfc: vis/paper_panels_lpfc_no_insula_fixed_sigtrials-correct_all-elecs/paper_panels_config.json
-Supplement/brain_lwpc_lwps_uncorrected: vis/figs_subjects-good_2026-12-10/lwpc_lwps_uncorrected_p05/brain_lwpc_only_labels__lwps_only_labels__both_labels.pdf
-Supplement/brain_lwpc_lwps_uncorrected: vis/figs_subjects-good_2026-12-10/lwpc_lwps_uncorrected_p05/brain_lwpc_only_labels__lwps_only_labels__both_labels.png
-Supplement/brain_lwpc_lwps_uncorrected: vis/figs_subjects-good_2026-12-10/lwpc_lwps_uncorrected_p05/legend_*.pdf
-Supplement/brain_lwpc_lwps_uncorrected: vis/figs_subjects-good_2026-12-10/lwpc_lwps_uncorrected_p05/legend_*.png
-Supplement/brain_lwpc_lwps_uncorrected: vis/figs_subjects-good_2026-12-10/lwpc_lwps_uncorrected_p05/legend_*.svg
+nothing missing

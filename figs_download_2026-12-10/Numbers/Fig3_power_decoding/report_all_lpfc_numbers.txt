@@ -1,0 +1,46 @@
+
+Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20_base_Stimulus_-0.5to0s_len0.5s_sigtest_power_sigtest_correct
+electrodes: all
+
+Fig 3 power (332 electrodes)
+  main effect congruency: [(0.31, 1.5)]
+  main effect switchType: [(0.5, 1.5)]
+  switchType_x_switchProportion: []
+  congruency_x_incongruentProportion: []
+  congruency_x_switchProportion: [(-0.81, 0.81)]  effect 25 % -0.013, 75 % 0.013; larger in 25 % in 139/332
+  switchType_x_incongruentProportion: [(0.19, 1.5)]  effect 25 % 0.001, 75 % 0.031; larger in 25 % in 141/332
+Fig 3 decoding
+  fig4_LWPC [block permutation]
+    25% I: peak 0.83 at 1.19
+    75% I: peak 0.59 at 0.38
+    25% I > 75% I: [(0.62, 1.38)]
+    75% I > 25% I: []
+    25% I > chance: [(0.5, 1.38)]
+    75% I > chance: []
+    block permutation, min p per direction: {1: 0.002}
+  fig4_LWPS [block permutation]
+    25% S: peak 0.81 at 1.12
+    75% S: peak 0.60 at 1.06
+    25% S > 75% S: [(0.88, 1.38)]
+    75% S > 25% S: []
+    25% S > chance: [(0.69, 1.38)]
+    75% S > chance: []
+    block permutation, min p per direction: {1: 0.002}
+  fig4_congruency_by_switchprop_cross [block permutation]
+    25% S: peak 0.70 at 0.94
+    75% S: peak 0.79 at 1.25
+    C/I (25% S) > C/I (75% S): []
+    C/I (75% S) > C/I (25% S): []
+    25% S > chance: [(0.62, 1.06)]
+    75% S > chance: [(0.38, 0.56), (1.12, 1.38)]
+    block permutation, min p per direction: {}
+  fig4_switch_by_incprop_cross [block permutation]
+    25% I: peak 0.66 at 0.94
+    75% I: peak 0.71 at 1.12
+    S/R (25% I) > S/R (75% I): []
+    S/R (75% I) > S/R (25% I): []
+    25% I > chance: [(0.88, 1.06)]
+    75% I > chance: [(0.75, 1.31)]
+    block permutation, min p per direction: {}
+  fig4_congruency_main_effect: > chance [(0.44, 1.38)], peak 0.71 at 1.25
+  fig4_switch_main_effect: > chance [(0.69, 1.38)], peak 0.69 at 1.12

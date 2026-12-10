@@ -3,12 +3,13 @@
 (paper_draft §3.2, §3.3, §3.4 first paragraph, §3.6), for one selection.
 
     python report_task_responsive_numbers.py [--sig-trials all|correct]
-        [--electrodes sig|all] [--jobs-json jobs.json]
+        [--electrodes sig|all] [--power-design three_way|two_way|four_way]
+        [--jobs-json jobs.json]
 
 Reads the finished runs, good set, `lpfc_no_insula`, fixed-baseline power epochs
 (`config.epochs`), the selection's root naming every folder:
-- Fig 3 power: interaction and main-effect cluster spans (the ANOVA runs'
-  `sample_mask`), the cluster-window effect per block (mean over electrodes of
+- Fig 3 power, in paper_panels' design (`--power-design`): interaction and
+  main-effect cluster spans (the ANOVA runs' `sample_mask`), the cluster-window effect per block (mean over electrodes of
   the per-electrode mean over the cluster samples), and how many electrodes
   have the larger effect in the 25 % blocks;
 - electrode-level labels: the condition- and proportion-mode segregation runs;
@@ -52,17 +53,7 @@ def jobs(sig_trials, electrodes='sig'):
     key = ('fixed', 'good', sig_trials, electrodes)
     return {**pp.DECODING_JOBS[key],
             **{k: list(v) for k, v in pp.MAIN_EFFECT_DECODING_JOBS.get(key, {}).items()}}
-# (condition set, interaction term, (cells: hard 25, easy 25, hard 75, easy 75))
-POWER_TERMS = [
-    ('stimulus_lwps_conditions', 'switchType_x_switchProportion', ('s25', 'r25', 's75', 'r75')),
-    ('stimulus_lwpc_conditions', 'congruency_x_incongruentProportion', ('i25', 'c25', 'i75', 'c75')),
-    ('stimulus_congruency_by_switch_proportion_conditions', 'congruency_x_switchProportion',
-     ('i_in_25switchBlock', 'c_in_25switchBlock', 'i_in_75switchBlock', 'c_in_75switchBlock')),
-    ('stimulus_switch_type_by_incongruent_proportion_conditions', 'switchType_x_incongruentProportion',
-     ('s_in_25incongruentBlock', 'r_in_25incongruentBlock', 's_in_75incongruentBlock',
-      'r_in_75incongruentBlock')),
-]
-MAIN_TERMS = [('stimulus_lwpc_conditions', 'congruency'), ('stimulus_lwps_conditions', 'switchType')]
+N_SUBJECTS = 23   # the good set's list length, in the power runs' file names
 
 
 def spans(mask, t):
@@ -72,34 +63,37 @@ def spans(mask, t):
             for a, b in zip(np.where(m == 1)[0], np.where(m == -1)[0])]
 
 
-def power_results(run):
-    """One windowed-ANOVA run's Fig 3 numbers: ``n`` electrodes; ``main``
-    {term: spans}; ``interactions`` {term: dict(spans, effect_25, effect_75,
-    n_larger_25)} (effects None without a cluster), the effect being the mean
-    over electrodes of each electrode's mean over the cluster samples."""
-    ev = lambda cs, cell: np.load(glob.glob(os.path.join(
-        run, ROI, f'{cs}_23_subjects_Stimulus_{cell}_{ROI}_evoked.npz'))[0])
-    times = ev(POWER_TERMS[0][0], POWER_TERMS[0][2][0])["times"]
-    f_trace = lambda cs, term: np.load(os.path.join(
-        run, 'anova_F_traces', f'{cs}_23_subjects_{ROI}_{term}.npz'))['sample_mask'].astype(bool)
-    out = dict(n=ev(POWER_TERMS[0][0], POWER_TERMS[0][2][0])['data'].shape[0],
-               main={term: spans(f_trace(cs, term), times) for cs, term in MAIN_TERMS},
-               interactions={})
-    for cs, term, (h25, e25, h75, e75) in POWER_TERMS:
-        mask = f_trace(cs, term)
+def power_results(run, design=pp.PAPER_DESIGN):
+    """One electrode set's Fig 3 power numbers, from the windowed-ANOVA runs in
+    folder ``run`` for ``design`` (`paper_panels.POWER_CONDITIONS`), read through
+    the panel functions so the numbers are the plotted traces: ``n``
+    electrodes; ``main`` {condition: spans}; ``interactions`` {term: dict(spans,
+    effect_25, effect_75, n_larger_25)} (effects None without a cluster). An
+    effect is the mean over electrodes of each electrode's per-block effect
+    (i − c or s − r, cells weighted equally over the other proportion) averaged
+    over the cluster samples."""
+    conditions = pp.POWER_CONDITIONS[design]
+    out = dict(main={}, interactions={})
+    for _, (c, p) in pp.POWER_PANELS:
+        term = f'{c}_x_{p}'
+        times, traces, mask = pp.power_panel(run, conditions[term], (c, p), N_SUBJECTS)
+        out['n'] = len(next(iter(traces.values())))
         row = dict(spans=spans(mask, times), effect_25=None, effect_75=None, n_larger_25=None)
         if mask.any():
-            d25 = (ev(cs, h25)['data'] - ev(cs, e25)['data'])[:, mask].mean(1)
-            d75 = (ev(cs, h75)['data'] - ev(cs, e75)['data'])[:, mask].mean(1)
+            effects = pp.effect_traces(traces)
+            d25, d75 = (effects[(None, f'{pct}% {pp.PROPORTION_LETTER[p]}')][:, mask].mean(1)
+                        for pct in (25, 75))
             row.update(effect_25=float(d25.mean()), effect_75=float(d75.mean()),
                        n_larger_25=int((d25 > d75).sum()))
         out['interactions'][term] = row
+    for _, (c, p) in pp.MAIN_EFFECT_PANELS:
+        out['main'][c] = spans(pp.term_mask(run, conditions[f'{c}_x_{p}'], c, N_SUBJECTS), times)
     return out
 
 
-def power(root, folder=f'anova_within_roi{SET}'):
-    res = power_results(os.path.join(DCC, 'power', 'figs', root, folder))
-    print(f'Fig 3 power ({res["n"]} electrodes)')
+def power(root, folder=f'anova_within_roi{SET}', design=pp.PAPER_DESIGN):
+    res = power_results(os.path.join(DCC, 'power', 'figs', root, folder), design)
+    print(f'Fig 3 power ({res["n"]} electrodes, {design} design)')
     for term, sp in res['main'].items():
         print(f'  main effect {term}: {sp}')
     for term, row in res['interactions'].items():
@@ -216,6 +210,8 @@ def main():
     p.add_argument('--electrodes', default='sig', choices=('sig', 'all'),
                    help="sig: the task-responsive electrodes (everything below); all: every lPFC "
                         "electrode, Fig 3 power and decoding only (the supplementary mirror)")
+    p.add_argument('--power-design', default=pp.PAPER_DESIGN, choices=pp.POWER_CONDITIONS,
+                   help=f'Fig 3 power design (default {pp.PAPER_DESIGN}, as paper_panels)')
     p.add_argument('--jobs-json', default=None, help='decoding jobs, in the form of jobs()')
     a = p.parse_args()
     root = resolve_epochs_root_file(baseline='fixed', sig_trials=a.sig_trials)
@@ -223,10 +219,10 @@ def main():
     print(f'{root}\nelectrodes: {a.electrodes}\n')
     if a.electrodes == 'all':
         # run_power_traces_dcc.py writes the all-electrodes run to its own folder
-        power(root, folder=f'anova_within_roi_all_elecs{SET}')
+        power(root, folder=f'anova_within_roi_all_elecs{SET}', design=a.power_design)
         decoding(root, job_list)
         return
-    power(root)
+    power(root, design=a.power_design)
     labels(root)
     decoding(root, job_list)
     cross_decoding(root)

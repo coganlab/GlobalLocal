@@ -13,7 +13,8 @@ power-sigtest epochs with the fixed -0.5-0 s baseline, good subject set,
 lpfc_no_insula. Everything that depends on the task-responsive selection comes
 from the correct-trial selection (``E_SIG``, the paper's since 2026-12-07):
 Fig 3's power and decoding panels (cross-effect decodings in the main figure
-since 2026-12-09), Fig 2's all-trials power trace, the brain plots (rerendered
+since 2026-12-09; power from the block-balanced runs since 2026-12-10,
+paper_panels' `PAPER_DESIGN`), Fig 2's all-trials power trace, the brain plots (rerendered
 2026-12-10) and the electrode-count runs (block-balanced condition sets since
 2026-12-10). The all-lPFC coding axes and anatomy read ``E``: they do not
 depend on the selection.

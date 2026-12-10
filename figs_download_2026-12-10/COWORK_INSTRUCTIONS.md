@@ -121,7 +121,8 @@ and say so.
    Figure 3 artboard, then replace each panel with the same-named file from
    this folder. Change the header to "All lateral prefrontal electrodes
    (n = 332)". Panels can differ from Fig 3's (different bars, some with none):
-   that is the result, do not "fix" it.
+   that is the result, do not "fix" it. If this folder is missing or empty,
+   its panels were not drawn yet: skip this figure and tell the user.
 2. **Fig 4 on the task-responsive electrodes (new).** Duplicate the finished
    Figure 4 artboard **without the schematic** (data panels only), then
    replace each data panel with the same-named file from

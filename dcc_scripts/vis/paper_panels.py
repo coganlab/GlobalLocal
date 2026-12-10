@@ -9,11 +9,16 @@ line up when stacked. Each is saved full and without its x and/or y axis label
 (`panel_layout.save_panel_variants`), as PNG and TIFF (450 dpi) and PDF.
 
 Fig 3: the windowed-ANOVA runs' per-electrode cell means (`*_evoked.npz`). By
-default (`PAPER_DESIGN`) each term comes from its own pooled 2 x 2 run, whose
-four cells hold every trial of that condition at that proportion level.
-`--power-design three_way` draws from the two 8-cell block-balanced runs, and
-`four_way` from the full 16-cell run; there each trace is the equal-weight mean
-of the term's cells over the factors outside it. Mean +- SEM across electrodes,
+default (`PAPER_DESIGN`, since 2026-12-10) the terms come from the two 8-cell
+block-balanced runs: each cell is one block type, and each trace is the
+equal-weight mean of the term's cells over the other proportion, so the power
+traces group trials as the block-balanced decoding does. `--power-design
+two_way` draws each term from its own pooled 2 x 2 run (the paper's design
+2026-11-10 to 12-10), whose four cells hold every trial of that condition at
+that proportion level; in the cross terms those cells mix the other
+proportion's blocks about 3:1 vs 1:3, so a block offset enters the contrast
+(docs/analysis_plans.md, Power-trace ANOVA design §2). `four_way` draws from
+the full 16-cell run. Mean +- SEM across electrodes,
 with the term's cluster-corrected interaction mask (`*_interaction_cluster.npz`).
 Colour = proportion block (`PROPORTION_COLORS`, shared with the behavioural and
 decoding figures), line style = condition (solid c / r, dashed i / s); one
@@ -41,13 +46,15 @@ main-effect power traces (`fig4_*_main_effect`); skipped until their results
 files exist.
 
 Writes <out>/<panel><variant>.<png|pdf|tif> and <out>/paper_panels_config.json.
-The default <out> is dcc_scripts/vis/paper_panels_<roi>_<baseline>[_sigtrials-<s>][_<design>].
+The default <out> is dcc_scripts/vis/paper_panels_<roi>_<baseline>[_sigtrials-<s>][_all-elecs][_<design>],
+with no design suffix for `PAPER_DESIGN`.
 ``--sig-trials`` names the task-responsive selection (`config.epochs`
 SIG_TRIALS_TAGS); the paper's is ``correct`` (since 2026-12-07).
 
     python dcc_scripts/vis/paper_panels.py [--baseline fixed|random] [--subject-set good]
                                            [--sig-trials correct|all]
-                                           [--power-design four_way] [--out DIR]
+                                           [--electrodes sig|all]
+                                           [--power-design two_way|four_way] [--out DIR]
 """
 import argparse
 import glob
@@ -108,7 +115,10 @@ POWER_CONDITIONS = {
                   else 'stimulus_lwps_block_balanced_conditions' for t in TERMS},
     'four_way': {t: 'stimulus_experiment_conditions' for t in TERMS},
 }
-PAPER_DESIGN = 'two_way'              # the design the paper's Fig 3 uses; the others are drawn on request
+# The design the paper's Fig 3 uses; the others are drawn on request. Block-
+# balanced since 2026-12-10, to match the block-balanced decoding beside it and
+# to keep block offsets out of the cross terms (two_way until then).
+PAPER_DESIGN = 'three_way'
 # Fig 4 decoding job per panel, by (baseline, subject set, task-responsive
 # selection's trials, electrodes). Every results folder holds several runs per
 # condition (other ROIs, all vs sig electrodes, reruns), so each panel names its

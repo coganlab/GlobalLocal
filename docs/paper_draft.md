@@ -119,7 +119,7 @@ the open items from the figure discussion are in
 |---|---|---|
 | F1 | Both proportion manipulations change behavior (RT and error rate) | Made outside this repo |
 | F2 | lPFC is covered, task-responsive, and the region that carries the task | a–c made. Supplement: window-mean task and letter decoding made, including occipital; time-resolved version submitted 2026-11-10 (jobs 61504712 task, 61504713 big letter) |
-| F3 | lPFC high gamma carries LWPC and LWPS in power and in decoding | Panels made, good set. Power traces from one pooled two-way ANOVA per term. LWPC (0.50–1.50 s) and LWPS (0.62–1.50 s) hold, and they also hold in the block-balanced three-way and the four-way ([`analysis_plans.md` › Power-trace ANOVA design](analysis_plans.md#power-trace-anova-design-two-way-three-way-or-four-way-2026-11-10) §6). Cross-effects shown, with no claim of independence. **Open:** subtractions or four-trace panels as the main figure |
+| F3 | lPFC high gamma carries LWPC and LWPS in power and in decoding | Panels made, good set. Power traces from the block-balanced three-way runs since 2026-12-10 (pooled two-way per term before; numbers pending, jobs 63674906–09). LWPC (0.50–1.50 s) and LWPS (0.62–1.50 s) hold, and they also hold in the block-balanced three-way and the four-way ([`analysis_plans.md` › Power-trace ANOVA design](analysis_plans.md#power-trace-anova-design-two-way-three-way-or-four-way-2026-11-10) §6). Cross-effects shown, with no claim of independence. **Open:** subtractions or four-trace panels as the main figure |
 | F4 | The two adaptations sit on one intermixed population; their overlap goes with the base effects, whose congruency and task-seq. codes are partly shared and change with block proportion | Panels made (scatter 2026-11-12, coding axes 2026-11-11). **Decided 2026-11-12:** LWPC–LWPS scores in a; all lPFC. **Open:** one figure (a–d) or two (Fig A "partly shared" / Fig B "adapts", as in [`subspace_figure_todos.md`](subspace_figure_todos.md)) |
 
 ### 1.2 F1 — Task, proportion manipulation, behavior
@@ -166,7 +166,7 @@ supplement. Both exist for every panel.
 |---|---|---|
 | a | Power traces, task-significant lPFC, mean ± SEM across electrodes, with the cluster-corrected interaction bar. LWPC: `fig3_congruency_x_incprop_LWPC`; LWPS: `fig3_switch_x_switchprop_LWPS` | four-trace: `fig3_*`; subtraction: `fig3_*_difference` |
 | b | Decoding, task-significant lPFC: each condition decoded within the 25 % and 75 % blocks, the pooled shuffle, the 25 % vs 75 % contrast and each block against chance | `fig4_LWPC`, `fig4_LWPS`; difference: `fig4_*_difference` |
-| c | **Cross-effects, pooled two-way (in the paper; placement open; decided 2026-11-10).** Congruency × switch proportion and switch type × incongruent proportion, in power and in decoding. Shown without a claim of independence: the text must not say the cross-effects are absent | power: `fig3_congruency_x_switchprop_cross`, `fig3_switch_x_incprop_cross`; decoding: `fig4_congruency_by_switchprop_cross`, `fig4_switch_by_incprop_cross` (main figure since 2026-12-09) |
+| c | **Cross-effects (in the paper; placement open; decided 2026-11-10; power block-balanced since 2026-12-10).** Congruency × switch proportion and switch type × incongruent proportion, in power and in decoding. Shown without a claim of independence: the text must not say the cross-effects are absent | power: `fig3_congruency_x_switchprop_cross`, `fig3_switch_x_incprop_cross`; decoding: `fig4_congruency_by_switchprop_cross`, `fig4_switch_by_incprop_cross` (main figure since 2026-12-09) |
 | S | Decoding accuracy by electrode count, in sig, non-sig and all lPFC electrodes, for congruency and switch type **and for task and big letter**. Motivates using all electrodes in F4 | `dcc_scripts/decoding/figs/<E>_subjects-good/window_mean_groups/<run>/<comparison>/lpfc/electrode_curve.png`, with `group_bars.png` beside it (matched counts, membership permutation tests). Runs: [`figure_editing_guide.md`](figure_editing_guide.md) §11.1 |
 
 No independence claim is made from the cross-effects. That drops the
@@ -178,19 +178,19 @@ Every panel is the same size, with label-less variants for assembly
 (`utils/panel_layout.py`). The inputs and every setting are recorded in
 `paper_panels/paper_panels_config.json`.
 
-- **Power inputs:** the windowed-ANOVA runs in
-  `dcc_scripts/power/figs/<E>/anova_within_roi_subjects-good` (good set). Each
-  term comes from its own pooled 2 × 2 run (`PAPER_DESIGN = 'two_way'` in
-  `paper_panels.py`; jobs 61512114–20):
-  - `stimulus_lwpc_conditions`
-  - `stimulus_lwps_conditions`
-  - `stimulus_congruency_by_switch_proportion_conditions`
-  - `stimulus_switch_type_by_incongruent_proportion_conditions`
+- **Power inputs (since 2026-12-10):** the two block-balanced 8-cell runs in
+  `dcc_scripts/power/figs/<E_SIG>/anova_within_roi{,_all_elecs}_subjects-good`
+  (`PAPER_DESIGN = 'three_way'` in `paper_panels.py`; jobs 63674906–09):
+  - `stimulus_lwpc_block_balanced_conditions` (congruency terms)
+  - `stimulus_lwps_block_balanced_conditions` (switch-type terms)
 
-  Each cell holds every trial of that condition at that proportion level. The
-  block-balanced three-way and the four-way versions are not in the paper;
-  `--power-design three_way` or `four_way` draws them to
-  `dcc_scripts/vis/paper_panels_<design>/`. The three designs compared:
+  Each cell is one condition in one block type; each trace weights the other
+  proportion's two blocks equally, as the block-balanced decoding does. Until
+  2026-12-10 each term came from its own pooled 2 × 2 run, whose cross-effect
+  cells mixed the other proportion's blocks about 3:1 vs 1:3;
+  `--power-design two_way` still draws those (to
+  `dcc_scripts/vis/paper_panels_<…>_two_way/`), and `four_way` the 16-cell
+  run. The three designs compared:
   [`analysis_plans.md` › Power-trace ANOVA design](analysis_plans.md#power-trace-anova-design-two-way-three-way-or-four-way-2026-11-10).
 - **Decoding inputs:** the good-set results files, jobs 60508450–53
   (`dcc_scripts/decoding/figs/<E>_subjects-good/`), set by `DECODING_JOBS` in
@@ -199,13 +199,14 @@ Every panel is the same size, with label-less variants for assembly
 
 **Redraw:** `python dcc_scripts/vis/paper_panels.py --subject-set good`.
 **Rerun:**
-- **Power:** from `dcc_scripts/power`, run with
-  `CONDITIONS="stimulus_lwpc_conditions stimulus_lwps_conditions stimulus_congruency_by_switch_proportion_conditions stimulus_switch_type_by_incongruent_proportion_conditions"`
-  (jobs 61512114–20).
+- **Power:** from `dcc_scripts/power`, run
+  `ROIS=lpfc_no_insula SUBJECT_SET=good SIG_TRIALS=correct BASELINE=fixed ANOVA_UNIT=roi ELECTRODES=sig|all CONDITIONS="stimulus_lwpc_block_balanced_conditions stimulus_lwps_block_balanced_conditions" bash submit_specific_conditions_power_traces_dcc.sh`
+  (jobs 63674906–09).
 - **Decoding:** from `dcc_scripts/decoding`, run the four block-balanced
   labels.
-- `dcc_scripts/submit_subject_set_rerun.sh` submits both: the four pooled
-  power sets and the four block-balanced decoding labels.
+- `dcc_scripts/submit_subject_set_rerun.sh` submits both, but its power half
+  still lists the four pooled sets (the paper's design before 2026-12-10); use
+  the power command above.
 The electrode-count curves: [`figure_editing_guide.md`](figure_editing_guide.md) §11.1.
 How the decoding job works: [`decoding.md`](decoding.md).
 
@@ -463,37 +464,57 @@ selection and has not been rerun.*
 [`archive/n2_direction_tests.md`](archive/n2_direction_tests.md) §1–§4. Check every parameter
 against the reported run.*
 
+*2026-12-10, revised by Claude (full-claude-brain day): the power traces now
+use the block-balanced cells, to match the block-balanced decoding sets
+(§2.4). Until today each term came from a pooled 2 × 2 whose cross-effect
+cells mixed the other proportion's blocks about 3:1 vs 1:3. Runs: jobs
+63674906–09 (`stimulus_lwpc_block_balanced_conditions`,
+`stimulus_lwps_block_balanced_conditions`; task-responsive and all lPFC);
+`PAPER_DESIGN = 'three_way'` in `paper_panels.py`. Design comparison:
+[`analysis_plans.md` › Power-trace ANOVA design](analysis_plans.md#power-trace-anova-design-two-way-three-way-or-four-way-2026-11-10).*
+
 > We analysed 129 task-responsive lPFC electrodes from 19
 > participants. Each condition effect was tested against each proportion
-> manipulation in a separate 2 × 2 design: congruency × incongruent proportion,
-> switch type × switch proportion, congruency × switch proportion and switch
-> type × incongruent proportion. For each electrode, high gamma on correct
-> trials was averaged over all trials in each condition × proportion cell. The
-> traces show the mean across electrodes ± 1 SEM.
+> manipulation: congruency × incongruent proportion (LWPC), switch type ×
+> switch proportion (LWPS), and the cross-effects congruency × switch
+> proportion and switch type × incongruent proportion. Because the two
+> proportions were crossed over four block types, the trials of one condition
+> at one level of a proportion come unequally from the blocks of the other
+> proportion: for example, congruent trials are three times as frequent in
+> 25 %- as in 75 %-incongruent blocks. Pooling them would let any sustained
+> difference between blocks enter the condition contrast. For each electrode
+> we therefore averaged high gamma on correct trials within each condition in
+> each of the four block types, pooling the trials of the other trial type
+> (switch and repeat for congruency, congruent and incongruent for switch
+> type) at that block's ratio. This gave eight cells per condition factor,
+> the same block balancing as in the decoding analyses. The traces show,
+> for each condition and proportion level, the mean of the two blocks of the
+> other proportion, weighted equally; mean across electrodes ± 1 SEM.
 >
-> Each 2 × 2 was tested with a two-way ANOVA fitted across electrodes (ordinary
-> least squares) in sliding 250-ms windows (64 samples at 256 Hz, stepped by
-> 62.5 ms). Electrode was not a term in the model, so between-electrode
-> variance stays in the residual; the within-electrode permutation below keeps
-> the test valid.
+> The congruency cells and the switch-type cells were each tested with a
+> three-way ANOVA (condition × incongruent proportion × switch proportion)
+> fitted across electrodes (ordinary least squares, type-II sums of squares)
+> in sliding 250-ms windows (64 samples at 256 Hz, stepped by 62.5 ms). With
+> every electrode contributing every cell, each two-way term is the
+> equal-weight contrast of the cells. Electrode was not a term in the model,
+> so between-electrode variance stays in the residual; the within-electrode
+> permutation below keeps the test valid. The main effects of congruency and
+> switch type were the condition terms of the same models.
 >
-> **[Author note, not paper text. Three things to settle. (1) In the two
-> cross-effect designs, each cell mixes the blocks of the other proportion
-> unequally. For example, at each switch-proportion level, congruent trials
-> come about 3:1 from the 25 % incongruent block and incongruent trials about
-> 1:3 (`condition_registry.py`, the comment on
-> `stimulus_lwpc_block_balanced_conditions`). (2) The behavioral analysis (F1)
-> weights all 16 cells equally, so the neural and behavioral cross terms are
-> defined differently (`analysis_plans.md` › Power-trace ANOVA design §2).
-> Decide how Methods states both. (3) Do not describe the cross-effects as
-> absent. LWPC and LWPS hold in the pooled, block-balanced and full-factorial
-> designs alike; the cross-effects depend on the design (same section, §6).]** The null distribution permuted cell labels within each
-> electrode, with the same permutation in every window (**[N_PERM]**
+> **[Author note, not paper text. (1) Within each block type, the other trial
+> type is pooled at the block's ratio, so each cross term also contains half
+> of any trial-level congruency × switch-type interaction (`analysis_plans.md`
+> › Power-trace ANOVA design §2, "three-way cross term = four-way cross term
+> + ½ D"). The block-balanced decoding has the same property, so power and
+> decoding cross panels measure the same thing; decide whether Methods says
+> so. (2) The behavioral analysis (F1) weights all 16 cells equally, so the
+> neural and behavioral cross terms are defined differently. (3) Do not
+> describe the cross-effects as absent.]** The null distribution permuted cell labels within each
+> electrode, with the same permutation in every window (1,000
 > permutations). Windows whose *F* exceeded the 95th percentile of their null
 > formed candidate clusters. Candidates were split wherever the interaction's
 > signed contrast changed sign, and a cluster was kept when its extent in
-> windows **[or summed excess *F*, if the run set `CLUSTER_STAT=mass`]**
-> exceeded the 95th percentile of the largest null cluster, with null clusters
+> windows exceeded the 95th percentile of the largest null cluster, with null clusters
 > split the same way. The sign of a kept cluster gives the direction of the
 > interaction: whether the condition effect was smaller in the high-proportion
 > blocks, the direction of behavioral adaptation, or larger. The adaptation
@@ -504,7 +525,7 @@ against the reported run.*
 > To read each adaptation effect, we also tested the condition effect within
 > the low-proportion and within the high-proportion blocks (two-sided, paired
 > cluster-based permutation tests over time; cluster-forming and cluster
-> thresholds p = 0.05; **[N_PERM]** permutations). In all of these tests the
+> thresholds p = 0.05; 1,000 permutations). In all of these tests the
 > unit of observation was the electrode, pooled across participants. Because
 > electrodes within a participant are correlated, the p-values are optimistic.
 > We therefore also report the number of participants whose electrode-averaged
@@ -1285,6 +1306,13 @@ to two decimals, no cross-effect cluster. Every number in §3.2, §3.3, §3.6
 and the §3.4 electrode counts, for either selection:
 `python dcc_scripts/vis/report_task_responsive_numbers.py --sig-trials correct|all`
 (on `all` it reproduces the earlier text).
+**2026-12-10: power reruns at 1,000 permutations by Claude** (was 500, the
+launcher's old hard-coded value; now `POWER_N_PERM`, default 1000, in
+`run_power_traces_dcc.py`; jobs 63633430–44, all 12 recorded `n_perm: 1000`).
+Every task-responsive number above is unchanged. In the all-lPFC mirror
+(supplement, not quoted in the text), task seq. × incongruent proportion now
+clusters at 0.19–1.50 s (was 0.81–1.50; effect 25 % 0.00 vs 75 % 0.03) and
+congruency × switch proportion at −0.81–0.81 s (was −0.81–0.75).
 The runs did not save cluster p-values (`cluster_p_values` is empty in every
 `*_interaction_cluster.npz`); the brackets mark them. The order (main effects,
 then LWPS/LWPC) follows the new Fig. 3, which has main-effect panels first.*

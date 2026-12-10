@@ -1,5 +1,6 @@
 
 Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20_base_Stimulus_-0.5to0s_len0.5s_sigtest_power_sigtest_correct
+electrodes: sig
 
 Fig 3 power (129 electrodes)
   main effect congruency: [(0.19, 1.5)]
