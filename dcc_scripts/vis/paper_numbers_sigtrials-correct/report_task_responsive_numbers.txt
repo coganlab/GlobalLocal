@@ -1,0 +1,51 @@
+
+Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20_base_Stimulus_-0.5to0s_len0.5s_sigtest_power_sigtest_correct
+
+Fig 3 power (129 electrodes)
+  main effect congruency: [(0.19, 1.5)]
+  main effect switchType: [(0.44, 1.5)]
+  switchType_x_switchProportion: [(0.5, 1.5)]  effect 25 % 0.092, 75 % 0.040; larger in 25 % in 87/129
+  congruency_x_incongruentProportion: [(0.5, 1.5)]  effect 25 % 0.106, 75 % 0.052; larger in 25 % in 77/129
+  congruency_x_switchProportion: []
+  switchType_x_incongruentProportion: []
+Electrode labels (129 electrodes, 19 participants): congruency 42, switch 32, both 15; LWPC/LWPS FDR 0/0, uncorrected 16/8, both 3
+Fig 3 decoding
+  fig4_LWPC [block permutation]
+    25% I: peak 0.82 at 1.06
+    75% I: peak 0.59 at 1.25
+    25% I > 75% I: [(0.62, 1.38)]
+    75% I > 25% I: []
+    25% I > chance: [(0.56, 1.38)]
+    75% I > chance: []
+    block permutation, min p per direction: {1: 0.002}
+  fig4_LWPS [block permutation]
+    25% S: peak 0.83 at 1.12
+    75% S: peak 0.63 at 1.12
+    25% S > 75% S: [(0.94, 1.38)]
+    75% S > 25% S: []
+    25% S > chance: [(0.62, 1.38)]
+    75% S > chance: [(1.0, 1.19)]
+    block permutation, min p per direction: {1: 0.002}
+  fig4_congruency_by_switchprop_cross [block permutation]
+    25% S: peak 0.75 at 0.88
+    75% S: peak 0.76 at 1.25
+    C/I (25% S) > C/I (75% S): []
+    C/I (75% S) > C/I (25% S): []
+    25% S > chance: [(0.56, 1.38)]
+    75% S > chance: [(1.06, 1.38)]
+    block permutation, min p per direction: {}
+  fig4_switch_by_incprop_cross [block permutation]
+    25% I: peak 0.64 at 1.25
+    75% I: peak 0.75 at 1.12
+    S/R (25% I) > S/R (75% I): []
+    S/R (75% I) > S/R (25% I): []
+    25% I > chance: []
+    75% I > chance: [(0.62, 1.25)]
+    block permutation, min p per direction: {}
+  fig4_congruency_main_effect: > chance [(0.31, 0.69), (0.81, 1.38)], peak 0.74 at 1.25
+  fig4_switch_main_effect: > chance [(0.62, 1.38)], peak 0.71 at 0.88
+Cross-decoding (A4)
+  stab_to_stab: [(0.31, 1.38)], peak 0.733 at 0.81, pre-stimulus windows 0
+  flex_to_flex: [(0.25, 1.38)], peak 0.713 at 1.19, pre-stimulus windows 0
+  stab_to_flex: [(0.75, 1.38)], peak 0.673 at 0.94, pre-stimulus windows 0, retained 57%, ceiling > cross in 21 windows
+  flex_to_stab: [(0.75, 1.38)], peak 0.633 at 0.94, pre-stimulus windows 0, retained 31%, ceiling > cross in 19 windows

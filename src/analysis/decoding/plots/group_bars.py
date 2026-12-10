@@ -19,7 +19,8 @@ def _fmt_p(p):
 def plot_group_accuracy_bars(result, out_stem, title=None, base_fontsize=9.0):
     """One bar per electrode group: mean accuracy at the matched size (or on all
     the group's electrodes when ``result['n_match']`` is None), whiskers
-    the 2.5-97.5 percentiles over bootstraps and repeats, a dot per bootstrap
+    ± 1 SD over bootstraps and repeats (the summary's ``sd``; the paper's
+    decoding bands are all ± 1 SD over resamples), a dot per bootstrap
     mean, chance (shuffled labels) as a dark dashed line across each bar, and,
     for matched runs only, a bracket per tested pair with its Holm-adjusted
     permutation p. ``result`` is what ``compare_electrode_groups`` returns.
@@ -39,7 +40,7 @@ def plot_group_accuracy_bars(result, out_stem, title=None, base_fontsize=9.0):
             i = x[r.group]
             ax.bar(i, r.mean, width=0.6, color=ELECTRODE_SET_COLORS.get(r.group, _BAR),
                    alpha=0.85, zorder=2)
-            ax.plot([i, i], [r.lo, r.hi], color=_INK, lw=0.8, zorder=3)
+            ax.plot([i, i], [r.mean - r.sd, r.mean + r.sd], color=_INK, lw=0.8, zorder=3)
             # ink on a white underlay, so it shows on the dark green (sig) bar as
             # well as the light green and grey ones (2026-11-30 colours)
             ax.plot([i - 0.3, i + 0.3], [r.chance] * 2, color='white', lw=2.2, zorder=4)
@@ -48,7 +49,9 @@ def plot_group_accuracy_bars(result, out_stem, title=None, base_fontsize=9.0):
             jitter = np.linspace(-0.12, 0.12, len(boots)) if len(boots) > 1 else [0.0]
             ax.scatter(i + np.asarray(jitter), boots, s=6, color=_INK, alpha=0.6,
                        linewidths=0, zorder=5)
-        top = float(summary['hi'].max())
+        # above the whiskers and the bootstrap dots
+        top = max(float((summary['mean'] + summary['sd']).max()),
+                  float(acc.groupby(['group', 'bootstrap'])['accuracy'].mean().max()))
         step = 0.05
         # stack the brackets shortest first, so a long bracket sits above the
         # short ones and never runs through their p values (each p is centred

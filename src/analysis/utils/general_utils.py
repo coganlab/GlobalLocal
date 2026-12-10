@@ -61,6 +61,7 @@ from numpy.lib.stride_tricks import as_strided, sliding_window_view
 
 from src.analysis.config import experiment_conditions
 from src.analysis.config.condition_registry import CONDITION_REGISTRY
+from src.analysis.config.epochs import epochs_file_root, sig_chans_dir
 from src.analysis.config.condition_registry import get_comparisons
 
 from src.analysis.utils.epoch_metadata_utils import (
@@ -464,6 +465,8 @@ def resolve_electrodes_to_keep(args, LAB_root):
 
 def _load_epochs_with_metadata(save_dir, sub, epochs_root_file, obj_name):
     """Load an epochs .fif file and attach metadata from CSV if available"""
+    # A root tagged with its task-responsive test (config/epochs.py) reads the untagged epochs.
+    epochs_root_file = epochs_file_root(epochs_root_file)
     fif_path = f'{save_dir}/{sub}_{epochs_root_file}_{obj_name}-epo.fif'
     csv_path = f'{save_dir}/{sub}_{epochs_root_file}_{obj_name}_metadata.csv'
     
@@ -518,7 +521,7 @@ def load_mne_objects(sub, epochs_root_file, task, just_HG_ev1_rescaled=False, LA
         mne_objects['HG_ev1'] = _load_epochs_with_metadata(save_dir, sub, epochs_root_file, 'HG_ev1')
         mne_objects['HG_ev1_rescaled'] = _load_epochs_with_metadata(save_dir, sub, epochs_root_file, 'HG_ev1_rescaled')
         mne_objects['HG_ev1_power_rescaled'] = _load_epochs_with_metadata(save_dir, sub, epochs_root_file, 'HG_ev1_power_rescaled')
-        mne_objects['HG_base'] = mne.read_epochs(f'{save_dir}/{sub}_{epochs_root_file}_HG_base-epo.fif')
+        mne_objects['HG_base'] = mne.read_epochs(f'{save_dir}/{sub}_{epochs_file_root(epochs_root_file)}_HG_base-epo.fif')
 
     return mne_objects
 
@@ -1536,6 +1539,8 @@ def get_sig_chans(sub, task, epochs_root_file, LAB_root=None):
     layout = get_data(task, root=LAB_root)
     save_dir = os.path.join(layout.root, 'derivatives', 'freqFilt', 'figs', sub)
 
+    # Tagged roots (e.g. the correct-trials test) keep theirs in the project, not with the epochs.
+    save_dir = sig_chans_dir(epochs_root_file, sub) or save_dir
     stim_filename = os.path.join(save_dir, f'sig_chans_{sub}_{epochs_root_file}.json')
     stim_sig_chans = load_sig_chans(stim_filename)
     return stim_sig_chans
@@ -1583,7 +1588,7 @@ def get_analyzed_chans_per_subject(subjects, epochs_root_file, task='GlobalLocal
         # Every epochs object saved for one root has the same channels, so any
         # of them would do; HG_ev1_power_rescaled is the one the stats read.
         fif_path = os.path.join(layout.root, 'derivatives', 'freqFilt', 'figs', sub,
-                                f'{sub}_{epochs_root_file}_HG_ev1_power_rescaled-epo.fif')
+                                f'{sub}_{epochs_file_root(epochs_root_file)}_HG_ev1_power_rescaled-epo.fif')
         analyzed_chans_per_subject[sub] = mne.io.read_info(fif_path, verbose=False)['ch_names']
 
     return analyzed_chans_per_subject

@@ -403,6 +403,12 @@ WINDOW_MEAN_N_MATCH = (int(os.environ['WINDOW_MEAN_N_MATCH'])
                        if os.environ.get('WINDOW_MEAN_N_MATCH') else None)
 WINDOW_MEAN_MATCH_ELECTRODES = _env_bool('WINDOW_MEAN_MATCH_ELECTRODES', True)
 WINDOW_MEAN_CURVE_SUBSETS = int(os.environ.get('WINDOW_MEAN_CURVE_SUBSETS', 10))
+# Label permutations testing each group's accuracy against chance (0 skips;
+# compare_electrode_groups' n_chance_perm). Added 2026-12-08.
+WINDOW_MEAN_CHANCE_PERM = int(os.environ.get('WINDOW_MEAN_CHANCE_PERM', 0))
+# Scrambled-electrode permutations testing whether adding the nonsig electrodes
+# to the sig ones raises accuracy (0 skips; gain_from_added_electrodes).
+WINDOW_MEAN_ADDED_PERM = int(os.environ.get('WINDOW_MEAN_ADDED_PERM', 0))
 
 # --- Block-permutation test of the context comparison (docs/decoding.md §2.5) ---
 # Replaces the battery: the true decode of the set's two context comparisons is
@@ -544,6 +550,8 @@ def run_analysis():
         window_mean_n_match=WINDOW_MEAN_N_MATCH,
         window_mean_match_electrodes=WINDOW_MEAN_MATCH_ELECTRODES,
         window_mean_curve_subsets=WINDOW_MEAN_CURVE_SUBSETS,
+        window_mean_chance_perm=WINDOW_MEAN_CHANCE_PERM,
+        window_mean_added_perm=WINDOW_MEAN_ADDED_PERM,
         block_permutation=BLOCK_PERMUTATION,
         block_perm_count=BLOCK_PERM_COUNT,
         block_perm_task=BLOCK_PERM_TASK,
@@ -603,6 +611,8 @@ def run_analysis():
              + (f"n_match={WINDOW_MEAN_N_MATCH or 'smallest group'})" if WINDOW_MEAN_MATCH_ELECTRODES
                 else "unmatched: each group on all its electrodes)")
              + f"; curve: {WINDOW_MEAN_CURVE_SUBSETS or 'off'}"
+             + f"; chance test: {WINDOW_MEAN_CHANCE_PERM or 'off'}"
+             + f"; added-electrode test: {WINDOW_MEAN_ADDED_PERM or 'off'}"
              + (" subsets per count" if WINDOW_MEAN_CURVE_SUBSETS else "")
              if WINDOW_MEAN_GROUPS else ""))
     print(f"Block permutation:             {BLOCK_PERMUTATION}"

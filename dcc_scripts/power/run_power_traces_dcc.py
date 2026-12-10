@@ -302,8 +302,13 @@ ELECTRODE_SET = os.environ.get('ELECTRODE_SET') or None
 if ELECTRODE_SETS_JSON and not ELECTRODE_SET:
     raise ValueError("ELECTRODE_SETS_JSON is set; name one set with ELECTRODE_SET")
 
+# The run's file names (evoked .npz, F traces, metadata) do not carry the
+# electrode set, so 'all' writes to its own folder (_all_elecs, since
+# 2026-12-08) and never overwrites the task-responsive ('sig') run the paper's
+# Fig 3 reads from the plain folder.
 SAVE_DIR = os.path.join(current_script_dir, 'figs', EPOCHS_ROOT_FILE,
-                        'anova_within_' + ANOVA_UNIT + SUBJECT_SET_SUFFIX)
+                        'anova_within_' + ANOVA_UNIT + ('_all_elecs' if ELECTRODES == 'all' else '')
+                        + SUBJECT_SET_SUFFIX)
 if ELECTRODE_SETS_JSON:
     SAVE_DIR = os.path.join(
         SAVE_DIR, 'score_selections',

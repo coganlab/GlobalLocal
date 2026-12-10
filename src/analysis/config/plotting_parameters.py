@@ -21,6 +21,14 @@ PROPORTION_COLORS = {
 ELECTRODE_SET_COLORS = {'sig': '#1B7837', 'all': '#7FBF7B', 'nonsig': '#999999',
                         'univariate': '#CC79A7'}
 
+# Electrode-count curves (accuracy vs number of electrodes): one y axis for
+# every contrast, so congruency and task sequence read on the same scale
+# (2026-12-08). The range is congruency's own automatic one (its bands span
+# 0.44-0.89 with matplotlib's 5 % margin); the 1-2 electrode bands dip below
+# 0.5, so the axis starts under chance rather than clipping them.
+ELECTRODE_CURVE_YLIM = (0.41, 0.92)
+ELECTRODE_CURVE_YTICKS = (0.5, 0.6, 0.7, 0.8, 0.9)
+
 plotting_parameters = {
     # The all-trials power trace (Fig 2), drawn on the task-significant
     # electrodes: their colour (2026-12-01; Wong yellow '#F0E442' before).

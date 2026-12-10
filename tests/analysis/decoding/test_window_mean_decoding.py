@@ -116,6 +116,37 @@ def test_unmatched_null_carries_the_size_difference():
     assert t['difference'] < -0.02 and t['p'] > 0.05
 
 
+def test_chance_test_finds_signal_and_not_noise():
+    # sig carries the class, nonsig is pure noise; unmatched, each whole group
+    # is tested against its own label-permutation null
+    data, channels, groups = _datasets(n_sig=6, n_non=8, effect=0.8, seed=1)
+    res = compare_electrode_groups(data, channels, groups, match_electrodes=False, n_perm=0,
+                                   n_splits=3, n_repeats=2, n_chance_perm=30)
+    t = res['chance_tests'].set_index('group')
+    assert t.loc['sig', 'p'] == pytest.approx(1 / 31)
+    assert t.loc['nonsig', 'p'] > 0.05
+    assert abs(t.loc['nonsig', 'null_mean'] - 0.5) < 0.05
+    assert t['n_decoded'].to_dict() == {'sig': 6, 'nonsig': 8, 'all': 14}
+    assert (t['p_holm'] >= t['p']).all() and len(res['chance_null']['sig']) == 30
+    # off by default
+    assert compare_electrode_groups(data, channels, groups, n_perm=0, n_splits=3,
+                                    n_repeats=1)['chance_tests'].empty
+
+
+def test_gain_from_added_electrodes_needs_informative_additions():
+    from src.analysis.decoding.window_mean_decoding import gain_from_added_electrodes
+    # 2 weak sig channels; adding 10 that also carry the class helps, adding 10
+    # pure-noise channels does not beat their scrambled versions
+    data, channels, _ = _datasets(n_sig=12, n_non=10, effect=0.35, seed=2)
+    kw = dict(n_perm=30, n_splits=3, n_repeats=2)
+    info = gain_from_added_electrodes(data, channels, channels[:2], channels[2:12], **kw)
+    noise = gain_from_added_electrodes(data, channels, channels[:2], channels[12:], **kw)
+    t, tn = info['test'].iloc[0], noise['test'].iloc[0]
+    assert t['n_base'] == 2 and t['n_added'] == 10 and len(info['null']) == 30
+    assert t['difference'] > 0.05 and t['p'] == pytest.approx(1 / 31)
+    assert tn['p'] > 0.05
+
+
 def test_n_match_needs_matching():
     data, channels, groups = _datasets(n_boot=1)
     with pytest.raises(ValueError, match='match_electrodes'):

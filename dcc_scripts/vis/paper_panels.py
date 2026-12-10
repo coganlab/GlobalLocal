@@ -27,7 +27,10 @@ lines grey, solid c / r and dashed i / s, with that term's cluster mask.
 
 Fig 4: the decoding results files (`replot.context_comparison_panel`): the two
 blocks' accuracies, the pooled shuffle, the contrast and against-chance bars;
-plus each comparison's accuracy difference. The 25 % vs 75 % bars are the
+plus each comparison's accuracy difference. Since 2026-12-09 the cross-effect
+decodings (congruency by switch proportion, switch type by incongruent
+proportion) are main-figure panels (`fig4_*_cross`) beside their power traces,
+drawn like LWPC and LWPS, instead of a supplement. The 25 % vs 75 % bars are the
 block-permutation test's clusters (`docs/decoding.md` §2.5; since 2026-11-30)
 wherever that run exists, else the results file's own contrast test; the
 config records which (`contrast_tests`). The two directions are told apart by
@@ -38,9 +41,12 @@ main-effect power traces (`fig4_*_main_effect`); skipped until their results
 files exist.
 
 Writes <out>/<panel><variant>.<png|pdf|tif> and <out>/paper_panels_config.json.
-The default <out> is dcc_scripts/vis/paper_panels_<roi>_<baseline>[_<design>].
+The default <out> is dcc_scripts/vis/paper_panels_<roi>_<baseline>[_sigtrials-<s>][_<design>].
+``--sig-trials`` names the task-responsive selection (`config.epochs`
+SIG_TRIALS_TAGS); the paper's is ``correct`` (since 2026-12-07).
 
     python dcc_scripts/vis/paper_panels.py [--baseline fixed|random] [--subject-set good]
+                                           [--sig-trials correct|all]
                                            [--power-design four_way] [--out DIR]
 """
 import argparse
@@ -64,7 +70,7 @@ from src.analysis.decoding.plots.accuracies import plot_accuracies_with_multiple
 from src.analysis.decoding.plots.replot import context_comparison_panel, load_master_results
 from src.analysis.utils.panel_layout import PANEL_MM, save_panel_variants
 
-from src.analysis.config.epochs import DEFAULT_BASELINE, EPOCHS_ROOT_FILES
+from src.analysis.config.epochs import DEFAULT_BASELINE, EPOCHS_ROOT_FILES, SIG_TRIALS_TAGS
 
 DCC = os.path.join(project_root, 'dcc_scripts')
 
@@ -103,20 +109,31 @@ POWER_CONDITIONS = {
     'four_way': {t: 'stimulus_experiment_conditions' for t in TERMS},
 }
 PAPER_DESIGN = 'two_way'              # the design the paper's Fig 3 uses; the others are drawn on request
-# Fig 4 and its cross-effect supplement: decoding job per panel, by (baseline,
-# subject set). Every results folder holds several runs per condition (other
-# ROIs, all vs sig electrodes, reruns), so each panel names its job instead of
-# globbing. Sig electrodes, block-balanced conditions. Fixed: the power-sigtest
-# epochs, 1000-permutation reruns of 2026-11-25 (62133498-501 were on the
-# fixed epochs before 2026-11-24). Random: 2026-11-19. (The earlier lpfc
-# panels used 60508450-53, random baseline, good set.)
+# Fig 4 decoding job per panel, by (baseline, subject set, task-responsive
+# selection's trials, electrodes). Every results folder holds several runs per
+# condition (other ROIs, all vs sig electrodes, reruns), so each panel names its
+# job instead of globbing. Block-balanced conditions. 'sig' electrodes are the
+# paper's; 'all' (every lPFC electrode, 2026-12-08) is its supplementary
+# counterpart and does not depend on the selection, but its runs were made on
+# the correct-trial root. Fixed, all trials: the
+# power-sigtest epochs, 1000-permutation reruns of 2026-11-25 (62133498-501
+# were on the fixed epochs before 2026-11-24). Fixed, correct trials: the
+# 2026-12-07 reruns on the correct-trial selection. Random: 2026-11-19. (The
+# earlier lpfc panels used 60508450-53, random baseline, good set.) The
+# Results numbers (report_task_responsive_numbers.py) read these too.
 DECODING_JOBS = {
-    ('fixed', 'good'): {'fig4_LWPC': 62691794, 'fig4_LWPS': 62691795,
-                        'sfig4_congruency_by_switchprop_cross': 62691796,
-                        'sfig4_switch_by_incprop_cross': 62691797},
-    ('random', 'good'): {'fig4_LWPC': 62133517, 'fig4_LWPS': 62133518,
-                         'sfig4_congruency_by_switchprop_cross': 62133519,
-                         'sfig4_switch_by_incprop_cross': 62133520},
+    ('fixed', 'good', 'all', 'sig'): {'fig4_LWPC': 62691794, 'fig4_LWPS': 62691795,
+                                      'fig4_congruency_by_switchprop_cross': 62691796,
+                                      'fig4_switch_by_incprop_cross': 62691797},
+    ('fixed', 'good', 'correct', 'sig'): {'fig4_LWPC': 63435464, 'fig4_LWPS': 63435465,
+                                          'fig4_congruency_by_switchprop_cross': 63435466,
+                                          'fig4_switch_by_incprop_cross': 63435467},
+    ('fixed', 'good', 'correct', 'all'): {'fig4_LWPC': 63484916, 'fig4_LWPS': 63484917,
+                                          'fig4_congruency_by_switchprop_cross': 63484918,
+                                          'fig4_switch_by_incprop_cross': 63484919},
+    ('random', 'good', 'all', 'sig'): {'fig4_LWPC': 62133517, 'fig4_LWPS': 62133518,
+                                       'fig4_congruency_by_switchprop_cross': 62133519,
+                                       'fig4_switch_by_incprop_cross': 62133520},
 }
 # Main-effect decoding (2026-11-30): i vs c and s vs r over all four blocks,
 # each block weighted equally (`stimulus_*_block_balanced_conditions` in the
@@ -124,12 +141,16 @@ DECODING_JOBS = {
 # power-sigtest epochs, 1000-trace null. Panels whose file is not there yet
 # are skipped with a message.
 MAIN_EFFECT_DECODING_JOBS = {
-    ('fixed', 'good'): {'fig4_congruency_main_effect': (63013961, 'i_vs_c'),
-                        'fig4_switch_main_effect': (63013962, 's_vs_r')},
+    ('fixed', 'good', 'all', 'sig'): {'fig4_congruency_main_effect': (63013961, 'i_vs_c'),
+                                      'fig4_switch_main_effect': (63013962, 's_vs_r')},
+    ('fixed', 'good', 'correct', 'sig'): {'fig4_congruency_main_effect': (63482066, 'i_vs_c'),
+                                          'fig4_switch_main_effect': (63482067, 's_vs_r')},
+    ('fixed', 'good', 'correct', 'all'): {'fig4_congruency_main_effect': (63484920, 'i_vs_c'),
+                                          'fig4_switch_main_effect': (63484921, 's_vs_r')},
 }
 MAIN_EFFECT_DECODING_LABEL = {'i_vs_c': 'i vs c', 's_vs_r': 's vs r'}
 # The block-permutation runs (docs/decoding.md §2.5) behind each panel's 25 %
-# vs 75 % bars, as <dec_dir>/block_permutation/<condition>_sig_elecs_<ROI>_<BLOCK_PERM_TAG>.
+# vs 75 % bars, as <dec_dir>/block_permutation/<condition>_<sig|all>_elecs_<ROI>_<BLOCK_PERM_TAG>.
 BLOCK_PERM_TAG = '5bts_5splts_5rps_channels_x_time_seed42'
 
 # Legends use the abbreviations the paper defines earlier: c / i / r / s, and
@@ -324,8 +345,11 @@ def with_block_permutation(panel, master, dec_dir, roi=ROI):
     returned unchanged, with ``test`` = 'results file contrast test'. Raises if
     the run's windows are not the panel's."""
     import pandas as pd
-    condition = master['metadata']['args']['condition_label']
-    run = os.path.join(dec_dir, 'block_permutation', f'{condition}_sig_elecs_{roi}_{BLOCK_PERM_TAG}')
+    args = master['metadata']['args']
+    condition = args['condition_label']
+    # the results file's own electrode set (sig or all) names its permutation run
+    run = os.path.join(dec_dir, 'block_permutation',
+                       f"{condition}_{args.get('electrodes', 'sig')}_elecs_{roi}_{BLOCK_PERM_TAG}")
     table_path = os.path.join(run, f'test_{roi}.csv')
     if not os.path.exists(table_path):
         print(f"WARNING: no block-permutation test for {condition} ({table_path}); "
@@ -397,18 +421,30 @@ def main():
                    help=f'the epochs the power and decoding runs used (default $BASELINE, else {DEFAULT_BASELINE})')
     p.add_argument('--subject-set', default='good',
                    help="the power and decoding runs' subject set; must have jobs in DECODING_JOBS")
+    p.add_argument('--sig-trials', default=os.environ.get('SIG_TRIALS') or 'correct',
+                   choices=SIG_TRIALS_TAGS,
+                   help="the task-responsive selection's trials (default $SIG_TRIALS, else correct, "
+                        "the paper's)")
+    p.add_argument('--electrodes', default='sig', choices=('sig', 'all'),
+                   help="sig: the paper's task-responsive electrodes; all: every lPFC electrode "
+                        "(the supplementary counterpart; power from its _all_elecs run)")
     p.add_argument('--power-design', default=PAPER_DESIGN, choices=POWER_CONDITIONS,
                    help=f'Fig 3 source (default {PAPER_DESIGN}): two_way = one pooled 4-cell run per term, '
                         'three_way = the 8-cell block-balanced runs, four_way = the 16-cell run')
     p.add_argument('--out', default=None,
                    help='default dcc_scripts/vis/paper_panels_<roi>_<baseline>, plus _<design> off the paper design')
     args = p.parse_args()
-    if (args.baseline, args.subject_set) not in DECODING_JOBS:
-        p.error(f'no decoding jobs for {(args.baseline, args.subject_set)}; have {sorted(DECODING_JOBS)}')
-    # The decoding jobs belong to one baseline's epochs, so $EPOCHS_ROOT_FILE is
+    key = (args.baseline, args.subject_set, args.sig_trials, args.electrodes)
+    if key not in DECODING_JOBS:
+        p.error(f'no decoding jobs for {key}; have {sorted(DECODING_JOBS)}')
+    # The decoding jobs belong to one root's epochs, so $EPOCHS_ROOT_FILE is
     # not consulted here (unlike resolve_epochs_root_file).
-    epochs = EPOCHS_ROOT_FILES[args.baseline]
+    epochs = EPOCHS_ROOT_FILES[args.baseline] + SIG_TRIALS_TAGS[args.sig_trials]
     out_name = f'paper_panels_{ROI}_{args.baseline}'
+    if args.sig_trials != 'all':
+        out_name += f'_sigtrials-{args.sig_trials}'
+    if args.electrodes == 'all':
+        out_name += '_all-elecs'
     if args.power_design != PAPER_DESIGN:
         out_name += f'_{args.power_design}'
     out = args.out or os.path.join(DCC, 'vis', out_name)
@@ -416,21 +452,22 @@ def main():
 
     suffix = f'_subjects-{args.subject_set}'
     n_subjects = 23   # the good set
-    power_dir = os.path.join(DCC, 'power', 'figs', epochs, f'anova_within_roi{suffix}')
+    # run_power_traces_dcc.py writes an 'all' electrodes run to its own folder
+    power_dir = os.path.join(DCC, 'power', 'figs', epochs,
+                             f"anova_within_roi{'_all_elecs' if args.electrodes == 'all' else ''}{suffix}")
     os.makedirs(out, exist_ok=True)
 
     dec_dir = os.path.join(DCC, 'decoding', 'figs', epochs + suffix)
     decoding_files, decoding_panels, contrast_tests = {}, {}, {}
-    for name, job in DECODING_JOBS[(args.baseline, args.subject_set)].items():
+    for name, job in DECODING_JOBS[key].items():
         decoding_files[name] = glob.glob(os.path.join(dec_dir, f'*_MASTER_RESULTS_job{job}_*.pkl'))[0]
         master = load_master_results(decoding_files[name])
         decoding_panels[name], contrast_tests[name] = with_block_permutation(
             context_comparison_panel(master, ROI), master, dec_dir)
-    # One strip layout per figure, sized for its fullest panel: the main figure
-    # (power and fig4) and the cross-effect supplement (sfig4).
-    rows = {name: n_sig_rows(paper_sig_entries(panel)) for name, panel in decoding_panels.items()}
-    layouts = {fig: sig_layout(max([1] + [n for name, n in rows.items() if name.startswith(fig)]))
-               for fig in ('fig4_', 'sfig4_')}
+    # One strip layout for every panel, sized for the fullest decoding panel,
+    # so power and decoding panels line up
+    layout = sig_layout(max([1] + [n_sig_rows(paper_sig_entries(panel))
+                                   for panel in decoding_panels.values()]))
 
     power = [power_panel(power_dir, conditions[f'{c}_x_{p}'], (c, p), n_subjects) for _, (c, p) in POWER_PANELS]
     # y axes shared with the full-size power-trace figures (run_power_traces_dcc.py)
@@ -445,22 +482,20 @@ def main():
                'difference': check_power_ylim(effects, power_axes['difference']['ylim'], 'difference waves')}
     written = []
     for (name, factors), raw, effect in zip(POWER_PANELS, power, effects):
-        written += save_panel_variants(draw_power(*raw, power_axes['raw'], layouts['fig4_']),
+        written += save_panel_variants(draw_power(*raw, power_axes['raw'], layout),
                                        os.path.join(out, name))
         written += save_panel_variants(
-            draw_power(*effect, power_axes['difference'], layouts['fig4_'], ylabel=EFFECT_LABEL[factors[0]]),
+            draw_power(*effect, power_axes['difference'], layout, ylabel=EFFECT_LABEL[factors[0]]),
             os.path.join(out, f'{name}_difference'))
     for (name, _), main in zip(MAIN_EFFECT_PANELS, main_effects):
         written += save_panel_variants(
-            draw_power(*main, power_axes['raw'], layouts['fig4_'], sig_label='Main effect'),
+            draw_power(*main, power_axes['raw'], layout, sig_label='Main effect'),
             os.path.join(out, name))
 
     diffs = []
     for name, panel in decoding_panels.items():
-        layout = layouts['sfig4_' if name.startswith('sfig4_') else 'fig4_']
         written += save_panel_variants(draw_decoding(panel, layout), os.path.join(out, name))
-        if name.startswith('fig4_'):
-            diffs.append((f'{name}_difference', difference_panel(panel)))
+        diffs.append((f'{name}_difference', difference_panel(panel)))
     # one symmetric y range for the difference panels
     spread = max(np.max(np.abs(d.mean(0)) + d.std(0)) for _, (_, acc, _) in diffs for d in acc.values())
     diff_ylim = (-np.ceil(spread * 10) / 10, np.ceil(spread * 10) / 10)
@@ -471,13 +506,13 @@ def main():
                 time_points=times, accuracies_dict=acc, significance_clusters_dict=sig,
                 colors={label: '#404040'}, ylim=diff_ylim, xlim=XLIM, ylabel='Accuracy difference',
                 show_chance_level=True, chance_level=0.0, show_legend=True, legend_loc='right',
-                show_sig_legend=True, sig_legend_loc='rows', **layouts['fig4_'],
+                show_sig_legend=True, sig_legend_loc='rows', **layout,
                 base_fontsize=BASE_FONTSIZE, linewidth=1.2, ax=ax),
             os.path.join(out, name))
 
     # Main-effect decoding: true vs shuffle, drawn like the main-effect power
     # panels (one grey trace, the shuffle dashed, the > chance bar).
-    for name, (job, comparison) in MAIN_EFFECT_DECODING_JOBS.get((args.baseline, args.subject_set), {}).items():
+    for name, (job, comparison) in MAIN_EFFECT_DECODING_JOBS.get(key, {}).items():
         found = glob.glob(os.path.join(dec_dir, f'*_MASTER_RESULTS_job{job}_*.pkl'))
         if not found:
             print(f"skipping {name}: no results file for job {job} in {dec_dir} yet")
@@ -492,13 +527,15 @@ def main():
                 linestyles={label: '-', 'Shuffle': '--'},
                 ylim=DECODING_YLIM, xlim=XLIM, ylabel='Decoding accuracy',
                 show_chance_level=False, show_legend=True, legend_loc='right',
-                show_sig_legend=True, sig_legend_loc='rows', **layouts['fig4_'],
+                show_sig_legend=True, sig_legend_loc='rows', **layout,
                 base_fontsize=BASE_FONTSIZE, linewidth=1.2, ax=ax),
             os.path.join(out, name))
 
     with open(os.path.join(out, 'paper_panels_config.json'), 'w') as f:
         json.dump(dict(roi=ROI, baseline=args.baseline, epochs=epochs,
-                       subject_set=args.subject_set, power_design=args.power_design,
+                       subject_set=args.subject_set, sig_trials=args.sig_trials,
+                       electrodes=args.electrodes,
+                       power_design=args.power_design,
                        power_conditions=conditions, power_run=power_dir,
                        main_effect_runs={name: conditions[f'{c}_x_{p}'] for name, (c, p) in MAIN_EFFECT_PANELS},
                        decoding_files=decoding_files, contrast_tests=contrast_tests,
@@ -506,7 +543,7 @@ def main():
                        power_axes=power_axes, power_data_extents=extents,
                        decoding_ylim=DECODING_YLIM,
                        difference_ylim=list(map(float, diff_ylim)), base_fontsize=BASE_FONTSIZE,
-                       sig_layouts=layouts), f, indent=2)
+                       sig_layout=layout), f, indent=2)
     print(f"wrote {len(written)} files to {out} (power y {power_axes['raw']['ylim']}, "
           f"power difference y {power_axes['difference']['ylim']}, decoding difference y {diff_ylim})")
 

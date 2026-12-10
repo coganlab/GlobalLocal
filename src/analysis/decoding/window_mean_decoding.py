@@ -64,6 +64,21 @@ def window_mean_dataset(roi_labeled_array, strings_to_find, time_range=(0.0, 1.5
     return X, np.asarray(y), cats, channels
 
 
+def _sd(a):
+    """SD over resamples (ddof 0, as the time-resolved decoding bands)."""
+    return float(np.std(np.asarray(a, float)))
+
+
+def summary_with_sd(summary, accuracies, keys):
+    """``summary`` with an ``sd`` column computed from ``accuracies`` (grouped
+    by ``keys``) if it has none: tables saved before 2026-12-08 have only the
+    percentiles."""
+    if 'sd' in summary:
+        return summary
+    sd = accuracies.groupby(list(keys))['accuracy'].agg(_sd).rename('sd').reset_index()
+    return summary.merge(sd, on=list(keys), how='left')
+
+
 def decode_accuracy(X, y, cats, columns, clf, explained_variance=0.9, n_splits=5,
                     n_repeats=5, random_state=0, shuffle=False):
     """Cross-validated accuracy of decoding ``y`` from columns ``columns`` of X,
@@ -99,9 +114,20 @@ def _group_diff(datasets, cols1, cols2, n_match, seed, decode_kw):
     return float(np.mean(diffs))
 
 
+def _chance_null(datasets, columns, seed, decode_kw):
+    """Mean accuracy over bootstraps and repeats with the training labels
+    shuffled, each bootstrap decoded on ``columns[b]``: the statistic of one
+    label permutation."""
+    return float(np.mean([
+        decode_accuracy(X, y, cats, columns[b], random_state=seed + b, shuffle=True,
+                        **decode_kw).mean()
+        for b, (X, y, cats) in enumerate(datasets)]))
+
+
 def compare_electrode_groups(datasets, channels, groups, pairs=None, n_match=None,
                              match_electrodes=True, n_perm=1000, seed=0, n_jobs=1, clf=None,
-                             explained_variance=0.9, n_splits=5, n_repeats=5):
+                             explained_variance=0.9, n_splits=5, n_repeats=5,
+                             n_chance_perm=0):
     """Decode every group at a matched size (or at its own size) and test pairs
     of groups by membership permutation.
 
@@ -129,6 +155,13 @@ def compare_electrode_groups(datasets, channels, groups, pairs=None, n_match=Non
         Membership permutations per pair. The p-value cannot go below
         1 / (n_perm + 1) (2 / (n_perm + 1) unmatched). 0 decodes the groups
         and tests nothing (``tests`` is empty).
+    n_chance_perm : int
+        Label permutations for testing each group against chance (0, the
+        default, skips it). Each permutation decodes every bootstrap on the
+        same electrodes as the observed accuracy, with the training labels
+        shuffled (as the ``chance`` column, a new shuffle each time), and
+        averages over bootstraps and repeats; p is one-sided,
+        (1 + #null >= observed) / (1 + n_chance_perm), Holm across groups.
     seed : int
         Seeds the electrode draws, the CV splits and the permutations.
 
@@ -137,11 +170,15 @@ def compare_electrode_groups(datasets, channels, groups, pairs=None, n_match=Non
     dict
         ``accuracies``: one row per group, bootstrap and repeat (true and
         shuffled-label accuracy); ``summary``: per group, mean accuracy, its
-        2.5-97.5 percentiles over bootstraps and repeats, mean chance;
+        SD (``sd``, what the figure draws) and 2.5-97.5 percentiles over
+        bootstraps and repeats, mean chance;
         ``tests``: per pair, the observed accuracy difference, permutation p,
         Holm-adjusted p and the null's 2.5-97.5 percentiles; ``n_match``
         (None unmatched); ``group_sizes``; ``null`` ({pair: null differences}).
         The summary's ``n_decoded`` is the electrodes each group was decoded on.
+        ``chance_tests``: per group, the observed mean accuracy, the label-
+        permutation null's mean and 95th percentile, p and Holm p (empty
+        without ``n_chance_perm``); ``chance_null`` ({group: null accuracies}).
     """
     from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
     clf = LinearDiscriminantAnalysis() if clf is None else clf
@@ -171,9 +208,11 @@ def compare_electrode_groups(datasets, channels, groups, pairs=None, n_match=Non
     # gives chance
     rng = np.random.default_rng(seed)
     rows = []
+    used = {g: [] for g in names}   # each bootstrap's columns, for the chance test
     for b, (X, y, cats) in enumerate(datasets):
         for g in names:
             cols = _group_columns(members[g], n_match, rng)
+            used[g].append(cols)
             true = decode_accuracy(X, y, cats, cols, random_state=seed + b, **decode_kw)
             null = decode_accuracy(X, y, cats, cols, random_state=seed + b, shuffle=True,
                                    **decode_kw)
@@ -181,7 +220,7 @@ def compare_electrode_groups(datasets, channels, groups, pairs=None, n_match=Non
                      for r, (t, s) in enumerate(zip(true, null))]
     acc = pd.DataFrame(rows)
     summary = (acc.groupby('group', sort=False)
-               .agg(mean=('accuracy', 'mean'),
+               .agg(mean=('accuracy', 'mean'), sd=('accuracy', _sd),
                     lo=('accuracy', lambda a: np.percentile(a, 2.5)),
                     hi=('accuracy', lambda a: np.percentile(a, 97.5)),
                     chance=('chance', 'mean'))
@@ -219,8 +258,95 @@ def compare_electrode_groups(datasets, channels, groups, pairs=None, n_match=Non
     tests = pd.DataFrame(tests)
     if len(tests):
         tests['p_holm'] = multipletests(tests['p'], method='holm')[1]
+
+    # each group against chance: the observed mean accuracy against label
+    # permutations on the same electrodes. The shuffles' seeds start past the
+    # observed decodes' (seed + bootstrap) so no permutation repeats the
+    # ``chance`` column's shuffle.
+    chance_tests, chance_nulls = [], {}
+    if n_chance_perm:
+        n_boot = len(datasets)
+        for g in names:
+            null = np.array(Parallel(n_jobs=n_jobs)(
+                delayed(_chance_null)(datasets, used[g], seed + (k + 1) * n_boot, decode_kw)
+                for k in range(int(n_chance_perm))))
+            observed = float(mean_acc[g])
+            chance_tests.append(dict(
+                group=g, n_decoded=int(len(used[g][0])), accuracy=observed,
+                null_mean=float(null.mean()), null_95=float(np.percentile(null, 95)),
+                p=float((1 + np.sum(null >= observed)) / (1 + len(null))),
+                n_perm=int(n_chance_perm)))
+            chance_nulls[g] = null
+    chance_tests = pd.DataFrame(chance_tests)
+    if len(chance_tests):
+        chance_tests['p_holm'] = multipletests(chance_tests['p'], method='holm')[1]
     return dict(accuracies=acc, summary=summary, tests=tests, n_match=n_match,
-                group_sizes=sizes, null=nulls)
+                group_sizes=sizes, null=nulls, chance_tests=chance_tests,
+                chance_null=chance_nulls)
+
+
+def _added_null(datasets, base_cols, added_cols, base_acc, perm_seed, cv_seed, decode_kw):
+    """One permutation of :func:`gain_from_added_electrodes`: in every bootstrap
+    the added columns' trials are shuffled (one permutation of the trial order
+    shared by all of them) and the base + scrambled-added decode is compared
+    with the base decode, on the same CV splits. Returns the mean difference
+    over bootstraps and repeats."""
+    rng = np.random.default_rng(perm_seed)
+    cols = np.sort(np.concatenate([base_cols, added_cols]))
+    diffs = []
+    for b, (X, y, cats) in enumerate(datasets):
+        Xp = X.copy()
+        Xp[:, added_cols] = X[rng.permutation(len(X))][:, added_cols]
+        diffs.append(decode_accuracy(Xp, y, cats, cols, random_state=cv_seed + b,
+                                     **decode_kw).mean() - base_acc[b])
+    return float(np.mean(diffs))
+
+
+def gain_from_added_electrodes(datasets, channels, base, added, n_perm=1000, seed=0, n_jobs=1,
+                               clf=None, explained_variance=0.9, n_splits=5, n_repeats=5):
+    """Does decoding from ``base`` + ``added`` electrodes beat ``base`` alone by
+    more than adding the same number of uninformative electrodes would?
+
+    Statistic: mean accuracy (over bootstraps and CV repeats) of the union
+    minus that of ``base``; both decodes of a bootstrap use the same CV splits.
+    Null: the same difference with the added electrodes' trials shuffled (one
+    permutation per bootstrap, shared by the added electrodes), so they keep
+    their distributions and their correlations with each other but carry no
+    information about the labels and none shared with ``base``. One-sided
+    p = (1 + #null >= observed) / (1 + n_perm). A membership permutation cannot
+    test this when ``base`` is a subset of the union: the union is the same in
+    every deal.
+
+    ``datasets``, ``channels`` and the decoder arguments are as in
+    :func:`compare_electrode_groups`; ``base`` and ``added`` are collections of
+    channel names (channels in both count as base).
+
+    Returns dict: ``test`` (one-row DataFrame: n_base, n_added, base and union
+    accuracy, difference, null mean and 95th percentile, p, n_perm) and
+    ``null`` (the null differences).
+    """
+    from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+    clf = LinearDiscriminantAnalysis() if clf is None else clf
+    decode_kw = dict(clf=clf, explained_variance=explained_variance, n_splits=n_splits,
+                     n_repeats=n_repeats)
+    index = {c: i for i, c in enumerate(channels)}
+    base_cols = np.array(sorted(index[c] for c in base if c in index))
+    added_cols = np.array(sorted({index[c] for c in added if c in index} - set(base_cols)))
+    union = np.sort(np.concatenate([base_cols, added_cols]))
+    base_acc = [decode_accuracy(X, y, cats, base_cols, random_state=seed + b, **decode_kw).mean()
+                for b, (X, y, cats) in enumerate(datasets)]
+    union_acc = [decode_accuracy(X, y, cats, union, random_state=seed + b, **decode_kw).mean()
+                 for b, (X, y, cats) in enumerate(datasets)]
+    observed = float(np.mean(union_acc) - np.mean(base_acc))
+    null = np.array(Parallel(n_jobs=n_jobs)(
+        delayed(_added_null)(datasets, base_cols, added_cols, base_acc, [seed, k], seed, decode_kw)
+        for k in range(int(n_perm))))
+    test = pd.DataFrame([dict(
+        n_base=len(base_cols), n_added=len(added_cols), base_accuracy=float(np.mean(base_acc)),
+        union_accuracy=float(np.mean(union_acc)), difference=observed,
+        null_mean=float(null.mean()), null_95=float(np.percentile(null, 95)),
+        p=float((1 + np.sum(null >= observed)) / (1 + len(null))), n_perm=int(n_perm))])
+    return dict(test=test, null=null)
 
 
 def electrode_counts(size, spacing='log', step=20):
@@ -257,8 +383,9 @@ def accuracy_by_electrode_count(datasets, channels, groups, step=20, n_subsets=1
     dict
         ``accuracies``: one row per group, count, bootstrap and subset, with the
         accuracy (mean over CV repeats) and whether the count is on the log and
-        on the linear grid; ``summary``: per group and count, mean accuracy and
-        its 2.5-97.5 percentiles over bootstraps x subsets.
+        on the linear grid; ``summary``: per group and count, mean accuracy, its
+        SD (``sd``, what the figure draws) and 2.5-97.5 percentiles over
+        bootstraps x subsets.
     """
     from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
     clf = LinearDiscriminantAnalysis() if clf is None else clf
@@ -285,7 +412,7 @@ def accuracy_by_electrode_count(datasets, channels, groups, step=20, n_subsets=1
         for row, cols in jobs)
     acc = pd.DataFrame([dict(row, accuracy=a.mean()) for (row, _), a in zip(jobs, accs)])
     summary = (acc.groupby(['group', 'n_electrodes'], sort=False)
-               .agg(mean=('accuracy', 'mean'),
+               .agg(mean=('accuracy', 'mean'), sd=('accuracy', _sd),
                     lo=('accuracy', lambda a: np.percentile(a, 2.5)),
                     hi=('accuracy', lambda a: np.percentile(a, 97.5)),
                     log_grid=('log_grid', 'first'), linear_grid=('linear_grid', 'first'))

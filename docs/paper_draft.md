@@ -109,7 +109,7 @@ the open items from the figure discussion are in
 |---|---|
 | F2 | F2 (coverage and signal) |
 | F3a power traces | F3, `fig3_*` in `dcc_scripts/vis/paper_panels/` |
-| F3b decoding | F4, `fig4_*` / `sfig4_*` |
+| F3b decoding | F4, `fig4_*` (the cross-effect decodings were `sfig4_*` until 2026-12-09) |
 | F4a scatter | F5 a–b, `fig5_height_scatter` |
 | F4b–d coding axes | F5 d–e / F6, `coding_axis_cosines`, `trajectories_*`, `proportion_trajectories_*`, `block_separations_*` |
 
@@ -166,7 +166,7 @@ supplement. Both exist for every panel.
 |---|---|---|
 | a | Power traces, task-significant lPFC, mean ± SEM across electrodes, with the cluster-corrected interaction bar. LWPC: `fig3_congruency_x_incprop_LWPC`; LWPS: `fig3_switch_x_switchprop_LWPS` | four-trace: `fig3_*`; subtraction: `fig3_*_difference` |
 | b | Decoding, task-significant lPFC: each condition decoded within the 25 % and 75 % blocks, the pooled shuffle, the 25 % vs 75 % contrast and each block against chance | `fig4_LWPC`, `fig4_LWPS`; difference: `fig4_*_difference` |
-| c | **Cross-effects, pooled two-way (in the paper; placement open; decided 2026-11-10).** Congruency × switch proportion and switch type × incongruent proportion, in power and in decoding. Shown without a claim of independence: the text must not say the cross-effects are absent | power: `fig3_congruency_x_switchprop_cross`, `fig3_switch_x_incprop_cross`; decoding: `sfig4_*` |
+| c | **Cross-effects, pooled two-way (in the paper; placement open; decided 2026-11-10).** Congruency × switch proportion and switch type × incongruent proportion, in power and in decoding. Shown without a claim of independence: the text must not say the cross-effects are absent | power: `fig3_congruency_x_switchprop_cross`, `fig3_switch_x_incprop_cross`; decoding: `fig4_congruency_by_switchprop_cross`, `fig4_switch_by_incprop_cross` (main figure since 2026-12-09) |
 | S | Decoding accuracy by electrode count, in sig, non-sig and all lPFC electrodes, for congruency and switch type **and for task and big letter**. Motivates using all electrodes in F4 | `dcc_scripts/decoding/figs/<E>_subjects-good/window_mean_groups/<run>/<comparison>/lpfc/electrode_curve.png`, with `group_bars.png` beside it (matched counts, membership permutation tests). Runs: [`figure_editing_guide.md`](figure_editing_guide.md) §11.1 |
 
 No independence claim is made from the cross-effects. That drops the
@@ -419,8 +419,30 @@ and current values only, no proposed changes)
 > only and omitted the first trial of each block, for which task sequence was
 > undefined.
 
-**[Add: task-responsive electrode definition (high gamma against the
-pre-stimulus baseline), used by F3, F4, S5 and S-BB.]**
+*2026-12-08, written by Claude (user override): the task-responsive test now
+uses correct trials only. Code: `epoch_helpers.task_responsive_mask` via
+`dcc_scripts/preproc/task_responsive_correct_dcc.py`; files under
+`dcc_scripts/preproc/results/sig_chans/`; analyses read them with
+`SIG_TRIALS=correct` ([`analysis_guide.md`](analysis_guide.md) §4). Against the
+all-trial test: 129 vs 137 lPFC electrodes, 123 in both, 14 dropped, 6 added; a
+reseeded all-trial test alone changes 6. **Check before pasting into the
+manuscript:** your manuscript's version says "HG amplitude envelope"; the test
+the analyses use is on power (the squared envelope, the `_sigtest_power`
+epochs). S-BB (§2.8, §3.7) still uses the old 171-electrode amplitude-epoch
+selection and has not been rerun.*
+
+> **Electrode selection.** Task-responsive electrodes were identified by
+> comparing high-gamma power during the signal period (−1,000 to 1,500 ms
+> relative to stimulus onset) with the prestimulus baseline (−500 to 0 ms) on
+> correct trials only, with a one-sided (signal > baseline) cluster-corrected
+> permutation test (1,000 permutations; Welch's *t*; cluster-forming
+> *p* < 0.05; clusters defined along time). The baseline segments came from
+> the same correct trials as the signal. Electrodes with at least one
+> significant cluster were defined as task-responsive: 129 of the 332 lateral
+> prefrontal electrodes, from 19 of the 20 participants with lateral
+> prefrontal coverage. These electrodes were selected for overall
+> responsiveness, not for any condition or adaptation effect, and were used for
+> the power-trace, decoding and cross-decoding analyses.
 
 ### 2.2 Task design and behavior (F1) ⬜
 
@@ -441,7 +463,7 @@ pre-stimulus baseline), used by F3, F4, S5 and S-BB.]**
 [`archive/n2_direction_tests.md`](archive/n2_direction_tests.md) §1–§4. Check every parameter
 against the reported run.*
 
-> We analysed **[n]** task-responsive lPFC electrodes from **[N]**
+> We analysed 129 task-responsive lPFC electrodes from 19
 > participants. Each condition effect was tested against each proportion
 > manipulation in a separate 2 × 2 design: congruency × incongruent proportion,
 > switch type × switch proportion, congruency × switch proportion and switch
@@ -512,7 +534,7 @@ electrode set against the A6 run it reads.
 parameter against the reported run.*
 
 > We decoded each condition contrast separately within each block type from
-> **[n]** task-responsive lPFC electrodes (**[N]** participants). For LWPC,
+> 129 task-responsive lPFC electrodes (19 participants). For LWPC,
 > congruency (incongruent vs congruent) was decoded within 25 %- and within
 > 75 %-incongruent blocks. For LWPS, switch type (switch vs repeat) was decoded
 > within 25 %- and within 75 %-switch blocks. Each class pooled two block types,
@@ -546,6 +568,44 @@ parameter against the reported run.*
 > block types that are not due to the label, such as unequal trial counts. A
 > leave-one-participant-out analysis checked that no participant carried a
 > result.
+
+**Decoding accuracy by electrode count (Supplementary Fig. [X]).** *2026-12-08,
+written by Claude (user override) from the run's `params.json` and
+`window_mean_decoding.py`; not yet reviewed. Runs:
+`dcc_scripts/decoding/figs/<E>_sigtest_correct_subjects-good/window_mean_groups/stimulus_{congruency,switch_type}_conditions_0to1.5s_20bts_0perm_seed42_unmatched/`
+(correct-trial selection). The two plots now share one y axis (0.41–0.92,
+ticks 0.5–0.9; `ELECTRODE_CURVE_YLIM` in `plotting_parameters.py`). Bands
+switched from 2.5–97.5 percentiles to ± 1 SD on 2026-12-08, so every decoding
+band and whisker in the paper is ± 1 SD over resamples (power traces stay
+± SEM across electrodes; "95 % CI" is kept for the bootstrap CIs). Two things
+to decide: (1) these runs use `stimulus_congruency_conditions` /
+`stimulus_switch_type_conditions`, which pool the blocks by trial count, so a
+block difference can leak into the main effect (incongruent trials come mostly
+from 75 % incongruent blocks); Fig. 3's main-effect decoding uses the
+block-balanced sets instead. (2) The supplementary version with a univariate
+group selects that group on the same trials it decodes, so its curve is
+circular and should be labelled as such.*
+
+> To ask how decoding depended on the number and kind of electrodes, we
+> decoded congruency (incongruent vs congruent) and task sequence (switch vs
+> repeat) from three groups of lateral prefrontal electrodes: the
+> task-responsive electrodes (129), the remaining, non-responsive electrodes
+> (203), and all electrodes (332). Each electrode's high gamma was averaged
+> over 0–1.5 s after stimulus onset, so that each pseudo-trial was one value
+> per electrode. Pseudo-trials were built as for the time-resolved decoding
+> (each electrode subsampled independently to the smallest trial count of any
+> electrode, classes balanced by subsampling), in 20 independent draws. For
+> each group we decoded from random subsets of 1, 2, 4, 8, … electrodes and
+> from the whole group, drawing 10 subsets (without replacement) per count in
+> every draw; the whole group was decoded once per draw. The classifier and
+> cross-validation were as above (principal components explaining 90 % of
+> the training variance, then linear discriminant analysis; five-fold
+> cross-validation repeated five times, averaged). The curves show the mean
+> accuracy over draws and subsets, and the shaded bands ± 1 SD of the 200
+> accuracies at each count (20 at the whole group's size, where only the draws
+> vary), as for the time-resolved decoding, so they include both which
+> electrodes were chosen and which pseudo-trials were drawn. Chance is 0.5.
+> These curves are descriptive and were not tested.
 
 ### 2.5 Anatomy: segregation and continuous anatomy (F5, S-N4)
 
@@ -949,31 +1009,54 @@ short "Decoding the parts of the axes" paragraph for the supplement. Sources:
 > two. ρ describes only the part of each change within the plane of the two
 > axes.
 >
-> **Decoding the parts of the axes (supplement).** To ask whether each code
+*2026-12-09, Claude (user override), not yet reviewed: the paragraph below
+revised for the supplementary Results in §3.6 (pseudo-trial counts, the
+readouts' definitions and the two-sided comparison with the single-code data
+added). Code `src/analysis/decoding/axis_decoding.py`; parameters from the
+run's `axis_decoding/run_config.json` (job 63226111); detail in
+[`coding_axes.md`](coding_axes.md) §20.*
+
+> **Decoding along the coding axes (supplement).** To ask whether each code
 > could be read out after the part it shares with the other was removed, we
-> decoded congruency and task sequence from pseudo-trials (one trial of the
-> same design cell from each participant, all of its electrodes taken from
-> that trial; the 16 design cells balanced) in each 250-ms window. In each of
-> five cross-validation folds, the two coding axes were estimated from the
-> training trials only. Each variable was then decoded from the held-out
-> trials:
+> decoded congruency and task sequence in each 250-ms window from
+> pseudo-trials. A pseudo-trial took one trial of a given design cell from
+> each participant, with all of that participant's electrodes taken from the
+> same trial. Each of the 16 design cells (congruency × task sequence ×
+> incongruent proportion × switch proportion) contributed equally (25
+> training and 10 test pseudo-trials per cell and fold), so that no
+> proportion block could carry a class. Trials were split into five
+> cross-validation folds within each participant and cell. In each fold the
+> two coding axes, ĉ and ŝ, were estimated from the training trials only
+> (each electrode's mean difference with the cells weighted equally, unit
+> normalized), and each variable was decoded from the test pseudo-trials in
+> three ways:
 >
-> - by projection on its own axis, on the other variable's axis, on the
->   bisector of the two, and on the part of its own axis orthogonal to the
->   other, each classified at the midpoint of the two training classes;
-> - by PCA (90 % of the variance) and LDA with equal priors on all
->   electrodes, and with the bisector projected out.
+> - by projection onto a single direction, classified at the midpoint of the
+>   two training-class means: the variable's own axis, the other variable's
+>   axis, their bisector (the shared direction, ĉ + ŝ normalized), and the
+>   part of its own axis orthogonal to the other (the specific part);
+> - by PCA (90 % of the training variance) followed by linear discriminant
+>   analysis with equal priors, on all electrodes;
+> - by the same decoder after the bisector was projected out of the training
+>   and test data.
 >
-> We used 20 fold assignments. Chance came from 1,000 refits per variable,
-> with that variable's training labels shuffled among trials sharing the
-> other three factors. Because the axes are estimated from noisy trials,
-> their orthogonal parts carry some of a single shared code. We therefore
-> also compared every readout with 100 single-code data sets, each built
-> from the real trials with their condition means removed and their cells
-> reassigned within participant, plus one pattern per window (the bisector
-> of the observed axes) sized to the observed reliabilities, decoded with
-> four fold assignments each. Accuracies were averaged over the
-> windows shared under both label-shuffle nulls.
+> We repeated this with 20 fold assignments and averaged. Chance came from
+> 1,000 refits per variable, in which that variable's training labels were
+> shuffled among trials that shared the other three factors; *p* was the
+> share of refits at or above the observed accuracy ((*b* + 1)/(*N* + 1)).
+> Because the axes are estimated from noisy trials, their orthogonal parts
+> carry some of a single shared code, so decoding above chance from the
+> specific part does not by itself show a second code. We therefore compared
+> every readout with 100 single-code data sets. Each was built from the real
+> trials with their condition means removed and their cells reassigned
+> within participant, plus one pattern per window (the bisector of the
+> observed axes) scaled to give each variable its observed split-half
+> reliability, and was decoded in the same way with four fold assignments.
+> The two one-sided *p* values were the shares of single-code data sets at or
+> above, and at or below, the observed accuracy ((*b* + 1)/101). Accuracies
+> were averaged over the windows of the shared-axis cluster, in which the two
+> coding axes were more aligned than under either label shuffle (14 windows,
+> 0.56–1.38 s).
 >
 > **Controls.** We repeated every analysis (i) after subtracting, on every
 > trial and time point, the mean across each participant's electrodes; (ii)
@@ -988,14 +1071,16 @@ short "Decoding the parts of the axes" paragraph for the supplement. Sources:
 
 *Copied from [`archive/methods.md` › A4](archive/methods.md#a4-congruency--switch-type-cross-decoding), Methods.
 Updated by Claude on 2026-12-07 to the rerun with the paper's decoding settings
-(jobs 63227550, task-responsive; `decoding.md` › A4 §14); not yet reviewed. The
+(jobs 63227550, task-responsive; `decoding.md` › A4 §14); not yet reviewed.
+2026-12-08: electrode count updated to the correct-trial selection (job
+63435489, same settings; the pseudo-trial counts did not change). The
 controls paragraph still describes the earlier runs (old epochs, 24
 participants): they have not been rerun with these settings.*
 
 > **Data and electrodes.** We used the stimulus-locked high-gamma epochs described
 > above (70–150 Hz, −1.0 to 1.5 s, decimated to 256 Hz; correct trials only; the
 > first trial of each block omitted). We decoded the task-responsive lateral
-> prefrontal electrodes, the electrodes of the Fig. 3 decoding (137 electrodes,
+> prefrontal electrodes, the electrodes of the Fig. 3 decoding (129 electrodes,
 > 19 participants). Electrodes were not selected for a congruency or switch-type
 > effect. As a regional comparison we repeated every analysis on the task-responsive
 > occipital electrodes (54 electrodes from **[N]** participants).
@@ -1184,17 +1269,29 @@ set, `lpfc_no_insula`, fixed −0.5–0 s baseline, high-gamma power test for
 task-responsive electrodes); not yet reviewed. Sources: the ROI-level ANOVA
 runs in `power/figs/<E>/anova_within_roi_subjects-good/` (cluster masks in the
 `*_interaction_cluster.npz` and `*_significant_clusters.npz` files; effect
-sizes are the cluster-window means of the 137 electrodes' `*_evoked.npz`
+sizes are the cluster-window means of the electrodes' `*_evoked.npz`
 traces); electrode-level labels from
 `stats/results/<E>/segregation_results/window_0.0to1.5s_sig_lpfc_no_insula_*`.
 Full record: [`figure_changes_2026-11-30.md`](figure_changes_2026-11-30.md) §4.
+**2026-12-08: numbers updated by Claude (user override) to the correct-trial
+task-responsive selection** (129 electrodes; `SIG_TRIALS=correct` reruns, run
+folders `<E>_sigtest_correct/`, jobs 63435454–63). What changed: 137 → 129
+electrodes; the LWPC cluster starts at 0.50 s (was 0.56); 25 % > 75 % counts
+87/129 and 77/129 (were 94/137 and 85/137; recomputed the same way, the old run
+gives 95 for LWPS, so that count was off by one); electrode-level main effects
+42 / 32 / 15 both (were 44 / 33 / 14); uncorrected LWPC/LWPS 16 / 8 (were
+18 / 9). Unchanged: the main-effect onsets, the LWPS window, the effect sizes
+to two decimals, no cross-effect cluster. Every number in §3.2, §3.3, §3.6
+and the §3.4 electrode counts, for either selection:
+`python dcc_scripts/vis/report_task_responsive_numbers.py --sig-trials correct|all`
+(on `all` it reproduces the earlier text).
 The runs did not save cluster p-values (`cluster_p_values` is empty in every
 `*_interaction_cluster.npz`); the brackets mark them. The order (main effects,
 then LWPS/LWPC) follows the new Fig. 3, which has main-effect panels first.*
 
 > Of the 332 lateral prefrontal electrodes (insula excluded; 20 participants),
-> 137 from 19 participants showed a high-gamma response to the stimulus
-> (Methods) and entered the power and decoding analyses. Averaged over these
+> 129 from 19 participants showed a high-gamma response to the stimulus on
+> correct trials (Methods) and entered the power and decoding analyses. Averaged over these
 > electrodes, high-gamma power was higher on incongruent than on congruent
 > trials from 0.19 s after stimulus onset, and higher on switch than on repeat
 > trials from 0.44 s, both until the end of the analysis window at 1.5 s
@@ -1204,10 +1301,10 @@ then LWPS/LWPC) follows the new Fig. 3, which has main-effect panels first.*
 > Both effects adapted to the block proportions. Switch type interacted with
 > switch proportion (LWPS) from 0.50 to 1.50 s **[p]**: averaged over that
 > window, the switch effect was 0.09 in 25 % switch blocks and 0.04 in 75 %
-> switch blocks, and larger in the 25 % blocks in 94 of the 137 electrodes.
-> Congruency interacted with incongruent proportion (LWPC) from 0.56 to
+> switch blocks, and larger in the 25 % blocks in 87 of the 129 electrodes.
+> Congruency interacted with incongruent proportion (LWPC) from 0.50 to
 > 1.50 s **[p]**: the congruency effect was 0.11 in 25 % incongruent blocks and
-> 0.05 in 75 % incongruent blocks, larger in the 25 % blocks in 85 of 137
+> 0.05 in 75 % incongruent blocks, larger in the 25 % blocks in 77 of 129
 > electrodes. Both effects were thus smaller in the blocks where their demanding
 > trial type was frequent, the direction of the behavioral adaptations
 > **[check against §3.1 once written]**. No cluster survived for congruency ×
@@ -1215,9 +1312,9 @@ then LWPS/LWPC) follows the new Fig. 3, which has main-effect panels first.*
 > cross-effect panels).
 >
 > Tested electrode by electrode (permutation test, FDR-corrected across the
-> 137 electrodes), 44 electrodes showed a congruency effect and 33 a
-> switch-type effect, 14 of them both (Fig. 2). None showed an LWPC or an LWPS
-> effect after FDR correction (18 and 9 at uncorrected *p* < .05, 3 with
+> 129 electrodes), 42 electrodes showed a congruency effect and 32 a
+> switch-type effect, 15 of them both (Fig. 2). None showed an LWPC or an LWPS
+> effect after FDR correction (16 and 8 at uncorrected *p* < .05, 3 with
 > both; Supplementary Fig. **[X]**), so we tested the adaptations at the level
 > of the population.
 
@@ -1249,24 +1346,57 @@ windows and peaks: the decoding pickles listed in
 shuffle null. 25 % vs 75 % windows: the block-permutation tests listed there
 under `contrast_tests` (1000 permutations). Times are window centres.*
 
+*2026-12-08: numbers updated by Claude (user override) to the correct-trial
+task-responsive selection (129 electrodes, 19 participants; `<E>_sigtest_correct`);
+not yet reviewed. Source: `dcc_scripts/vis/report_task_responsive_numbers.py
+--sig-trials correct` (jobs 63435464–67, main effects 63482066–67, block
+permutations of the cross-effect sets 63482068–71). What changed: the
+congruency main effect starts earlier (0.31 s, was 0.44 s) with a gap at
+0.69–0.81 s; switch type from 0.62 s (was 0.75 s); the LWPC 25 % > 75 %
+difference starts at 0.62 s (was 0.75 s); the LWPS one runs to 1.38 s (was
+1.25 s) with minimum *p* 0.002 (was 0.008); switch type in 75 % blocks is
+decodable 1.00–1.19 s (was 0.75–1.06 s).*
+
 > Congruency and switch type could also be decoded from the population. With
 > every proportion block weighted equally in both classes, congruency was
-> decoded above chance from 0.44 to 1.38 s (peak accuracy 0.72 at 1.12 s) and
-> switch type from 0.75 to 1.38 s (peak 0.71 at 1.06 s; Fig. 3, main-effect
-> panels).
+> decoded above chance from 0.31 to 0.69 s and from 0.81 to 1.38 s (peak
+> accuracy 0.74 at 1.25 s) and switch type from 0.62 to 1.38 s (peak 0.71 at
+> 0.88 s; Fig. 3, main-effect panels).
 >
 > Decoding showed the same adaptations. Congruency was decodable in 25 %
-> incongruent blocks from 0.56 to 1.38 s (peak 0.83 at 1.00 s) but in no window
-> of 75 % incongruent blocks (peak 0.63), and accuracy was higher in the 25 %
-> blocks from 0.75 to 1.38 s (block-permutation test, minimum *p* = 0.002).
-> Switch type was decodable in 25 % switch blocks from 0.50 to 1.38 s (peak 0.81
-> at 1.06 s) and in 75 % switch blocks from 0.75 to 1.06 s (peak 0.64 at
-> 0.88 s); accuracy was higher in the 25 % blocks from 0.94 to 1.25 s
-> (minimum *p* = 0.008). Neither contrast had a window with higher accuracy in
-> the 75 % blocks, and none was significant before the stimulus. Decoding
-> congruency across switch-proportion blocks, or switch type across
-> incongruent-proportion blocks, gave no difference between the 25 % and 75 %
-> blocks (Supplementary Fig. **[sfig4]**).
+> incongruent blocks from 0.56 to 1.38 s (peak 0.82 at 1.06 s) but in no window
+> of 75 % incongruent blocks (peak 0.59), and accuracy was higher in the 25 %
+> blocks from 0.62 to 1.38 s (block-permutation test, minimum *p* = 0.002).
+> Switch type was decodable in 25 % switch blocks from 0.62 to 1.38 s (peak 0.83
+> at 1.12 s) and in 75 % switch blocks from 1.00 to 1.19 s (peak 0.63 at
+> 1.12 s); accuracy was higher in the 25 % blocks from 0.94 to 1.38 s
+> (minimum *p* = 0.002). Neither contrast had a window with higher accuracy in
+> the 75 % blocks, and none was significant before the stimulus.
+>
+> We also decoded each variable across the other variable's proportion.
+> Congruency was decodable in both 25 % switch blocks (0.56–1.38 s, peak 0.75
+> at 0.88 s) and 75 % switch blocks (1.06–1.38 s, peak 0.76 at 1.25 s), with no
+> cluster of different accuracy between them (block-permutation test). Switch
+> type was decodable in 75 % incongruent blocks (0.62–1.25 s, peak 0.75 at
+> 1.12 s) but in no window of 25 % incongruent blocks (peak 0.64); here too no
+> cluster of different accuracy formed (Fig. 3, cross-effect panels). Neither
+> cross interaction formed a cluster in high-gamma power either. These nulls
+> do not show that the cross-effects are absent.
+
+*2026-12-09, Claude (user override), not yet reviewed: the cross-effect
+decodings moved from Supplementary Fig. sfig4 into Fig. 3 (panels
+`fig4_congruency_by_switchprop_cross`, `fig4_switch_by_incprop_cross` in
+`dcc_scripts/vis/paper_panels_lpfc_no_insula_fixed_sigtrials-correct/`), so they
+are written out here instead of the one-line pointer. Source:
+`report_task_responsive_numbers.py --sig-trials correct` (jobs 63435466–67,
+block permutations 63482068–71). For switch type by incongruent proportion,
+windows at 0.62–0.75 s and 1.00–1.12 s had 75 % > 25 % accuracy beyond the
+null's 95th percentile but no run long enough to count as a cluster
+(`block_permutation/stimulus_switch_type_by_inc_prop_..._sig_elecs_.../test_lpfc_no_insula.csv`);
+say so if a reviewer asks why "decodable in one block but not the other" is
+not a difference. Worded to keep the 2026-11-10 decision (§1 F3 row c): no
+claim that the cross-effects are absent. The power sentence matches the
+correct-trial power runs (no cross-effect cluster on these electrodes).*
 
 Still to add: **[trial counts per class]**. The pre-stimulus "75 % S > 25 % S"
 window of the old contrast test (−0.69–0.06 s) has no block-permutation
@@ -1342,6 +1472,15 @@ oblique coordinates (about 40 %, was "about half"); the task-responsive
 coding-axes control and the task-responsive matched-minus-crossed test have
 no power-epoch run yet.*
 
+*2026-12-08: the task-responsive subset sentences (paragraph beginning "In the
+task-responsive subset") updated by Claude (user override) to the correct-trial
+selection, from `segregation_results/window_0.0to1.5s_sig_lpfc_no_insula_proportion_cohens_d_fdr_bh_main_effects_shared_split_subjects-good/summary.txt`
+under `<E>_sigtest_correct` (job 63482142): adaptation *r* = 0.074, *p* = 0.136,
+123 electrodes / 15 participants; base *r* = 0.287, *p* = 0.0002. All lPFC base
+*r* = 0.23 for comparison. This run flags its LWPC/LWPS reliabilities as low
+(0.10 and 0.04), so the null is not evidence of independence. The rest of §3.4
+is on all lPFC and is unchanged.*
+
 > **LWPC and LWPS share electrodes.** We scored every lPFC electrode (332
 > electrodes, 20 participants) for LWPC and LWPS. Across this anatomically
 > defined set both adaptation effects were small on average (mean Cohen's
@@ -1349,10 +1488,10 @@ no power-epoch run yet.*
 > positive), and single-electrode estimates were noisy (full-data split-half
 > reliability 0.20 for LWPC and 0.05 for LWPS), so we tested only
 > population-level summaries. Consistent with this, testing each
-> task-responsive electrode separately (Methods; 137 electrodes,
+> task-responsive electrode separately (Methods; 129 electrodes,
 > 19 participants) found none selective for LWPC or LWPS after FDR correction,
-> whereas 44 and 33 were selective for the congruency and switch-type main
-> effects, 14 of them for both. LWPC and LWPS scores from separate halves of the
+> whereas 42 and 32 were selective for the congruency and switch-type main
+> effects, 15 of them for both. LWPC and LWPS scores from separate halves of the
 > trials were positively correlated within participants (Spearman *r* = 0.09,
 > 95 % CI [0.03, 0.15], *p* = 0.004; 331 electrodes, 19 participants;
 > Fig. 5), and electrodes positive for each effect did not differ in location
@@ -1398,11 +1537,11 @@ no power-epoch run yet.*
 > (−0.02 [−0.21, 0.17]), so this is an absence of evidence for patches rather
 > than evidence that the two are intermixed.
 >
-> In the task-responsive subset (137 electrodes, 19 participants; 133 and 16
-> in the overlap test), on 41 % of the electrodes, the base effects shared
-> electrodes at least as strongly as in all lPFC (*r* = 0.26, *p* < 0.001),
+> In the task-responsive subset (129 electrodes, 19 participants; 123 and 15
+> in the overlap test), on 39 % of the electrodes, the base effects shared
+> electrodes at least as strongly as in all lPFC (*r* = 0.29, *p* < 0.001),
 > whereas the adaptation overlap was of similar size but did not reach
-> significance (*r* = 0.07, *p* = 0.12; Supplementary **[S-N4]**).
+> significance (*r* = 0.07, *p* = 0.14; Supplementary **[S-N4]**).
 > **[Matched-minus-crossed test in this subset: no power-epoch anatomy run on
 > the task-responsive electrodes yet.]**
 >
@@ -1453,9 +1592,20 @@ no power-epoch run yet.*
 > subsets of the same size; five draws each), so the late codes and their
 > alignment are tied to RT. Removing the RT-linked component by regression
 > instead left the alignment in place, though lower (0.50 [0.38, 0.70];
-> Supplementary **[S5]**). **[Task-responsive subset: no power-epoch
-> coding-axes run yet (the amplitude-epoch value was 0.63 [0.49, 0.85],
-> 152 electrodes).]**
+> Supplementary **[S5]**). In the task-responsive electrodes alone
+> (129 electrodes, 19 participants) the codes were partly aligned as well
+> (0.56 [0.46, 0.66]; shared cluster 0.62–1.38 s), with a mean-subtracted
+> alignment of 0.58 [0.42, 0.72] (Supplementary **[S5]**).
+>
+> *[2026-12-08, Claude (user override), not yet reviewed: correct-trial
+> task-responsive coding-axes runs (job 63484931 and controls 63485781–93) under
+> `dcc_scripts/subspace/results/<E>_sigtest_correct/coding_axes/windows_0.0to1.5s_w64s16_sig_lpfc_no_insula_..._subjects-good/summary.json`.
+> Reliable windows 17/21 (all lPFC 16). Controls in this subset: responsiveness
+> regressed 0.44 [0.22, 0.64] (all lPFC 0.60); RT regression 0.38 [0.23, 0.57]
+> with **no** shared-axis cluster (all lPFC 0.50, cluster 0.44–1.12 s); RT-matched
+> subsets 0, 5, 3, 9, 3 reliable windows against 13–15 in random subsets (all
+> lPFC 0–6 against 10–14). So in this subset the alignment does not survive
+> RT regression as a cluster; decide whether the prose should say so.]*
 > **[Response-locked result, once run (§1.7).]**
 >
 > **[Draft, 2026-12-07 (Claude, not yet reviewed): the direction of each
@@ -1643,7 +1793,14 @@ scores as matched small multiples with shared axes and one legend
 
 *Rewritten by Claude on 2026-12-07 for the rerun with the paper's decoding
 settings (task-responsive lPFC, good set, power epochs; job 63227550;
-[`decoding.md`](decoding.md) › A4 §14); not yet reviewed. Panels:
+[`decoding.md`](decoding.md) › A4 §14); not yet reviewed. **2026-12-08:
+updated by Claude (user override) to the correct-trial selection (129
+electrodes, job 63435489, folder `<E>_sigtest_correct_subjects-good/…`).** What
+changed: within-decode onsets 0.31 / 0.25 s (were 0.19 / 0.31), peaks 0.73 /
+0.71 (0.76 / 0.70); congruency → task seq. from 0.75 s (0.69); retained 57 % /
+31 % (62 % / 29 %; "retained" = mean above-chance accuracy of the transfer over
+its ceiling's significant windows, divided by the ceiling's, which reproduces
+the old 62 / 29 %). Still no pre-stimulus window. Panels:
 `dcc_scripts/decoding/results/<E>_subjects-good/cross_decoding_lpfc_no_insula_sig_none_boot5x5_shuf200_pca0.9_percentile/stimulus_main_effect_conditions/panels/`.
 The all-lPFC rerun is not reported: its congruency decode is above the
 shuffle before the stimulus (12 windows), most likely a block confound of the
@@ -1652,13 +1809,12 @@ draft (old epochs, 24 participants, PCA 0.80) have not been rerun with these
 settings; the bracketed sentences keep their old numbers until they are.*
 
 > Congruency and task sequence were each decodable from the task-responsive lPFC
-> population (137 electrodes, 19 participants), from the windows centred at
-> 0.19 s and 0.31 s, with peak accuracies of 0.76 and 0.70. A congruency
+> population (129 electrodes, 19 participants), from the windows centred at
+> 0.31 s and 0.25 s, with peak accuracies of 0.73 and 0.71. A congruency
 > decoder also predicted task sequence, and a task-sequence decoder predicted
-> congruency, but only from 0.69 s and 0.75 s onward, and below the
-> within-contrast accuracy. The congruency decoder retained 62 % of
-> task sequence's above-chance accuracy, and the task-sequence decoder 29 % of
-> congruency's. No window before the stimulus was significant in any of the
+> congruency, but only from 0.75 s onward, and below the within-contrast
+> accuracy. The congruency decoder retained 57 % of task sequence's
+> above-chance accuracy, and the task-sequence decoder 31 % of congruency's. No window before the stimulus was significant in any of the
 > four decodes. The two contrasts thus share part of their population code,
 > late in the trial, without being one code.
 >
@@ -1675,6 +1831,51 @@ settings; the bracketed sentences keep their old numbers until they are.*
 > the RT difference shared by incongruent and switch trials. *(otherwise)* RT
 > matching did not change the transfer beyond the variability between
 > pseudopopulation draws.
+
+#### 3.6.1 Decoding along the coding axes (S5; Zac's analysis)
+
+*Drafted by Claude on 2026-12-09 (user override), not yet reviewed. Source:
+the all-lPFC coding-axes paper run's `axis_decoding/`
+(`axis_decoding_summary.json`, `axis_decoding.csv`; job 63226111), numbers as
+in [`coding_axes.md`](coding_axes.md) §20. Single-code *p* values are the
+lower tail (1 − `p_mean_vs_single` + 1/101) where the claim is "lower than one
+code allows". This expands the two sentences in §3.4 ("Decoding told the same
+story…"), which can stay as the main-text summary. §3.4 writes *P* for these;
+pick one. The task-responsive run (job 63556927) is pending; its numbers go in
+the electrode-set table. Figure: `axis_decoding.png` in the same folder (see
+the figure notes in chat, 2026-12-09).*
+
+> **Decoding along the coding axes.** To ask whether each code could be read
+> out once the part it shares with the other was removed, we decoded
+> congruency and task sequence from held-out pseudo-trials along directions
+> defined by the two coding axes, and compared each readout with single-code
+> data that had the same signal and noise (all lPFC, 332 electrodes,
+> 20 participants; Methods §2.6; Supplementary Fig. **[S5]**). Averaged over
+> the shared-axis windows (0.56–1.38 s), every readout exceeded its
+> label-shuffle null (*p* ≤ 0.003). Along its own axis, each variable was
+> decoded as well as in the single-code data (congruency 0.68 against 0.67;
+> task sequence 0.62 against 0.62), so the single-code data matched the real
+> data's signal-to-noise. Along the other variable's axis, both were decoded
+> less well than a single code allows (congruency on the task-sequence axis
+> 0.63 against 0.66, *p* = 0.040; task sequence on the congruency axis 0.58
+> against 0.63, *p* = 0.010), and the gap between own- and other-axis
+> accuracy was larger than in the single-code data (0.06 against 0.02,
+> *p* = 0.030; 0.03 against −0.01, *p* = 0.010). Task sequence was also
+> decoded less well along the bisector of the two axes than a single code
+> allows (0.61 against 0.64, *p* = 0.020; congruency 0.68 against 0.68,
+> *p* = 0.42).
+>
+> The part of each axis orthogonal to the other still decoded its variable
+> (0.67 for congruency, 0.60 for task sequence), but not significantly better
+> than in the single-code data (0.64 and 0.58; *p* = 0.10 and 0.18): noise in
+> the estimated axes leaves part of a single shared code in each orthogonal
+> part, so this readout alone cannot separate partly distinct codes from one
+> code estimated with noise. With the shared direction projected out, a
+> linear decoder on all electrodes decoded task sequence above what a single
+> code allows (0.52 against 0.49, *p* = 0.010), and congruency not
+> significantly so (0.54 against 0.52, *p* = 0.079). Together with the swap
+> test (§3.4), these results indicate that the congruency and task-sequence
+> codes share a population direction but are not one code measured twice.
 
 ### 3.7 Brain–behavior (S-BB)
 
@@ -1789,8 +1990,8 @@ overlap result.*
 encoding of fix 1 there, not the current figure.*
 
 > **Fig. 3 | lPFC high gamma carries both adaptation effects in the behavioral
-> direction.** **a**, Task-responsive lPFC electrodes (**[n]** electrodes from
-> **[N]** participants) on the MNI template **[; right-hemisphere electrodes
+> direction.** **a**, Task-responsive lPFC electrodes (129 electrodes from
+> 19 participants) on the MNI template **[; right-hemisphere electrodes
 > mirrored onto the left]**. **b**, High gamma (z) relative to stimulus onset,
 > mean across electrodes ± SEM. Rows: switch cost (switch vs repeat, top) and
 > congruency effect (incongruent vs congruent, bottom). Columns: switch
@@ -1944,7 +2145,18 @@ and the ceiling instead of R² (R² drops the sign; LWPS is r = −0.06).*
 > and LWPS (Cohen's *d*, participant and responsiveness removed) by tertile of
 > distance from the midline; mean ± SEM across participants. Exploratory.
 
-### 5.5 Still to write
+### 5.5 Supplementary Fig. [X]: decoding accuracy by electrode count (draft)
+
+*2026-12-08, sentence from the user; Methods in §2.4. Still needs the panel
+labels, the groups and what the axes show.*
+
+> **Decoding accuracy by electrode count.** The curves show the mean accuracy
+> over draws and subsets, and the shaded bands ± 1 SD of the 200 accuracies at
+> each count (20 at the whole group's size, where only the draws vary), as for
+> the time-resolved decoding, so they include both which electrodes were
+> chosen and which pseudo-trials were drawn. Chance is 0.5.
+
+### 5.6 Still to write
 
 F1, F2 and F4 captions, Supplementary S5 (the coding-axes controls and the RT
 seeds table; the cross-decoding traces with ceilings, transfer and control

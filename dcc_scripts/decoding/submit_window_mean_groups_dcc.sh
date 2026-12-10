@@ -9,6 +9,10 @@
 #   CONDITIONS="stimulus_lwpc_block_balanced_conditions" bash submit_window_mean_groups_dcc.sh
 #   WINDOW_MEAN_MATCH_ELECTRODES=false bash submit_window_mean_groups_dcc.sh   # no size matching
 #   WINDOW_MEAN_N_PERM=0 bash submit_window_mean_groups_dcc.sh   # bars and curve, no tests
+#   WINDOW_MEAN_N_PERM=0 WINDOW_MEAN_CURVE_SUBSETS=0 WINDOW_MEAN_CHANCE_PERM=1000 \
+#       bash submit_window_mean_groups_dcc.sh   # each whole group against chance
+#   WINDOW_MEAN_N_PERM=0 WINDOW_MEAN_CURVE_SUBSETS=0 WINDOW_MEAN_ADDED_PERM=1000 \
+#       bash submit_window_mean_groups_dcc.sh   # does adding nonsig to sig help?
 #   ANOVA_LABELS_CSV=<labels.csv> bash submit_window_mean_groups_dcc.sh   # + univariate group
 #
 # Set the parameters below; the same names in the environment override them.
@@ -49,6 +53,12 @@ WINDOW_MEAN_N_MATCH="${WINDOW_MEAN_N_MATCH:-}"
 # Accuracy-by-electrode-count curve: random subsets per count and bootstrap
 # (counts 1, 2, 4, ... and every 20 up to each group's size). 0 skips it.
 WINDOW_MEAN_CURVE_SUBSETS="${WINDOW_MEAN_CURVE_SUBSETS:-10}"
+# Label permutations testing each group against chance (0 skips). The tag gets
+# _chance<N>perm, so the run sits beside the one without it.
+WINDOW_MEAN_CHANCE_PERM="${WINDOW_MEAN_CHANCE_PERM:-0}"
+# Scrambled-electrode permutations testing whether adding the nonsig electrodes
+# to the sig ones raises accuracy (0 skips). The tag gets _added<N>perm.
+WINDOW_MEAN_ADDED_PERM="${WINDOW_MEAN_ADDED_PERM:-0}"
 
 # Optional fourth group, 'univariate': the electrodes of a condition-mode labels
 # table (segregation labels.csv or A1 anova_labels.csv) selected by
@@ -95,7 +105,7 @@ esac
 # them); --export=ALL passes them to the job.
 export EPOCHS_ROOT_FILE ROIS WINDOW_MEAN_TMIN WINDOW_MEAN_TMAX \
     WINDOW_MEAN_BOOTSTRAPS WINDOW_MEAN_N_PERM WINDOW_MEAN_MATCH_ELECTRODES WINDOW_MEAN_N_MATCH \
-    WINDOW_MEAN_CURVE_SUBSETS ANOVA_LABELS_CSV ANOVA_LABEL_EFFECT ANOVA_LABEL_CORRECTION \
+    WINDOW_MEAN_CURVE_SUBSETS WINDOW_MEAN_CHANCE_PERM WINDOW_MEAN_ADDED_PERM ANOVA_LABELS_CSV ANOVA_LABEL_EFFECT ANOVA_LABEL_CORRECTION \
     ELECTRODE_SETS_JSON ELECTRODE_SETS
 
 echo "Window-mean groups: epochs=$EPOCHS_ROOT_FILE"
@@ -108,7 +118,7 @@ fi
 echo "  rois=${ROIS:-run script default}" \
      "window=${WINDOW_MEAN_TMIN}-${WINDOW_MEAN_TMAX}s" \
      "bootstraps=$WINDOW_MEAN_BOOTSTRAPS n_perm=$WINDOW_MEAN_N_PERM" \
-     "$MATCH_DESC curve_subsets=$WINDOW_MEAN_CURVE_SUBSETS"
+     "$MATCH_DESC curve_subsets=$WINDOW_MEAN_CURVE_SUBSETS chance_perm=$WINDOW_MEAN_CHANCE_PERM added_perm=$WINDOW_MEAN_ADDED_PERM"
 
 mkdir -p out
 for COND in "${CONDITION_LIST[@]}"; do

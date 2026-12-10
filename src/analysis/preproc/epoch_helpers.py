@@ -20,6 +20,32 @@ except ImportError:  # pragma: no cover
     fb_hilb = None
 
 
+def task_responsive_mask(signal, baseline, trials=None, n_jobs=6, seed=None):
+    """The task-responsive test: each channel's high gamma against its baseline.
+
+    `signal` and `baseline` are ``(trials, channels, times)`` arrays (the
+    baseline usually shorter in time) whose trials line up one to one: the
+    baseline window of trial *k* comes from the same trial as its signal.
+    `trials` (boolean or integer index, default every trial) picks the trials
+    both sides use, so a subset such as the correct trials is tested against
+    those same trials' baselines.
+
+    One-sided (signal > baseline) cluster-corrected permutation test, Welch t,
+    cluster-forming p < 0.05, clusters along time only, 1000 permutations
+    (`time_perm_cluster`'s defaults). NaN trials are ignored per channel.
+    Returns the ``(channels, times)`` boolean mask of significant clusters; a
+    channel is task-responsive if any of its row is True.
+    """
+    # Imported here so the other helpers do not need ieeg's stats module.
+    from ieeg.calc.fast import ttest
+    from ieeg.calc.stats import time_perm_cluster
+    if trials is not None:
+        signal, baseline = signal[trials], baseline[trials]
+    mask, _ = time_perm_cluster(signal, baseline, 0.05, n_jobs=n_jobs, ignore_adjacency=1,
+                                stat_func=ttest, seed=seed)
+    return mask
+
+
 def shuffle_array(arr):
     """Shuffle ``arr`` in place along its first axis and return it.
 

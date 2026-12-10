@@ -12,10 +12,17 @@
 # LPFC names the lPFC definition in src/analysis/config/rois.py that every run
 # uses; outputs carry that name, so runs on different definitions sit side by side.
 #
+# SIG_RUNS_ONLY=1 submits only the runs on task-responsive electrodes (F3, the
+# electrode-level ANOVA, F4 and its block permutation, the task-responsive
+# segregation), for rerunning after the task-responsive test changes, e.g.
+# SIG_TRIALS=correct (src/analysis/config/epochs.py). The all-lPFC runs (F5 a-e)
+# do not read that test, so their results would not change.
+#
 # Usage, with the ieeg env active (sbatch hands the job this shell's conda):
 #   SUBJECT_SET=good bash dcc_scripts/submit_subject_set_rerun.sh
 #   SUBJECT_SET=good LPFC=lpfc bash dcc_scripts/submit_subject_set_rerun.sh   # with the insular sulci
 #   BASELINE=random SUBJECT_SET=good bash dcc_scripts/submit_subject_set_rerun.sh   # random-window baseline
+#   SIG_TRIALS=correct SIG_RUNS_ONLY=1 SUBJECT_SET=good bash dcc_scripts/submit_subject_set_rerun.sh
 #
 # Submits: power 6 + electrode-level ANOVA 4, decoding 4 + block permutation
 # (2 arrays of 25 tasks, 2 combines), segregation 3 + 2 on task-responsive
@@ -27,6 +34,9 @@ command -v conda >/dev/null || { echo "Activate the ieeg conda env first." >&2; 
 
 export SUBJECT_SET=${SUBJECT_SET:-good}
 LPFC=${LPFC:-lpfc_no_insula}
+SIG_RUNS_ONLY=${SIG_RUNS_ONLY:-0}
+# True unless SIG_RUNS_ONLY=1: guards the runs on all lPFC electrodes.
+all_lpfc_runs() { [ "$SIG_RUNS_ONLY" != 1 ]; }
 # The epochs every run reads (and the results folder each writes under), from
 # BASELINE=fixed|random (default fixed); an explicit EPOCHS_ROOT_FILE in the
 # environment wins. See dcc_scripts/epochs_root.sh.
@@ -35,7 +45,7 @@ DCC="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$DCC/out"
 LOG="$DCC/out/subject_set_rerun_${SUBJECT_SET}_${LPFC}_$(date +%Y%m%d_%H%M%S).log"
 exec > >(tee -a "$LOG") 2>&1
-echo "SUBJECT_SET=$SUBJECT_SET  LPFC=$LPFC  EPOCHS_ROOT_FILE=$EPOCHS_ROOT_FILE  commit=$(git -C "$DCC" rev-parse HEAD)  (uncommitted changes: $(git -C "$DCC" status --porcelain | wc -l))"
+echo "SUBJECT_SET=$SUBJECT_SET  LPFC=$LPFC  SIG_RUNS_ONLY=$SIG_RUNS_ONLY  EPOCHS_ROOT_FILE=$EPOCHS_ROOT_FILE  commit=$(git -C "$DCC" rev-parse HEAD)  (uncommitted changes: $(git -C "$DCC" status --porcelain | wc -l))"
 
 # Run one submit script, echo its output, and set LAST_IDS to the job ids it printed.
 submit() {
@@ -72,7 +82,6 @@ submit env CONDITIONS="stimulus_lwpc_block_balanced_conditions stimulus_lwps_blo
 # which the paper reports; 25 array tasks plus a combine per set.
 submit env ELECTRODES=sig ROIS="$LPFC" bash submit_block_permutation_dcc.sh
 
-echo "=== F5 a-c segregation scores, then anatomy"
 cd "$DCC/stats"
 # ELECTRODES=all: the launcher's own default is sig; the task-responsive runs
 # further down override it.
@@ -84,24 +93,32 @@ seg_env=(env ROIS="$LPFC" ELECTRODES=all MAIN_EFFECTS=1 RT_ADJUST_HG=0 SHARED_SP
 # reads. The scatter-only runs below ignore SHARED_SPLIT, and the
 # task-responsive runs' labels do not depend on the split, so they keep 0 and
 # their folders (which other scripts read by name) stay the same.
-submit "${seg_env[@]}" SHARED_SPLIT=1 SCATTER_ONLY=0 bash submit_stability_flexibility_segregation_dcc.sh
-seg_ids=$LAST_IDS
-# The two long tables with trial ids that the §19 follow-ups read.
-submit "${seg_env[@]}" SCATTER_ONLY=1 SCATTER_N_SPLITS=0 bash submit_stability_flexibility_segregation_dcc.sh
-seg_ids=$seg_ids:$LAST_IDS
-submit "${seg_env[@]}" SCATTER_ONLY=1 SCATTER_N_SPLITS=200 RT_ADJUST_HG=1 bash submit_stability_flexibility_segregation_dcc.sh
-seg_ids=$seg_ids:$LAST_IDS
-submit env DEPENDENCY="afterok:$seg_ids" ROI="$LPFC" ELECTRODES=all ARM=continuous \
-    ANAT_LEVEL=destrieux N_PERM=10000 bash submit_stability_flexibility_anatomy_dcc.sh
+if all_lpfc_runs; then
+    echo "=== F5 a-c segregation scores, then anatomy"
+    submit "${seg_env[@]}" SHARED_SPLIT=1 SCATTER_ONLY=0 bash submit_stability_flexibility_segregation_dcc.sh
+    seg_ids=$LAST_IDS
+    # The two long tables with trial ids that the §19 follow-ups read.
+    submit "${seg_env[@]}" SCATTER_ONLY=1 SCATTER_N_SPLITS=0 bash submit_stability_flexibility_segregation_dcc.sh
+    seg_ids=$seg_ids:$LAST_IDS
+    submit "${seg_env[@]}" SCATTER_ONLY=1 SCATTER_N_SPLITS=200 RT_ADJUST_HG=1 bash submit_stability_flexibility_segregation_dcc.sh
+    seg_ids=$seg_ids:$LAST_IDS
+    submit env DEPENDENCY="afterok:$seg_ids" ROI="$LPFC" ELECTRODES=all ARM=continuous \
+        ANAT_LEVEL=destrieux N_PERM=10000 bash submit_stability_flexibility_anatomy_dcc.sh
+fi
 
 echo "=== segregation on task-responsive lPFC electrodes only"
 # Per-electrode labels with BH-FDR over the task-responsive electrodes (the
 # electrode-level ANOVA's set): LWPC/LWPS (proportion), and congruency/switch
 # type main effects (condition).
 submit "${seg_env[@]}" ELECTRODES=sig SCATTER_ONLY=0 bash submit_stability_flexibility_segregation_dcc.sh
+# The task-responsive overlap test the Results quote (paper_draft §3.4), on
+# shared trial splits like the all-lPFC one (added 2026-12-08; the 11-29 run was
+# submitted by hand).
+submit "${seg_env[@]}" ELECTRODES=sig SHARED_SPLIT=1 SCATTER_ONLY=0 bash submit_stability_flexibility_segregation_dcc.sh
 submit "${seg_env[@]}" ELECTRODES=sig CONTRAST_MODE=condition MAIN_EFFECTS=0 SCATTER_ONLY=0 \
     bash submit_stability_flexibility_segregation_dcc.sh
 
+all_lpfc_runs || { echo "Log: $LOG"; exit 0; }
 echo "=== F5 d-e coding axes and the S5 controls"
 cd "$DCC/subspace"
 coding_axes() {

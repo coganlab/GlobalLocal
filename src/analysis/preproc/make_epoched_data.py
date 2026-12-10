@@ -56,7 +56,7 @@ from functools import partial
 from src.analysis.utils.general_utils import calculate_RTs, save_channels_to_file, save_sig_chans, load_sig_chans, bad_channels_from_trial_mask, impute_trial_nans_by_channel_mean, get_default_LAB_root, crop_empty_data_fixed, resolve_lab_root
 from src.analysis.power.block_diagnostics import max_abs_z_per_trial
 from src.analysis.utils.epoch_metadata_utils import make_metadata_from_event_names, add_previous_trial_info
-from src.analysis.preproc.epoch_helpers import trial_ieeg_rand_offset, shuffle_array
+from src.analysis.preproc.epoch_helpers import trial_ieeg_rand_offset, shuffle_array, task_responsive_mask
 
 def bandpass_and_epoch_and_find_task_significant_electrodes(sub, task='GlobalLocal', times=(-1, 1.5),
                       within_base_times=(-1, 0), base_times_length=0.5, baseline_event="Stimulus", pad_length = 3, LAB_root=None, channels=None, dec_factor=8, 
@@ -514,8 +514,14 @@ def bandpass_and_epoch_and_find_task_significant_electrodes(sub, task='GlobalLoc
                 f"baseline ({len(sig_test_base.ch_names)} channels) are on different channel sets; "
                 "time_perm_cluster would compare mismatched channels.")
 
-        # Returns the significant-cluster mask (channels x times) and the p values.
-        mat, _ = time_perm_cluster(sig_test_signal._data, sig_test_base._data, 0.05, n_jobs=6, ignore_adjacency=1, stat_func=stat_func)
+        # The significant-cluster mask (channels x times), every trial. The
+        # default stat_func goes through the shared helper, which the
+        # correct-trials rerun (dcc_scripts/preproc/task_responsive_correct_dcc.py)
+        # also uses, so the two tests cannot drift apart.
+        if stat_func is ttest:
+            mat = task_responsive_mask(sig_test_signal._data, sig_test_base._data)
+        else:
+            mat, _ = time_perm_cluster(sig_test_signal._data, sig_test_base._data, 0.05, n_jobs=6, ignore_adjacency=1, stat_func=stat_func)
 
         #save channels with their indices 
         task_and_event = f"{task}_{event}"

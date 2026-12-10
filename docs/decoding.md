@@ -616,7 +616,7 @@ bootstraps:
 - `summary.csv`;
 - `tests.csv` (difference, p, Holm p, the null's 95 % range);
 - `params.json`;
-- `group_bars.png`/`.pdf`: bars are means, whiskers are 2.5–97.5 % over
+- `group_bars.png`/`.pdf`: bars are means, whiskers are ± 1 SD over
   bootstraps × repeats, dots are bootstrap means, white dashes are chance, and
   brackets give the Holm p (matched runs only; unmatched, the p compares each
   group with random groups of its own size, not the bars shown, so it stays in
@@ -628,7 +628,7 @@ bootstraps:
 2, 4, … electrodes (left panel, log axis) and of every 20 electrodes (right
 panel, linear axis), up to its full size. `WINDOW_MEAN_CURVE_SUBSETS` (10)
 independent random subsets are drawn per count and bootstrap; 0 skips the
-curve. Lines are means, bands the 2.5–97.5 % over bootstraps × subsets. A
+curve. Lines are means, bands ± 1 SD over bootstraps × subsets. A
 group's last point is its unmatched bar, and the `all` line at `n_sig`
 electrodes is the "random electrodes of the same size" that the sig-vs-all
 test compares against. Descriptive only: no test runs on the curve. To add it
@@ -3938,12 +3938,12 @@ are the same in number but larger (`all` uses every electrode), so slower.
 | File | What |
 |---|---|
 | `accuracies.csv` | One row per group, bootstrap and CV repeat: true accuracy and shuffled-label accuracy |
-| `summary.csv` | Per group: mean accuracy, its 2.5–97.5 percentiles over bootstraps × repeats, mean chance, the group's size, `n_match` (empty unmatched) and `n_decoded` (electrodes it was decoded on) |
+| `summary.csv` | Per group: mean accuracy, its SD (`sd`, drawn as the whiskers) and 2.5–97.5 percentiles over bootstraps × repeats, mean chance, the group's size, `n_match` (empty unmatched) and `n_decoded` (electrodes it was decoded on) |
 | `tests.csv` | Per pair: the accuracy difference, permutation p, Holm-adjusted p, the null's 2.5–97.5 percentiles |
 | `params.json` | Every setting, including group sizes and subjects |
 | `group_bars.png`/`.pdf` | The bar plot (§2.5) |
 | `curve_accuracies.csv` | One row per group, electrode count, bootstrap and random subset: accuracy (mean over CV repeats), and whether the count is on the log or linear grid |
-| `curve_summary.csv` | Per group and count: mean accuracy and its 2.5–97.5 percentiles over bootstraps × subsets |
+| `curve_summary.csv` | Per group and count: mean accuracy, its SD (`sd`, drawn as the band) and 2.5–97.5 percentiles over bootstraps × subsets |
 | `electrode_curve.png`/`.pdf` | The electrode-count curve (§2.5) |
 
 #### 2.3 The code, step by step
@@ -4053,7 +4053,9 @@ group needs no held-out trials here.
 `plot_group_accuracy_bars` (`src/analysis/decoding/plots/group_bars.py`):
 
 - one bar per group: mean accuracy at `n_match` electrodes;
-- whiskers: the 2.5–97.5 percentiles over bootstraps × repeats. They show the
+- whiskers: ± 1 SD over bootstraps × repeats (since 2026-12-08, to match the
+  time-resolved decoding bands; tables saved earlier have no `sd` column and
+  the redraw script computes it from `accuracies.csv`). They show the
   procedure's spread, not a confidence interval for the group;
 - dots: one per bootstrap (the mean over its CV repeats);
 - a white dashed line across each bar: chance, from the shuffled-label decode
@@ -4077,7 +4079,8 @@ added, one line per group:
   at the group's unmatched bar;
 - left panel: N = 1, 2, 4, 8, … on a log axis; right panel: N = 20, 40, 60, …
   on a linear axis. Both end at the group's size;
-- bands: 2.5–97.5 % over bootstraps × subsets. They show how much accuracy
+- bands: ± 1 SD over bootstraps × subsets (since 2026-12-08; earlier
+  2.5–97.5 %). They show how much accuracy
   depends on which electrodes are picked and on the pseudo-trials, not a
   confidence interval; they narrow at the last point, where only the
   pseudo-trials vary;
@@ -4125,7 +4128,7 @@ of the membership-permutation null for that difference.
 
 **How to read the figure** (`group_bars.png` in each `<roi>/` folder). y axis:
 decoding accuracy with `n_match` electrodes per group; x axis: the three groups,
-with their full sizes. Bars are means, whiskers the 2.5–97.5 % spread over
+with their full sizes. Bars are means, whiskers ± 1 SD over
 bootstraps × repeats (the procedure's spread, not a CI for the population),
 dots one per bootstrap, white dashes chance. Brackets give the Holm-adjusted
 membership-permutation p: the null is "which group an electrode belongs to does

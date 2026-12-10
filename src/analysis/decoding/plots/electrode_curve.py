@@ -4,7 +4,8 @@ import os
 
 import matplotlib.pyplot as plt
 
-from src.analysis.config.plotting_parameters import ELECTRODE_SET_COLORS
+from src.analysis.config.plotting_parameters import (ELECTRODE_CURVE_YLIM, ELECTRODE_CURVE_YTICKS,
+                                                      ELECTRODE_SET_COLORS)
 from .style import nature_style
 
 # Groups named in ELECTRODE_SET_COLORS (sig, nonsig, all) take the paper's
@@ -13,14 +14,18 @@ _SERIES = ('#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300')
 _INK = '#262626'
 
 
-def plot_accuracy_by_electrode_count(result, out_stem, title=None, base_fontsize=9.0):
+def plot_accuracy_by_electrode_count(result, out_stem, title=None, base_fontsize=9.0,
+                                     ylim=ELECTRODE_CURVE_YLIM, yticks=ELECTRODE_CURVE_YTICKS):
     """Mean accuracy against the number of electrodes decoded from, on the log
     grid (1, 2, 4, ... electrodes and each group's full size) and a log x axis.
-    Bands are the 2.5-97.5 percentiles over bootstraps x random subsets and the
-    grey line is chance (0.5); both go in the caption. Each line ends at its
+    Bands are ± 1 SD over bootstraps x random subsets (the summary's ``sd``; the
+    paper's decoding bands are all ± 1 SD over resamples) and the grey line is
+    chance (0.5); both go in the caption. Each line ends at its
     group's full size. ``result`` is what ``accuracy_by_electrode_count``
     returns; its linear-grid counts are not drawn. ``title`` is accepted for
-    callers and not drawn. Writes ``<out_stem>.png``/``.pdf``.
+    callers and not drawn. ``ylim`` and ``yticks`` default to the paper's
+    shared axis (plotting_parameters), so every contrast's curve has the same
+    scale; ``ylim=None`` autoscales. Writes ``<out_stem>.png``/``.pdf``.
     """
     summary = result['summary']
     log_grid = summary[summary['log_grid'].astype(bool)]
@@ -30,7 +35,8 @@ def plot_accuracy_by_electrode_count(result, out_stem, title=None, base_fontsize
         fig, ax = plt.subplots(figsize=(3.4, 2.6))
         for g in groups:
             s = log_grid[log_grid['group'] == g].sort_values('n_electrodes')
-            ax.fill_between(s['n_electrodes'], s['lo'], s['hi'], color=colors[g],
+            ax.fill_between(s['n_electrodes'], s['mean'] - s['sd'], s['mean'] + s['sd'],
+                            color=colors[g],
                             alpha=0.18, linewidth=0)
             ax.plot(s['n_electrodes'], s['mean'], color=colors[g], lw=1.5, marker='o',
                     markersize=3, label=f"{g} (n = {s['n_electrodes'].max()})")
@@ -45,6 +51,9 @@ def plot_accuracy_by_electrode_count(result, out_stem, title=None, base_fontsize
         ax.set_xticks(ticks, labels=[str(t) for t in ticks])
         ax.minorticks_off()
         ax.axhline(0.5, color='#cfcfcf', lw=0.6, zorder=0)
+        if ylim is not None:
+            ax.set_ylim(ylim)
+            ax.set_yticks(yticks)
         ax.set(xlabel='# of electrodes decoded from', ylabel='accuracy')
         ax.legend(loc='upper left')
         paths = [f'{out_stem}.{ext}' for ext in ('png', 'pdf')]

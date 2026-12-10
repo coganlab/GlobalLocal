@@ -452,8 +452,8 @@ files `group_bars.png/.pdf` and `electrode_curve.png/.pdf`, with the tables
 
 `<roi>` is `lpfc` or `dlpfc`. Colours: sig Wong yellow, all dark olive, nonsig
 grey (`ELECTRODE_SET_COLORS` in `src/analysis/config/plotting_parameters.py`,
-shared with Fig 2). For the caption: curve bands = 2.5-97.5 % over bootstraps
-x random subsets, grey line = chance 0.5; bar whiskers = 2.5-97.5 % over
+shared with Fig 2). For the caption: curve bands = ± 1 SD over bootstraps
+x random subsets, grey line = chance 0.5; bar whiskers = ± 1 SD over
 bootstraps and repeats, dots = bootstrap means, dashes = shuffled-label chance,
 p = membership permutation, Holm.
 

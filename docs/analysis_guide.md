@@ -402,6 +402,34 @@ the **`epochs_root_file`** argument that the power and decoding paths pass to
 `create_subjects_mne_objects_dict` to load these files back, and the
 `EPOCHS_ROOT_FILE` env var every Part III launcher takes.
 
+**Task-responsive electrodes.** The epoching also writes
+`sig_chans_<sub>_<name>.json`: the channels whose high-gamma power over −1 to
+1.5 s beats their baseline (`epoch_helpers.task_responsive_mask`: one-sided
+cluster permutation test, Welch t, p < 0.05, 1000 permutations), on every
+trial. **Correct trials only** (2026-12-07): the same test with signal and
+baseline both restricted to correct trials, run on the saved epochs by
+`dcc_scripts/preproc/task_responsive_correct_dcc.py` (launcher
+`submit_task_responsive_correct.sh`). It adds no epochs. Its files sit in
+`dcc_scripts/preproc/results/sig_chans/<sub>/` under `<name>_sigtest_correct`.
+`SIG_TRIALS=correct` makes every launcher use that root: the loaders read the
+untagged epochs and the tagged sig_chans
+(`config/epochs.py: epochs_file_root, sig_chans_dir`), and the results go to
+folders named with the tag. Rerun what depends on it with
+`SIG_TRIALS=correct SIG_RUNS_ONLY=1 SUBJECT_SET=good bash dcc_scripts/submit_subject_set_rerun.sh`
+(and `..._supplement.sh`). The all-lPFC runs (segregation and anatomy on all
+electrodes, coding axes) do not read the selection, so they are skipped.
+
+| good set, 2026-12-07 | analyzed | every trial | correct trials | both | lost | gained | every-trial rerun flips |
+|---|---|---|---|---|---|---|---|
+| all electrodes | 3988 | 1510 | 1466 | 1379 | 131 | 87 | 68 |
+| lPFC (lpfc_no_insula) | 332 | 137 | 129 | 123 | 14 | 6 | 6 |
+
+The last column reruns the every-trial test with another permutation seed. In
+lPFC, 6 of the 20 changes are what a reseed alone produces. The per-electrode
+table is `comparison_<name>_sigtest_correct_good.csv` in that folder. D0117 and
+D0144 have no epochs with the fixed baseline, so they were not tested; neither
+is in the good set.
+
 **`preproc/save_bipolar_derivatives.py`** builds bipolar-referenced derivatives
 (adjacent-contact A−B). These are the input to the **PAC** path (§8).
 

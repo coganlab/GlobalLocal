@@ -1,0 +1,290 @@
+======================================================================
+N4 — CONTINUOUS SCORES -> ANATOMY (plan §5–§7)
+======================================================================
+electrodes: 332 | mapped to an ROI: 332 | with MNI coords: 332
+scores: LWPC (x) and LWPS (y) on DISJOINT trial halves, each an equal-cell-weight
+  difference-of-differences / pooled within-cell SD, scaled by ONE pooled factor per effect.
+  delta = lwpc_s - lwps_s  (>0 = LWPC-dominant electrode)
+----------------------------------------------------------------------
+§5.2 PRIMARY — delta ~ Destrieux label + responsiveness + (1|subject), within-electrode swap null:
+      F = 1.435   permutation p = 0.08729  -> n.s.
+      Destrieux labels tested (coverage-filtered): ['ctx_lh_G_front_inf-Opercular', 'ctx_lh_G_front_inf-Orbital', 'ctx_lh_G_front_inf-Triangul', 'ctx_lh_G_front_middle', 'ctx_lh_G_front_sup', 'ctx_lh_Lat_Fis-ant-Horizont', 'ctx_lh_S_front_inf', 'ctx_lh_S_front_middle', 'ctx_lh_S_front_sup', 'ctx_rh_G_front_inf-Opercular', 'ctx_rh_G_front_inf-Orbital', 'ctx_rh_G_front_inf-Triangul', 'ctx_rh_G_front_middle', 'ctx_rh_G_front_sup', 'ctx_rh_S_front_inf', 'ctx_rh_S_front_middle', 'ctx_rh_S_front_sup']
+      electrodes = 332, subjects = 20
+                        anat  n_electrodes  n_subjects  mean_delta  mean_delta_adj        p        q
+ctx_lh_G_front_inf-Opercular            18           6    0.149622        0.033348 0.910209 0.967097
+  ctx_lh_G_front_inf-Orbital             5           4   -0.320761       -0.191735 0.676032 0.881483
+ ctx_lh_G_front_inf-Triangul            25           8    0.313556        0.327819 0.123388 0.349598
+       ctx_lh_G_front_middle            52           8    0.190907        0.160128 0.241776 0.456688
+          ctx_lh_G_front_sup            47           9   -0.193847       -0.216492 0.095990 0.349598
+ ctx_lh_Lat_Fis-ant-Horizont             5           4    0.139882        0.274409 0.673533 0.881483
+          ctx_lh_S_front_inf            16           7   -0.264433       -0.088802 0.702530 0.881483
+       ctx_lh_S_front_middle            14           5   -0.426542       -0.075731 0.795920 0.902043
+          ctx_lh_S_front_sup            30           7   -0.493695       -0.441332 0.012999 0.220978
+ctx_rh_G_front_inf-Opercular            10           5   -0.016460       -0.233593 0.725927 0.881483
+  ctx_rh_G_front_inf-Orbital             4           3   -0.051058        0.642366 0.186781 0.453612
+ ctx_rh_G_front_inf-Triangul             7           5   -0.274130        0.163780 0.639236 0.881483
+       ctx_rh_G_front_middle            33           7    0.118667        0.405614 0.031597 0.268573
+          ctx_rh_G_front_sup            28           8   -0.378363       -0.233350 0.227977 0.456688
+          ctx_rh_S_front_inf             8           3    0.575184        0.734373 0.052395 0.296904
+       ctx_rh_S_front_middle            11           4   -0.233584        0.000348 0.999000 0.999000
+          ctx_rh_S_front_sup            19           7   -0.385404       -0.302625 0.117588 0.349598
+----------------------------------------------------------------------
+§9.2 leverage — the same test with each subject dropped (fewer permutations):
+      F = 1.435 on all subjects; 1.168 to 2.201 across the 20 leave-one-out fits
+      largest shift: dropping D0134 moves F by +0.766 (p there = 0.01499)
+      p range across folds: 0.01499 to 0.1738
+----------------------------------------------------------------------
+§5.2 SECONDARY — delta ~ MNI coordinates (slopes in delta units/mm):
+      [all] F = 3.576  p = 0.0274  (n=332)   mni_y=+0.00604 (p=0.3237)  mni_z=-0.00849 (p=0.0107)  mni_x=+0.00228 (p=0.461)
+      [lh] F = 3.777  p = 0.0111  (n=211)   mni_y=+0.00921 (p=0.1922)  mni_z=-0.00327 (p=0.5069)  mni_x=-0.01440 (p=0.07109)
+      [rh] F = 2.695  p = 0.1207  (n=121)   mni_y=+0.01882 (p=0.2357)  mni_z=+0.00149 (p=0.8838)  mni_x=+0.01900 (p=0.188)
+      a POSITIVE mni_y slope = LWPC dominance increases ANTERIORLY
+----------------------------------------------------------------------
+§7 DESCRIPTIVE — per-subject × hemisphere medoids (23 groups):
+      LWPC sits -1.0 mm anterior, +1.6 mm lateral, -3.3 mm superior to LWPS
+      p (anterior) = 0.6733   mean |displacement| = 12.6 mm
+      Descriptive only — the coordinate regression above makes the same claim without a centroid.
+----------------------------------------------------------------------
+§5.4 NOISE CEILING — what a null spatial correlation is allowed to mean:
+      [electrode-level, n=332] LWPC-vs-LWPS r = +0.158   ceiling: LWPC +0.197 / LWPS +0.048   noise-corrected +1.456
+      [parcel-level, n=17] LWPC-vs-LWPS r = +0.242   ceiling: LWPC +0.134 / LWPS -0.104   noise-corrected +nan
+      §5.1 min_elec sweep (it drops WHOLE SUBJECTS):
+ min_elec     corr        p  n_electrodes  n_subjects  reliability_x  reliability_y  corr_noise_corrected
+        1 0.086678 0.004998           332          20       0.228996       0.006338              2.275232
+        2 0.086713 0.004998           331          19       0.229091       0.006425              2.260183
+        3 0.086713 0.004998           331          19       0.229091       0.006425              2.260183
+----------------------------------------------------------------------
+pooled LWPC–LWPS correlation r = +0.281   within-subject r = +0.186
+      (if these agree, say so in Methods and pool — plan §5.1)
+----------------------------------------------------------------------
+MAIN EFFECTS — dm = cong_s - switch_s (>0 = congruency-dominant), same cells and halves as LWPC/LWPS
+§5.2 PRIMARY — dm ~ Destrieux label + responsiveness + (1|subject), within-electrode swap null:
+      F = 0.973   permutation p = 0.4257  -> n.s.
+      Destrieux labels tested (coverage-filtered): ['ctx_lh_G_front_inf-Opercular', 'ctx_lh_G_front_inf-Orbital', 'ctx_lh_G_front_inf-Triangul', 'ctx_lh_G_front_middle', 'ctx_lh_G_front_sup', 'ctx_lh_Lat_Fis-ant-Horizont', 'ctx_lh_S_front_inf', 'ctx_lh_S_front_middle', 'ctx_lh_S_front_sup', 'ctx_rh_G_front_inf-Opercular', 'ctx_rh_G_front_inf-Orbital', 'ctx_rh_G_front_inf-Triangul', 'ctx_rh_G_front_middle', 'ctx_rh_G_front_sup', 'ctx_rh_S_front_inf', 'ctx_rh_S_front_middle', 'ctx_rh_S_front_sup']
+      electrodes = 332, subjects = 20
+                        anat  n_electrodes  n_subjects   mean_dm  mean_dm_adj        p        q
+ctx_lh_G_front_inf-Opercular            18           6  0.235910     0.003006 0.991001 0.991001
+  ctx_lh_G_front_inf-Orbital             5           4  0.510596     0.453418 0.530947 0.991001
+ ctx_lh_G_front_inf-Triangul            25           8 -0.123519     0.070703 0.649935 0.991001
+       ctx_lh_G_front_middle            52           8 -0.093535     0.022940 0.872813 0.991001
+          ctx_lh_G_front_sup            47           9  0.023265    -0.119724 0.226677 0.831642
+ ctx_lh_Lat_Fis-ant-Horizont             5           4 -0.070790     0.214416 0.297570 0.831642
+          ctx_lh_S_front_inf            16           7 -0.153768     0.015332 0.956904 0.991001
+       ctx_lh_S_front_middle            14           5 -0.250285    -0.222075 0.332267 0.831642
+          ctx_lh_S_front_sup            30           7 -0.337136    -0.171484 0.380462 0.831642
+ctx_rh_G_front_inf-Opercular            10           5 -0.261080    -0.803559 0.040696 0.691831
+  ctx_rh_G_front_inf-Orbital             4           3  0.795245     0.675578 0.391361 0.831642
+ ctx_rh_G_front_inf-Triangul             7           5  0.589120     0.517554 0.201580 0.831642
+       ctx_rh_G_front_middle            33           7  0.297864     0.188682 0.139686 0.831642
+          ctx_rh_G_front_sup            28           8  0.022836    -0.015588 0.916308 0.991001
+          ctx_rh_S_front_inf             8           3  0.064668     0.080858 0.884212 0.991001
+       ctx_rh_S_front_middle            11           4  0.586388     0.259738 0.595940 0.991001
+          ctx_rh_S_front_sup            19           7  0.225360    -0.015898 0.957604 0.991001
+----------------------------------------------------------------------
+§9.2 leverage — the dm test with each subject dropped (fewer permutations):
+      F = 0.973 on all subjects; 0.693 to 1.349 across the 20 leave-one-out fits
+      largest shift: dropping D0057 moves F by +0.376 (p there = 0.1658)
+      p range across folds: 0.1469 to 0.6613
+----------------------------------------------------------------------
+§5.2 SECONDARY — dm ~ MNI coordinates (slopes in dm units/mm):
+      [all] F = 0.073  p = 0.9738  (n=332)   mni_y=-0.00037 (p=0.9346)  mni_z=+0.00099 (p=0.7318)  mni_x=+0.00067 (p=0.8236)
+      [lh] F = 1.394  p = 0.1695  (n=211)   mni_y=-0.00172 (p=0.7553)  mni_z=+0.00399 (p=0.3588)  mni_x=-0.01107 (p=0.108)
+      [rh] F = 0.742  p = 0.4177  (n=121)   mni_y=+0.01361 (p=0.1063)  mni_z=+0.00287 (p=0.7045)  mni_x=+0.00188 (p=0.8653)
+      a POSITIVE mni_y slope = congruency dominance increases ANTERIORLY
+----------------------------------------------------------------------
+MAIN EFFECTS — dm against delta
+  split-half reliability: congruency +0.403 / switch +0.281 (LWPC/LWPS in the ceiling above). Compare the two levels only next to these.
+  TEST 1 — does dm track delta? (separate halves, split_resolved_corr)
+                   comparison     corr        p  reliability_x  reliability_y  n_electrodes  n_subjects
+                  dm vs delta 0.082584 0.009199       0.205504       0.030654           331          19
+dm vs delta, + MNI covariates 0.086811 0.006799       0.216854       0.020213           331          19
+           congruency vs LWPC 0.210119 0.000100       0.445060       0.229091           331          19
+               switch vs LWPS 0.146541 0.000100       0.318711       0.006425           331          19
+ congruency vs LWPS (crossed) 0.084794 0.009899       0.445060       0.006425           331          19
+     switch vs LWPC (crossed) 0.161638 0.000200       0.318711       0.229091           331          19
+  FIGURE 5 — fig5.png, fig5.pdf, fig5a_points.csv, fig5b_bars.csv
+  a  congruency vs switch r = +0.229  p = 0.0001  test 331 / 19, points 331 / 19  [/hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20_base_Stimulus_-0.5to0s_len0.5s_sigtest_power/segregation_results/window_0.0to1.5s_all_lpfc_no_insula_proportion_cohens_d_fdr_bh_main_effects_shared_split_subjects-good/correlation_main_effects.json]
+  a  LWPC vs LWPS         r = +0.087  p = 0.004  test 331 / 19, points 331 / 19  [/hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20_base_Stimulus_-0.5to0s_len0.5s_sigtest_power/segregation_results/window_0.0to1.5s_all_lpfc_no_insula_proportion_cohens_d_fdr_bh_main_effects_shared_split_subjects-good/correlation.json]
+  a  centroid distance 2.44 mm, p = 0.73 (types shuffled within participant)
+  b  congruency vs LWPC             r = +0.210  p = 0.0001
+  b  switch vs LWPC (crossed)       r = +0.162  p = 0.0002
+  b  switch vs LWPS                 r = +0.147  p = 0.0001
+  b  congruency vs LWPS (crossed)   r = +0.085  p = 0.0099
+  b  dm vs delta                    r = +0.083  p = 0.0092   (matched − crossed)
+  b  dm vs delta, + MNI covariates  r = +0.087  p = 0.0068   (matched − crossed)
+  TEST 2 — does delta's mni_z tilt survive dm? (swap null)
+                              fit  slope_per_mm        p
+                               dm      0.000985 0.731827
+                            delta     -0.008492 0.010699
+                       delta + dm     -0.008689 0.009399
+              delta, split halves     -0.008492      NaN
+delta + dm from the opposite half     -0.008574      NaN
+  shrinkage (1 - with/without): same trials -0.02, opposite half -0.01 (near 1 = inherited; only read it if delta's own p < .05)
+----------------------------------------------------------------------
+§19 — ELECTRODES AND PARTICIPANTS AS THE UNIT, LOCAL SIMILARITY, COMBINED FIGURE 5, OVERLAP CONTROLS
+  each part: electrodes as the unit first (the pre-specified tests' level), participants as the unit second (supplement)
+  mni_z SLOPE, ELECTRODES AS THE UNIT (the coordinate test; 332 electrodes, 20 participants)
+    slope -0.00849/mm  95 % CI [-0.01409, -0.00312] (electrode bootstrap within participant)  swap-null p = 0.0107
+  mni_z SLOPE, PARTICIPANTS AS THE UNIT (20 participants, 332 electrodes)
+    pooled slope -0.00849/mm = the coordinate test's; it is the weight-averaged participant slope
+    weighted:   -0.00849/mm  95 % CI [-0.01685, -0.00117]  sign-flip p = 0.06239  (19 participants)
+    three participants carry 42% of the weight
+    unweighted: -0.00896/mm ± 0.00668  t-test p = 0.1988  12/17 negative (sign test p = 0.143)  [>= 3 electrodes, >= 5 mm spread]
+    mixed, random intercept: -0.00849/mm ± 0.00318  Wald p = 0.007639
+    mixed, random slope: -0.00699/mm ± 0.00507  Wald p = 0.1677  random-slope SD 0.01177/mm
+    leave one participant out: slope -0.00979 to -0.00521/mm, p 0.000999 to 0.141
+  LWPC–LWPS SEPARATE-HALF r, ELECTRODES AS THE UNIT (pre-specified test; 331 electrodes, 19 participants)
+    r = +0.087  95 % CI [+0.029, +0.151]  permutation p = 0.0037  (electrode bootstrap within participant, 100 of 200 splits)
+    within-participant reliability: LWPC +0.229 [+0.143, +0.303], LWPS +0.006 [-0.077, +0.090]; LWPC − LWPS +0.223 [+0.108, +0.333]
+    noise-corrected r: not estimable: both reliabilities positive in 58% of the electrode-bootstrap draws (needs 90%)
+  LWPC–LWPS SEPARATE-HALF r, PARTICIPANTS AS THE UNIT (17 participants with >= 4 electrodes, 325 electrodes)
+    weighted (n - 3): r = +0.086  95 % CI [+0.014, +0.152]  sign-flip p = 0.06549
+    unweighted: r = +0.036  t-test p = 0.5372  9/17 positive
+  LOCAL SIMILARITY, ELECTRODES AS THE UNIT (331 electrodes, 19 participants, 200 shared splits; linear gradient removed; 0 contact-sharing pairs dropped)
+    excess cross-half similarity over each participant's position-shuffle baseline [95 % CI ± 1.96 SE, one-sided p; SE from the scores' covariance across electrodes, trial noise shared by neighbours included]
+    LWPC − LWPS  reliability -0.016 [-0.206, +0.174]
+        < 10: +0.020 [-0.119, +0.159] p 0.39  10–20: -0.117 [-0.269, +0.035] p 0.93  20–40: +0.041 [-0.026, +0.109] p 0.11  > 40: -0.000 [-0.059, +0.059] p 0.5
+    LWPC         reliability +0.163 [+0.023, +0.304]
+        < 10: +0.143 [+0.026, +0.260] p 0.0081  10–20: +0.108 [-0.007, +0.223] p 0.033  20–40: +0.027 [-0.034, +0.088] p 0.19  > 40: -0.069 [-0.112, -0.026] p 1
+    LWPS         reliability -0.002 [-0.173, +0.170]
+        < 10: +0.004 [-0.138, +0.147] p 0.48  10–20: -0.007 [-0.132, +0.117] p 0.54  20–40: -0.007 [-0.068, +0.053] p 0.59  > 40: +0.006 [-0.045, +0.057] p 0.4
+    congruency   reliability +0.245 [+0.115, +0.376]
+        < 10: +0.195 [+0.083, +0.307] p 0.00031  10–20: +0.056 [-0.074, +0.185] p 0.2  20–40: -0.029 [-0.094, +0.037] p 0.8  > 40: -0.024 [-0.068, +0.020] p 0.86
+    switch       reliability +0.208 [+0.083, +0.332]
+        < 10: +0.174 [+0.069, +0.279] p 0.00061  10–20: +0.057 [-0.054, +0.169] p 0.16  20–40: +0.028 [-0.033, +0.088] p 0.18  > 40: -0.060 [-0.098, -0.023] p 1
+    LWPC − LWPS  nearest − farthest +0.020  p = 0.412
+    LWPC         nearest − farthest +0.212  p = 0.00103
+    LWPS         nearest − farthest -0.002  p = 0.508
+    congruency   nearest − farthest +0.219  p = 0.00052
+    switch       nearest − farthest +0.234  p = 5.09e-05
+    nearest bin, share of reliability, LWPC − LWPS vs LWPC: not defined (a reliability is not clearly positive (electrode level))
+    nearest bin, share of reliability, LWPC − LWPS vs LWPS: not defined (a reliability is not clearly positive (electrode level))
+    nearest bin, share of reliability, LWPC − LWPS vs congruency: not defined (a reliability is not clearly positive (electrode level))
+    nearest bin, share of reliability, LWPC − LWPS vs switch: not defined (a reliability is not clearly positive (electrode level))
+    NOTE: LWPC − LWPS: reliability -0.016 ± 0.097 (electrode-level SE), so its excess is not expressed as a share of it at the electrode level
+    NOTE: LWPS: reliability -0.002 ± 0.087 (electrode-level SE), so its excess is not expressed as a share of it at the electrode level
+    read: intermixed = no excess for LWPC − LWPS at short range while the single scores show one; if the single scores show none either, the test has no power
+  LOCAL SIMILARITY, PARTICIPANTS AS THE UNIT (331 electrodes, 19 participants, 200 shared splits; linear gradient removed; 0 contact-sharing pairs dropped)
+    excess cross-half similarity over each participant's position-shuffle baseline [95 % participant bootstrap, participant sign-flip p]
+    LWPC − LWPS  reliability -0.016 [-0.087, +0.055]
+        < 10: +0.020 [-0.046, +0.109] p 0.45  10–20: -0.117 [-0.223, +0.034] p 0.78  20–40: +0.041 [-0.049, +0.093] p 0.29  > 40: -0.000 [-0.034, +0.034] p 0.51
+    LWPC         reliability +0.163 [+0.073, +0.239]
+        < 10: +0.143 [+0.045, +0.236] p 0.0098  10–20: +0.108 [-0.015, +0.196] p 0.11  20–40: +0.027 [-0.016, +0.069] p 0.19  > 40: -0.069 [-0.126, -0.006] p 0.98
+    LWPS         reliability -0.002 [-0.063, +0.063]
+        < 10: +0.004 [-0.063, +0.076] p 0.46  10–20: -0.007 [-0.079, +0.041] p 0.64  20–40: -0.007 [-0.025, +0.006] p 0.81  > 40: +0.006 [-0.018, +0.029] p 0.32
+    congruency   reliability +0.245 [+0.065, +0.413]
+        < 10: +0.195 [-0.003, +0.375] p 0.044  10–20: +0.056 [+0.011, +0.114] p 0.01  20–40: -0.029 [-0.099, +0.019] p 0.88  > 40: -0.024 [-0.078, +0.010] p 0.86
+    switch       reliability +0.208 [+0.098, +0.294]
+        < 10: +0.174 [+0.070, +0.281] p 0.0014  10–20: +0.057 [-0.044, +0.116] p 0.16  20–40: +0.028 [-0.038, +0.059] p 0.2  > 40: -0.060 [-0.108, +0.012] p 0.89
+    LWPC − LWPS  nearest − farthest +0.020  p = 0.457
+    LWPC         nearest − farthest +0.212  p = 0.0102
+    LWPS         nearest − farthest -0.002  p = 0.533
+    congruency   nearest − farthest +0.219  p = 0.0504
+    switch       nearest − farthest +0.234  p = 0.0028
+    nearest bin, share of reliability, LWPC − LWPS vs LWPC: not defined (a reliability is not clearly positive)
+    nearest bin, share of reliability, LWPC − LWPS vs LWPS: not defined (a reliability is not clearly positive)
+    nearest bin, share of reliability, LWPC − LWPS vs congruency: not defined (a reliability is not clearly positive)
+    nearest bin, share of reliability, LWPC − LWPS vs switch: not defined (a reliability is not clearly positive)
+    NOTE: LWPC − LWPS: reliability -0.016 (positive in 34% of bootstrap draws), so its excess is not expressed as a share of it at the participant level
+    NOTE: LWPS: reliability -0.002 (positive in 48% of bootstrap draws), so its excess is not expressed as a share of it at the participant level
+    read: intermixed = no excess for LWPC − LWPS at short range while the single scores show one; if the single scores show none either, the test has no power
+  LWPC–LWPS SEPARATE-HALF r, ELECTRODES AS THE UNIT (the rescored table, shared by participant; 331 electrodes, 19 participants)
+    r = +0.087  95 % CI [+0.029, +0.151]  permutation p = 0.0037  (electrode bootstrap within participant, 100 of 200 splits)
+    within-participant reliability: LWPC +0.229 [+0.143, +0.303], LWPS +0.006 [-0.077, +0.090]; LWPC − LWPS +0.223 [+0.108, +0.333]
+    noise-corrected r: not estimable: both reliabilities positive in 58% of the electrode-bootstrap draws (needs 90%)
+  congruency–switch SEPARATE-HALF r, ELECTRODES AS THE UNIT (the rescored table, shared by participant; 331 electrodes, 19 participants)
+    r = +0.229  95 % CI [+0.150, +0.297]  permutation p = 9.999e-05  (electrode bootstrap within participant, 100 of 200 splits)
+    within-participant reliability: congruency +0.445 [+0.371, +0.514], switch +0.319 [+0.224, +0.384]; congruency − switch +0.126 [+0.042, +0.232]
+    noise-corrected r = +0.607  95 % CI [+0.439, +0.797]
+  LWPC–LWPS SEPARATE-HALF r WITH EACH CANDIDATE CONFOUND REMOVED
+    pre-specified                                r = +0.087  p = 0.0037  (331 electrodes, 19 participants)
+    + responsiveness, nonlinear                  r = +0.079  p = 0.01  (331 electrodes, 19 participants)
+    + MNI coordinates                            r = +0.088  p = 0.0043  (331 electrodes, 19 participants)
+    + base effects, same half                    r = +0.028  p = 0.335  (331 electrodes, 19 participants)
+    pre-specified, electrodes with RT coupling   r = +0.087  p = 0.0037  (331 electrodes, 19 participants)   [the reference for the next row]
+    + RT coupling                                r = +0.077  p = 0.0118  (331 electrodes, 19 participants)
+    all of the above                             r = +0.034  p = 0.246  (331 electrodes, 19 participants)
+    responsiveness tertile: low                  r = +0.092  p = 0.054  (107 electrodes, 9 participants)   [descriptive]
+    responsiveness tertile: middle               r = +0.069  p = 0.251  (95 electrodes, 9 participants)   [descriptive]
+    responsiveness tertile: high                 r = +0.178  p = 0.0062  (103 electrodes, 13 participants)   [descriptive]
+    leave one participant out: r +0.064 to +0.102, p 0.002 to 0.043
+  congruency–switch SEPARATE-HALF r WITH EACH CANDIDATE CONFOUND REMOVED
+    pre-specified                                r = +0.229  p = 0.0001  (331 electrodes, 19 participants)
+    + responsiveness, nonlinear                  r = +0.238  p = 0.0001  (331 electrodes, 19 participants)
+    + MNI coordinates                            r = +0.219  p = 0.0001  (331 electrodes, 19 participants)
+    pre-specified, electrodes with RT coupling   r = +0.229  p = 0.0001  (331 electrodes, 19 participants)   [the reference for the next row]
+    + RT coupling                                r = +0.137  p = 0.0004  (331 electrodes, 19 participants)
+    all of the above                             r = +0.128  p = 0.0007  (331 electrodes, 19 participants)
+    responsiveness tertile: low                  r = +0.083  p = 0.147  (107 electrodes, 9 participants)   [descriptive]
+    responsiveness tertile: middle               r = +0.132  p = 0.0315  (95 electrodes, 9 participants)   [descriptive]
+    responsiveness tertile: high                 r = +0.432  p = 0.0001  (103 electrodes, 13 participants)   [descriptive]
+    leave one participant out: r +0.188 to +0.259, p 0.000999 to 0.000999
+  FIGURE 5 (height) LWPC vs LWPS, ELECTRODES AS THE UNIT — fig5_height.png, fig5_height.pdf, fig5_height_scatter.png, fig5_height_scatter.pdf, fig5_height_scatter.tif, fig5_height_points.csv, fig5_height_centroids.csv, fig5_height_balance.csv, fig5_height_partials.csv, fig5_height_brain_centroids.csv
+  bands: tertiles of mni_z at 18.8 and 39.7 mm; 331 of 331 points have coordinates
+  brain: fig5_height_brain.png
+  brain ventral  lh centroid MNI (-42.7, +35.5, +3.4) mm  (75 electrodes, 12 participants)
+  brain ventral  rh centroid MNI (+45.4, +30.2, +6.5) mm  (35 electrodes, 10 participants)
+  brain middle   lh centroid MNI (-31.4, +37.2, +29.4) mm  (74 electrodes, 10 participants)
+  brain middle   rh centroid MNI (+35.5, +33.2, +30.9) mm  (36 electrodes, 8 participants)
+  brain dorsal   lh centroid MNI (-22.3, +24.5, +54.2) mm  (61 electrodes, 12 participants)
+  brain dorsal   rh centroid MNI (+25.4, +27.2, +51.8) mm  (50 electrodes, 9 participants)
+  b  LWPC vs LWPS r = +0.087  p = 0.004  [/hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20_base_Stimulus_-0.5to0s_len0.5s_sigtest_power/segregation_results/window_0.0to1.5s_all_lpfc_no_insula_proportion_cohens_d_fdr_bh_main_effects_shared_split_subjects-good/correlation.json]
+  b  ventral  centroid LWPC +0.025, LWPS +0.012; balance +0.012 [-0.198, +0.211] (electrode bootstrap; 110 electrodes, 17 participants)
+  b  middle   centroid LWPC +0.057, LWPS +0.025; balance +0.031 [-0.186, +0.246] (electrode bootstrap; 110 electrodes, 15 participants)
+  b  dorsal   centroid LWPC -0.197, LWPS +0.106; balance -0.303 [-0.480, -0.142] (electrode bootstrap; 111 electrodes, 17 participants)
+  table ventral  adjusted LWPC − LWPS +0.012 ± 0.105 SEM (111 electrodes)
+  table middle   adjusted LWPC − LWPS +0.031 ± 0.112 SEM (110 electrodes)
+  table dorsal   adjusted LWPC − LWPS -0.303 ± 0.089 SEM (111 electrodes)
+  c  mni_z slope -0.00849/mm (p = 0.011); the plotted balance gives -0.00849/mm
+  c  line through the 332 electrodes: -0.00849/mm
+  FIGURE 5 (height) LWPC vs LWPS, PARTICIPANTS AS THE UNIT — fig5_height_participants.png, fig5_height_participants.pdf, fig5_height_points.csv, fig5_height_participants_centroids.csv, fig5_height_participants_balance.csv, fig5_height_balance_by_participant.csv, fig5_height_partials.csv, fig5_height_brain_centroids.csv
+  bands: tertiles of mni_z at 18.8 and 39.7 mm; 331 of 331 points have coordinates
+  b  LWPC vs LWPS r = +0.087  p = 0.004  [/hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20_base_Stimulus_-0.5to0s_len0.5s_sigtest_power/segregation_results/window_0.0to1.5s_all_lpfc_no_insula_proportion_cohens_d_fdr_bh_main_effects_shared_split_subjects-good/correlation.json]
+  b  ventral  centroid LWPC +0.025, LWPS +0.012; balance +0.012 [-0.239, +0.181] (participant bootstrap; 110 electrodes, 17 participants)
+  b  middle   centroid LWPC +0.057, LWPS +0.025; balance +0.031 [-0.175, +0.160] (participant bootstrap; 110 electrodes, 15 participants)
+  b  dorsal   centroid LWPC -0.197, LWPS +0.106; balance -0.303 [-0.459, -0.146] (participant bootstrap; 111 electrodes, 17 participants)
+  table ventral  adjusted LWPC − LWPS -0.083 ± 0.120 SEM (18 participants)
+  table middle   adjusted LWPC − LWPS -0.272 ± 0.191 SEM (15 participants)
+  table dorsal   adjusted LWPC − LWPS -0.239 ± 0.186 SEM (17 participants)
+  c  mni_z slope -0.00849/mm (p = 0.011); the plotted balance gives -0.00849/mm
+  c  line through the 332 electrodes: -0.00849/mm
+  FIGURE 5 (height) congruency vs task seq., ELECTRODES AS THE UNIT — fig5_height_main_effects.png, fig5_height_main_effects.pdf, fig5_height_main_effects_scatter.png, fig5_height_main_effects_scatter.pdf, fig5_height_main_effects_scatter.tif, fig5_height_main_effects_points.csv, fig5_height_main_effects_centroids.csv, fig5_height_main_effects_balance.csv, fig5_height_main_effects_partials.csv, fig5_height_main_effects_brain_centroids.csv
+  bands: tertiles of mni_z at 18.8 and 39.7 mm; 331 of 331 points have coordinates
+  brain ventral  lh centroid MNI (-42.7, +35.5, +3.4) mm  (75 electrodes, 12 participants)
+  brain ventral  rh centroid MNI (+45.4, +30.2, +6.5) mm  (35 electrodes, 10 participants)
+  brain middle   lh centroid MNI (-31.4, +37.2, +29.4) mm  (74 electrodes, 10 participants)
+  brain middle   rh centroid MNI (+35.5, +33.2, +30.9) mm  (36 electrodes, 8 participants)
+  brain dorsal   lh centroid MNI (-22.3, +24.5, +54.2) mm  (61 electrodes, 12 participants)
+  brain dorsal   rh centroid MNI (+25.4, +27.2, +51.8) mm  (50 electrodes, 9 participants)
+  b  congruency vs task seq. r = +0.229  p = 0.0001  [/hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20_base_Stimulus_-0.5to0s_len0.5s_sigtest_power/segregation_results/window_0.0to1.5s_all_lpfc_no_insula_proportion_cohens_d_fdr_bh_main_effects_shared_split_subjects-good/correlation_main_effects.json]
+  b  ventral  centroid congruency +0.237, task seq. +0.216; balance +0.020 [-0.146, +0.182] (electrode bootstrap; 110 electrodes, 17 participants)
+  b  middle   centroid congruency +0.325, task seq. +0.342; balance -0.018 [-0.190, +0.165] (electrode bootstrap; 110 electrodes, 15 participants)
+  b  dorsal   centroid congruency +0.311, task seq. +0.220; balance +0.091 [-0.088, +0.280] (electrode bootstrap; 111 electrodes, 17 participants)
+  table ventral  adjusted congruency − task seq. +0.019 ± 0.086 SEM (111 electrodes)
+  table middle   adjusted congruency − task seq. -0.020 ± 0.096 SEM (110 electrodes)
+  table dorsal   adjusted congruency − task seq. +0.090 ± 0.096 SEM (111 electrodes)
+  c  mni_z slope +0.00099/mm (p = 0.73); the plotted balance gives +0.00099/mm
+  c  line through the 332 electrodes: +0.00099/mm
+  FIGURE 5 (height) congruency vs task seq., PARTICIPANTS AS THE UNIT — fig5_height_main_effects_participants.png, fig5_height_main_effects_participants.pdf, fig5_height_main_effects_points.csv, fig5_height_main_effects_participants_centroids.csv, fig5_height_main_effects_participants_balance.csv, fig5_height_main_effects_balance_by_participant.csv, fig5_height_main_effects_partials.csv, fig5_height_main_effects_brain_centroids.csv
+  bands: tertiles of mni_z at 18.8 and 39.7 mm; 331 of 331 points have coordinates
+  b  congruency vs task seq. r = +0.229  p = 0.0001  [/hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20_base_Stimulus_-0.5to0s_len0.5s_sigtest_power/segregation_results/window_0.0to1.5s_all_lpfc_no_insula_proportion_cohens_d_fdr_bh_main_effects_shared_split_subjects-good/correlation_main_effects.json]
+  b  ventral  centroid congruency +0.237, task seq. +0.216; balance +0.020 [-0.135, +0.162] (participant bootstrap; 110 electrodes, 17 participants)
+  b  middle   centroid congruency +0.325, task seq. +0.342; balance -0.018 [-0.197, +0.138] (participant bootstrap; 110 electrodes, 15 participants)
+  b  dorsal   centroid congruency +0.311, task seq. +0.220; balance +0.091 [-0.149, +0.297] (participant bootstrap; 111 electrodes, 17 participants)
+  table ventral  adjusted congruency − task seq. +0.051 ± 0.083 SEM (18 participants)
+  table middle   adjusted congruency − task seq. -0.068 ± 0.121 SEM (15 participants)
+  table dorsal   adjusted congruency − task seq. +0.120 ± 0.187 SEM (17 participants)
+  c  mni_z slope +0.00099/mm (p = 0.73); the plotted balance gives +0.00099/mm
+  c  line through the 332 electrodes: +0.00099/mm
+  §19 shared splits (shared by participant): /hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20_base_Stimulus_-0.5to0s_len0.5s_sigtest_power/segregation_results/window_0.0to1.5s_all_lpfc_no_insula_proportion_cohens_d_fdr_bh_scatter_only_splits0_subjects-good/long_df.csv, rescored with 200 splits -> per_split_shared.csv
+  §19 RT coupling: /hpc/home/jz421/coganlab/jz421/GlobalLocal/dcc_scripts/stats/results/Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20_base_Stimulus_-0.5to0s_len0.5s_sigtest_power/segregation_results/window_0.0to1.5s_all_lpfc_no_insula_proportion_cohens_d_fdr_bh_rt_adjusted_scatter_only_splits200_subjects-good/rt_adjustment_slopes.csv
+======================================================================
+Reading: the test is an effect-type × anatomy INTERACTION, because the response
+is the within-electrode difference between the two effects. It therefore cannot
+commit the difference-of-significance fallacy. Every number above is conditioned
+on coverage, and none of them is interpretable without the §5.4 ceiling.
+----------------------------------------------------------------------
+FOLLOW-UPS — the N4 §15, §16 and §19 scripts on this run's outputs (counts capped at N_PERM = 10000)
+  §15: section15/summary_section15.txt
+  §16: section16/summary_section16.txt
+  §19 RT-adjusted: section19_rt_adjusted/summary_section19.txt

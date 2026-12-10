@@ -24,6 +24,7 @@ import pandas as pd
 
 from src.analysis.decoding.plots.electrode_curve import plot_accuracy_by_electrode_count
 from src.analysis.decoding.plots.group_bars import plot_group_accuracy_bars
+from src.analysis.decoding.window_mean_decoding import summary_with_sd
 
 
 def redraw_folder(folder):
@@ -34,11 +35,14 @@ def redraw_folder(folder):
         n_match = json.load(f)['n_match']
     tests = read('tests.csv') if os.path.getsize(os.path.join(folder, 'tests.csv')) > 2 \
         else pd.DataFrame()
+    acc = read('accuracies.csv')
     paths = plot_group_accuracy_bars(
-        {'summary': read('summary.csv'), 'tests': tests, 'accuracies': read('accuracies.csv'),
-         'n_match': n_match}, os.path.join(folder, 'group_bars'))
+        {'summary': summary_with_sd(read('summary.csv'), acc, ['group']), 'tests': tests,
+         'accuracies': acc, 'n_match': n_match}, os.path.join(folder, 'group_bars'))
     if os.path.exists(os.path.join(folder, 'curve_summary.csv')):
-        paths += plot_accuracy_by_electrode_count({'summary': read('curve_summary.csv')},
+        curve = summary_with_sd(read('curve_summary.csv'), read('curve_accuracies.csv'),
+                                ['group', 'n_electrodes'])
+        paths += plot_accuracy_by_electrode_count({'summary': curve},
                                                   os.path.join(folder, 'electrode_curve'))
     return paths
 

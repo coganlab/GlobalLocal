@@ -12,10 +12,13 @@ plots. Docs: ``docs/decoding.md`` §3.6.
 import json
 import os
 
+import numpy as np
+
 from src.analysis.decoding.plots.electrode_curve import plot_accuracy_by_electrode_count
 from src.analysis.decoding.plots.group_bars import plot_group_accuracy_bars
 from src.analysis.decoding.window_mean_decoding import (
-    accuracy_by_electrode_count, compare_electrode_groups, window_mean_dataset)
+    accuracy_by_electrode_count, compare_electrode_groups, gain_from_added_electrodes,
+    window_mean_dataset)
 from src.analysis.utils.labeled_array_utils import (
     make_bootstrapped_roi_labeled_arrays_with_nan_trials_removed_for_each_channel)
 
@@ -108,6 +111,8 @@ def run_window_mean_group_comparison(args, rois, condition_names, condition_comp
     tmin, tmax = args.window_mean_tmin, args.window_mean_tmax
     n_boot = int(args.window_mean_bootstraps)
     curve_subsets = int(getattr(args, 'window_mean_curve_subsets', 0))
+    chance_perm = int(getattr(args, 'window_mean_chance_perm', 0))
+    added_perm = int(getattr(args, 'window_mean_added_perm', 0))
     match = getattr(args, 'window_mean_match_electrodes', True)
     if not match and args.window_mean_n_match is not None:
         raise ValueError("window_mean_n_match needs window_mean_match_electrodes; "
@@ -117,7 +122,9 @@ def run_window_mean_group_comparison(args, rois, condition_names, condition_comp
     # univariate line; the supplement's does).
     tag = (f"{args.condition_label}_{tmin:g}to{tmax:g}s_{n_boot}bts_"
            f"{args.window_mean_n_perm}perm_seed{args.random_state}"
-           f"{'' if match else '_unmatched'}{'_univariate' if univariate else ''}")
+           f"{'' if match else '_unmatched'}{'_univariate' if univariate else ''}"
+           f"{f'_chance{chance_perm}perm' if chance_perm else ''}"
+           f"{f'_added{added_perm}perm' if added_perm else ''}")
     out_root = os.path.join(save_dir, 'window_mean_groups', tag)
 
     # one pseudo-trial draw per bootstrap over ALL electrodes; each group is a
@@ -152,16 +159,33 @@ def run_window_mean_group_comparison(args, rois, condition_names, condition_comp
             data, channels[(comparison, roi)], groups, n_match=args.window_mean_n_match,
             match_electrodes=match, n_perm=args.window_mean_n_perm, seed=args.random_state,
             n_jobs=args.n_jobs, clf=args.clf_model, explained_variance=args.explained_variance,
-            n_splits=args.n_splits, n_repeats=args.n_repeats)
+            n_splits=args.n_splits, n_repeats=args.n_repeats, n_chance_perm=chance_perm)
         out = os.path.join(out_root, comparison, roi)
         os.makedirs(out, exist_ok=True)
         res['accuracies'].to_csv(os.path.join(out, 'accuracies.csv'), index=False)
         res['summary'].to_csv(os.path.join(out, 'summary.csv'), index=False)
         res['tests'].to_csv(os.path.join(out, 'tests.csv'), index=False)
+        if chance_perm:
+            res['chance_tests'].to_csv(os.path.join(out, 'chance_tests.csv'), index=False)
+            np.savez(os.path.join(out, 'chance_null.npz'), **res['chance_null'])
+        if added_perm:
+            # nonsig added to sig: does the whole ROI beat its task-responsive
+            # electrodes by more than as many scrambled electrodes would?
+            added = gain_from_added_electrodes(
+                data, channels[(comparison, roi)], groups['sig'], groups['nonsig'],
+                n_perm=added_perm, seed=args.random_state, n_jobs=args.n_jobs,
+                clf=args.clf_model, explained_variance=args.explained_variance,
+                n_splits=args.n_splits, n_repeats=args.n_repeats)
+            added['test'].to_csv(os.path.join(out, 'added_test.csv'), index=False)
+            np.save(os.path.join(out, 'added_null.npy'), added['null'])
+            print(f"[window-mean groups] {comparison} / {roi}: nonsig added to sig\n"
+                  f"{added['test'].to_string(index=False)}")
         with open(os.path.join(out, 'params.json'), 'w') as f:
             json.dump(dict(condition_label=args.condition_label, comparison=comparison, roi=roi,
                            time_range_s=[tmin, tmax], bootstraps=n_boot,
-                           n_perm=args.window_mean_n_perm, match_electrodes=match,
+                           n_perm=args.window_mean_n_perm, chance_perm=chance_perm,
+                           added_perm=added_perm,
+                           match_electrodes=match,
                            n_match=res['n_match'],
                            group_sizes=res['group_sizes'], seed=args.random_state,
                            curve_subsets=curve_subsets, curve_step=CURVE_STEP,
@@ -188,4 +212,5 @@ def run_window_mean_group_comparison(args, rois, condition_names, condition_comp
                       f"{curve_subsets} random subsets x {n_boot} bootstraps per count")
         print(f"[window-mean groups] {comparison} / {roi}: "
               f"n_match = {res['n_match'] if match else 'off (each group whole)'}\n"
-              f"{res['summary'].to_string(index=False)}\n{res['tests'].to_string(index=False)}")
+              f"{res['summary'].to_string(index=False)}\n{res['tests'].to_string(index=False)}\n"
+              f"{res['chance_tests'].to_string(index=False)}")

@@ -19,9 +19,13 @@
 # the name). LPFC_RUNS_ONLY=1 skips the DLPFC- and occipital-only runs (S-F3,
 # S-F5, the DLPFC Figure 5, occipital coding axes), whose electrodes do not
 # depend on the lPFC definition, for rerunning after that definition changes.
+# SIG_RUNS_ONLY=1 submits only the runs whose electrodes come from the
+# task-responsive test (S-F2 and S-F3), for rerunning after that test changes,
+# e.g. SIG_TRIALS=correct (src/analysis/config/epochs.py).
 #
 # Usage, with the ieeg env active:
 #   SUBJECT_SET=good bash dcc_scripts/submit_subject_set_supplement.sh
+#   SIG_TRIALS=correct SIG_RUNS_ONLY=1 SUBJECT_SET=good bash dcc_scripts/submit_subject_set_supplement.sh
 #   SUBJECT_SET=good LPFC_RUNS_ONLY=1 bash dcc_scripts/submit_subject_set_supplement.sh
 set -eo pipefail
 command -v conda >/dev/null || { echo "Activate the ieeg conda env first." >&2; exit 1; }
@@ -29,6 +33,7 @@ command -v conda >/dev/null || { echo "Activate the ieeg conda env first." >&2; 
 export SUBJECT_SET=${SUBJECT_SET:-good}
 LPFC=${LPFC:-lpfc_no_insula}
 LPFC_RUNS_ONLY=${LPFC_RUNS_ONLY:-0}
+SIG_RUNS_ONLY=${SIG_RUNS_ONLY:-0}
 # True unless LPFC_RUNS_ONLY=1: guards the runs that do not involve lPFC.
 non_lpfc_runs() { [ "$LPFC_RUNS_ONLY" != 1 ]; }
 DCC="$(cd "$(dirname "$0")" && pwd)"
@@ -71,6 +76,8 @@ if non_lpfc_runs; then
     submit env CONDITIONS="stimulus_lwpc_block_balanced_conditions stimulus_lwps_block_balanced_conditions" \
         ELECTRODES=sig ROIS=dlpfc bash submit_specific_conditions_power_traces_dcc.sh
 fi
+# Everything below runs on all of a ROI's electrodes.
+[ "$SIG_RUNS_ONLY" = 1 ] && { echo "Log: $LOG"; exit 0; }
 
 echo "=== S-F4 within-block decoding, all lPFC electrodes"
 # ROIS is required: without it run_decoding_dcc.py uses its own hard-coded ROIS_DICT.
