@@ -152,7 +152,6 @@ FILES = {
         (f'{AXES_SIG}/trajectories_0.6-1.4s.{FMT}', ''),
         (f'{AXES_SIG}/subspace_test.{FMT}', ''),
         (f'{AXES_SIG}/coding_axis_cosines_alignment.{FMT}', ''),
-        (f'{AXES_SIG}/swap_test/swap_test.{FMT}', ''),
         (f"{ANAT_RUN['sig']}/fig5_height_main_effects_scatter.{FMT}", ''),
     ],
     'Supplement/Fig5_task_responsive': [
@@ -162,10 +161,9 @@ FILES = {
         (f'{AXES_SIG}/block_separations_0.0-1.5s.{FMT}', ''),
         (f'{AXES_SIG}/block_separations_0.0-1.5s_changes*.{FMT}', ''),
     ],
-    # the ceiling-vs-cross (axis exchange) permutation test, all lPFC
-    'Supplement/coding_axes_swap_test': [
-        (f"{AXES_RUN['all']}/swap_test/swap_test.{FMT}", ''),
-    ],
+    # The ceiling-vs-cross (axis exchange) permutation test has no figure of
+    # its own since 2026-12-10: its clusters are the cosine panels' 'Ceiling >
+    # cross' bar, and its numbers are under Numbers/.
     'Supplement/brain_lwpc_lwps_uncorrected': [
         (f'{BRAIN}/lwpc_lwps_uncorrected_p05/brain_lwpc_only_labels__lwps_only_labels__both_labels.{FMT}', ''),
         (f'{BRAIN}/lwpc_lwps_uncorrected_p05/legend_*.{{pdf,png,svg}}', ''),

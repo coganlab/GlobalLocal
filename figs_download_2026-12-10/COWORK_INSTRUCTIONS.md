@@ -20,7 +20,7 @@ decoding, and the electrode-count curves. The electrode-count decoding now
 balances the proportion blocks, so its curves changed. The two cross-effect
 decoding panels moved from the supplement into Fig 3. There are new
 supplementary figures that repeat Fig 3 on all lPFC electrodes (332) and
-Figs 4–5 on the task-responsive electrodes (129), plus a swap-test panel.
+Figs 4–5 on the task-responsive electrodes (129).
 Figs 4 and 5 themselves did not change.
 
 ## Fixes after your first pass (2026-12-10, later the same day)
@@ -41,11 +41,16 @@ already did the steps below; the folder was re-downloaded with them.
    window Fig 4 uses. The cosine panel there (`coding_axis_cosines.pdf`) was
    re-exported with "Ceiling > cross" and "Cross > shuffle" spaced apart, so
    no hand spacing is needed: place it as it is.
-3. **Swap-test panels** (`Supplement/coding_axes_swap_test/swap_test.pdf` and
-   the task-responsive one in `Supplement/Fig4_task_responsive/`): re-exported
-   with their two row names spaced apart. Replace them if placed.
-
-Fig 4d itself (all lPFC) was not re-exported; keep your hand spacing there.
+3. **Fig 4d (coding-axis cosines, all lPFC) and no swap-test panel:** the
+   axis-exchange ("swap") test no longer has a panel of its own. It now
+   supplies the green "Ceiling > cross" bar of the cosine panel, which is
+   therefore **shorter** in Fig 4d (0.69–1.06 s; that is the result).
+   Replace Fig 4d with `Fig4_main_effects_coding_axes/coding_axis_cosines.pdf`
+   (same name, same scale); its row names are spaced in the file, so drop
+   your hand spacing. If you placed a swap-test panel anywhere (supplement,
+   "Axis-exchange test"), delete it and its title. The swap-test files were
+   removed from this folder; if your local copy still has
+   `Supplement/coding_axes_swap_test/` or `swap_test.*` files, ignore them.
 
 4. **Fig 3 power panels, both versions (main Fig 3 and the all-lPFC
    supplement):** all `fig3_*` power panels were redrawn with a different
@@ -56,7 +61,26 @@ Fig 4d itself (all lPFC) was not re-exported; keep your hand spacing there.
    figure (the LWPS bar now starts at 0.56 s instead of 0.50 s). In the
    all-lPFC supplement, the two cross-effect power panels
    (`fig3_congruency_x_switchprop_cross`, `fig3_switch_x_incprop_cross`) now
-   have **no** bar; that is the result, not a missing file.
+   have **no** bar; that is the result, not a missing file. The power bars
+   also no longer carry a name ("Interaction" / "Main effect"): what each bar
+   tests belongs in the panel title. If the layout has those names as
+   separate text, delete them.
+5. **Fig 1 coverage brain:** re-rendered with the grey "All electrodes"
+   contacts drawn smaller, so the brain and the green LPFC electrodes show
+   through. Replace `Fig1_brain_coverage/brain_all_recon_elecs__all_lpfc_elecs__sig_lpfc_elecs.pdf`
+   (same name, same scale); the legend is unchanged.
+6. **Legends that touch data (hand fix in Illustrator, both new
+   task-responsive supplements):** no new files for this. Move each legend
+   into empty space in its panel (or just outside the axes, beside the
+   panel), keeping its size and order. Move legends only, never data, axes
+   or bars.
+   - S5 (Fig 4 on task-responsive electrodes): in the cosine panel, the
+     "cross / ceiling / shuffle" legend runs into the coloured lines; in the
+     trajectory panels, the legend overlaps the trajectories.
+   - S6 (Fig 5 on task-responsive electrodes): the legends overlap the data
+     in the block-separation panel and in the trajectory panel.
+   Check the matching main-text Fig 4 and Fig 5 panels too, and move any
+   legend there that touches data in the same way.
 
 ## Ground rules
 
@@ -170,11 +194,11 @@ and say so.
    Figure 5 artboard and `Supplement/Fig5_task_responsive/`
    (`fig5_height_scatter`, `proportion_trajectories_…`,
    `proportion_differences_…`, `block_separations_…`).
-4. **Coding-axes supplement:** add `Supplement/coding_axes_swap_test/swap_test.pdf`
-   (all lPFC) next to the existing `subspace_test` / `coding_axis_cosines_alignment`
-   panels, title "Axis-exchange test". The task-responsive versions of these
-   three panels are in `Supplement/Fig4_task_responsive/`; put them in a
-   second row titled "Task-responsive electrodes (n = 129)".
+4. **Coding-axes supplement:** keep the existing `subspace_test` /
+   `coding_axis_cosines_alignment` panels (all lPFC). The task-responsive
+   versions of these two panels are in `Supplement/Fig4_task_responsive/`;
+   put them in a second row titled "Task-responsive electrodes (n = 129)".
+   (No axis-exchange panel: see fix 3 above.)
 5. **Electrode-count bars:** replace the bars with
    `Supplement/electrode_count_matched_bars/{congruency,task_seq}_group_bars.pdf`
    (groups matched to 129 electrodes). `Supplement/electrode_count_whole_group_bars/`

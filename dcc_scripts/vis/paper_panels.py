@@ -294,24 +294,26 @@ def n_sig_rows(sig):
     return int(sum(np.asarray(e['clusters']).any() for e in sig.values()))
 
 
-def draw_power(times, traces, mask, axes, layout, ylabel='High gamma (z)', sig_label='Interaction'):
+def draw_power(times, traces, mask, axes, layout, ylabel='High gamma (z)'):
     """``draw(ax)`` for one Fig 3 panel. ``traces`` maps (condition, block) to
     (electrodes, times): colour = block, dashed = i / s, solid otherwise;
     legend 'c, 25% I', or just '25% I' for a difference wave (condition None,
     `effect_traces`), whose panel also gets a zero line, or just 'c' for a
     main effect (block None, `main_effect_traces`), drawn in `MAIN_EFFECT_COLOR`.
-    Plus ``mask`` as one bar, labelled ``sig_label`` except on a difference wave.
+    Plus ``mask`` as one bar, unlabelled: what it tests (interaction or main
+    effect) is the panel's title and caption (since 2026-12-10; the bars read
+    'Interaction' / 'Main effect' before).
     ``axes`` is one `POWER_TRACE_AXES` entry: its ylim and yticks."""
     order = sorted(traces, key=lambda k: (k[1], k[0] not in EASY))
     labels = {k: k[1] if k[0] is None else k[0] if k[1] is None else f'{k[0]}, {k[1]}'
               for k in order}
-    difference = any(k[0] is None for k in order)    # an effect_traces panel
+    difference = any(k[0] is None for k in order)    # an effect_traces panel: zero line
 
     def draw(ax):
         plot_accuracies_with_multiple_sig_clusters(
             time_points=times, accuracies_dict={labels[k]: traces[k] for k in order},
             significance_clusters_dict={'interaction': {
-                'clusters': mask, 'label': None if difference else sig_label,
+                'clusters': mask, 'label': None,
                 'color': BETWEEN_BLOCK_COLOR, 'kind': 'contrast'}},
             colors={labels[k]: MAIN_EFFECT_COLOR if k[1] is None else COLORS[k[1]] for k in order},
             linestyles={labels[k]: '-' if k[0] in (*EASY, None) else '--' for k in order},
@@ -502,7 +504,7 @@ def main():
             os.path.join(out, f'{name}_difference'))
     for (name, _), main in zip(MAIN_EFFECT_PANELS, main_effects):
         written += save_panel_variants(
-            draw_power(*main, power_axes['raw'], layout, sig_label='Main effect'),
+            draw_power(*main, power_axes['raw'], layout),
             os.path.join(out, name))
 
     diffs = []

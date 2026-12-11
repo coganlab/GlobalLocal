@@ -237,8 +237,10 @@ ELECTRODE_PLOT_SETS = OrderedDict([
     # 'label' is the legend text.
     # 'alpha' (optional, default 1) is the set's electrode opacity: every
     # contact is drawn see-through so it recedes behind the LPFC sets.
+    # 'size' (optional, default the launcher's MARKER_SIZE) is the set's marker
+    # size: every contact at the LPFC sets' 0.45 buried the brain (2026-12-10).
     ("all_recon_elecs", {"all_recon": True, "color": BRAIN_SET_COLORS['all_recon'],
-                         "alpha": 0.35,
+                         "alpha": 0.35, "size": 0.2,
                          "label": "All electrodes"}),
     ("all_elecs", all_chans(
         ANOVA_EPOCHS_ROOT, color=(0.6, 0.6, 0.6), rois_dict=None,

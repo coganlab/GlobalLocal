@@ -14,6 +14,7 @@ block; docs/figure_editing_guide.md §4 says what each one does.
 import os
 
 import numpy as np
+import pandas as pd
 
 import matplotlib
 matplotlib.use('Agg')          # headless / cluster
@@ -180,14 +181,25 @@ def time_axis_label(epochs_root_file=None):
     return f'Time from {event} (s)'
 
 
-def plot_coding_axes(table, out_path, time_label=time_axis_label(), title=None):
+def swap_clusters(swap_csv, cosines):
+    """The axis-exchange test's cluster windows (`swap_test.csv` 'cluster'), as
+    a bool per row of the cosine table ``cosines``, matched on 'window'."""
+    cluster = pd.read_csv(swap_csv).set_index('window')['cluster'].astype(bool)
+    return cosines['window'].map(cluster).fillna(False).to_numpy(bool)
+
+
+def plot_coding_axes(table, out_path, time_label=time_axis_label(), title=None,
+                     not_one_code=None):
     """The §3.2 figure (main text): the cross cosine (congruency axis from one
     half against switch axis from the other) over time, with the ceiling, the
     shuffle-null band (its top edge is the test's threshold under the stricter
     of the two shuffles) and a bar over the windows where the cosine is shared
-    (cluster-corrected) and where the ceiling is above it (bootstrap CI of
-    the gap, pointwise). Bands are the participant-bootstrap CIs of cross and
-    ceiling, when the table has them. The ceiling is drawn only in windows
+    (cluster-corrected) and where the ceiling is above it. ``not_one_code``
+    (bool per window) gives the latter: the paper passes the axis-exchange
+    test's clusters (`swap_test.csv` 'cluster', cluster-corrected; since
+    2026-12-10, so that test needs no figure of its own); default the table's
+    'not_one_code', the bootstrap CI of the gap (pointwise). Bands are the
+    participant-bootstrap CIs of cross and ceiling, when the table has them. The ceiling is drawn only in windows
     where both codes are reliable (the caption says why it is missing early).
 
     Also writes the supplementary ``<stem>_alignment``: cross / ceiling with
@@ -234,6 +246,8 @@ def plot_coding_axes(table, out_path, time_label=time_axis_label(), title=None):
         # names, outside the data.
         top = np.nanmax(table[[c for c in ('cross_hi', 'ceiling_hi', 'cross', 'ceiling')
                                if c in table]].to_numpy())
+        if not_one_code is not None:
+            table = table.assign(not_one_code=np.asarray(not_one_code, bool))
         _sig_rows(ax, t, half, [(table[col], color, text, 2) for col, color, text in SIG_BARS
                                 if col in table and table[col].any()], top)
         ax.set(xlabel=time_label,

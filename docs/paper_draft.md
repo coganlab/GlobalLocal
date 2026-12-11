@@ -1617,8 +1617,8 @@ is on all lPFC and is unchanged.*
 > than a single code allows. A permutation test that exchanged the two axes'
 > identities between halves, participant by participant (Methods), found
 > the gap between ceiling and cross cosine larger than under exchange from
-> 0.69 to 1.06 s (cluster-corrected), and over the shared windows as a whole
-> (*P* = 0.007). The two codes therefore share a direction but are not a single code measured
+> 0.69 to 1.06 s (cluster-corrected; Fig. 4e, green bar), and over the shared
+> windows as a whole (mean gap 0.086, *P* = 0.007). The two codes therefore share a direction but are not a single code measured
 > twice. Decoding told the same story (Supplementary **[S5]**). Each variable
 > was decoded less well along the other variable's axis than a single code
 > with the same noise would allow (congruency 0.63 against 0.66 in simulated
@@ -2133,14 +2133,13 @@ S-N4.*
 > label-shuffle null
 > (5th–95th percentile; its top edge is the threshold under the stricter of
 > the two shuffles). Bars: windows where the cross cosine exceeds both nulls
-> (purple; cluster-corrected by run length) and where the 95 % CI of ceiling − cross
-> excludes 0 (green; pointwise and uncorrected, shown descriptively; the test
-> that the codes are not one is the window-averaged alignment, see text).
-> **[2026-12-07: the "not one code" test is now the axis-exchange permutation
-> test (Methods). Consider drawing its cluster (0.69–1.06 s, cluster-corrected)
-> as the green bar instead of the pointwise bootstrap mark; `swap_test.csv` →
-> `cluster` in the paper run's `swap_test/`. The figure has not been
-> changed.]**
+> (purple; cluster-corrected by run length) and where the gap between
+> ceiling and cross exceeds what exchanging the two axes allows (green;
+> axis-exchange permutation, cluster-corrected by run length; Methods).
+> **[2026-12-10: the green bar is now the axis-exchange clusters
+> (0.69–1.06 s on all lPFC; 0.38–1.31 s on task-responsive electrodes)
+> instead of the pointwise bootstrap mark (0.50–1.31 s), and the separate
+> axis-exchange panel was dropped.]**
 > Supplementary: cross / ceiling with its 95 % CI.
 > **[Bootstrap unit (2026-11-13): electrodes within participant in the main
 > text, as the power traces and the anatomy; the participant-level numbers

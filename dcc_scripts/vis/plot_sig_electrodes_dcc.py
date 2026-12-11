@@ -500,7 +500,8 @@ def main(args):
         zoom                    : float | None     per-panel camera zoom (<1 zooms out);
                                                    None = renderer default, which keeps
                                                    the two 'split' panels apart
-        size                    : float            electrode marker size
+        size                    : float            electrode marker size; a condition's
+                                                   own 'size' overrides it for that set
         transparency            : float            brain transparency
         rm_wm                   : bool             drop white-matter electrodes when plotting
         mutually_exclusive      : bool             True: plot shared electrodes in overlap_color.
@@ -602,7 +603,8 @@ def main(args):
         color = args.conditions[name]["color"]
         fig = plot_on_average(
             subjects_no_zeros, subj_dir=subjects_dir, picks=sorted(indices),
-            rm_wm=args.rm_wm, hemi=args.hemi, color=color, size=args.size,
+            rm_wm=args.rm_wm, hemi=args.hemi, color=color,
+            size=args.conditions[name].get("size", args.size),
             transparency=args.transparency, fig=fig, show=show_brain,
             zoom=brain_zoom, fig_size=brain_size,
             elec_alpha=args.conditions[name].get("alpha", 1.0))
@@ -640,7 +642,8 @@ def main(args):
         color = args.conditions[name]["color"]
         cfig = plot_on_average(
             subjects_no_zeros, subj_dir=subjects_dir, picks=sorted(indices),
-            rm_wm=args.rm_wm, hemi=args.hemi, color=color, size=args.size,
+            rm_wm=args.rm_wm, hemi=args.hemi, color=color,
+            size=args.conditions[name].get("size", args.size),
             transparency=args.transparency, show=show_brain, zoom=brain_zoom,
             fig_size=brain_size, elec_alpha=args.conditions[name].get("alpha", 1.0))
         cpath = os.path.join(args.save_dir, f"brain_{name}.png")

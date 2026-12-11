@@ -1,14 +1,13 @@
-
 Stimulus_-1.0to1.5sec_decFactor_8_outliers_10_drop_and_nan_thresh_perc_5.0_70.0-150.0_Hz_padLength_1.5s_filterbank_hilbert_stat_func_ttest_zmax_20_base_Stimulus_-0.5to0s_len0.5s_sigtest_power_sigtest_correct
 electrodes: sig
 
-Fig 3 power (129 electrodes)
-  main effect congruency: [(0.19, 1.5)]
+Fig 3 power (129 electrodes, three_way design)
   main effect switchType: [(0.44, 1.5)]
-  switchType_x_switchProportion: [(0.5, 1.5)]  effect 25 % 0.092, 75 % 0.040; larger in 25 % in 87/129
-  congruency_x_incongruentProportion: [(0.5, 1.5)]  effect 25 % 0.106, 75 % 0.052; larger in 25 % in 77/129
-  congruency_x_switchProportion: []
+  main effect congruency: [(0.19, 1.5)]
+  switchType_x_switchProportion: [(0.56, 1.5)]  effect 25 % 0.096, 75 % 0.040; larger in 25 % in 89/129
   switchType_x_incongruentProportion: []
+  congruency_x_switchProportion: []
+  congruency_x_incongruentProportion: [(0.5, 1.5)]  effect 25 % 0.106, 75 % 0.053; larger in 25 % in 74/129
 Electrode labels (129 electrodes, 19 participants): congruency 42, switch 32, both 15; LWPC/LWPS FDR 0/0, uncorrected 16/8, both 3
 Fig 3 decoding
   fig4_LWPC [block permutation]

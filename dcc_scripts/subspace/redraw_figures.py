@@ -27,7 +27,7 @@ import pandas as pd
 from src.analysis.stats.coding_trajectories import contrast_clusters
 from dcc_scripts.subspace.coding_axes_dcc import VARIABLE_NAMES
 from dcc_scripts.subspace.subspace_figures import (
-    plot_coding_axes, plot_subspace_test, plot_trajectories, plot_block_separations,
+    plot_coding_axes, swap_clusters, plot_subspace_test, plot_trajectories, plot_block_separations,
     plot_proportion_trajectories, plot_proportion_differences,
     plot_proportion_change_vectors, time_axis_label)
 
@@ -46,8 +46,11 @@ def redraw(run_dir, out_dir=None):
         written.append(os.path.join(out_dir, name))
         return written[-1]
 
-    plot_coding_axes(pd.read_csv(path('coding_axis_cosines.csv')), out('coding_axis_cosines.png'),
-                     time_label=time_label)
+    # the ceiling > cross bar from the axis-exchange test, once followups_dcc.py has run it
+    cosines = pd.read_csv(path('coding_axis_cosines.csv'))
+    swap = path(os.path.join('swap_test', 'swap_test.csv'))
+    plot_coding_axes(cosines, out('coding_axis_cosines.png'), time_label=time_label,
+                     not_one_code=swap_clusters(swap, cosines) if os.path.exists(swap) else None)
     if os.path.exists(path('subspace_test.csv')):
         with open(path('subspace_summary.json')) as f:
             k = json.load(f).get('k')

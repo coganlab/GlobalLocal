@@ -54,6 +54,7 @@ from src.analysis.decoding import axis_decoding as ad
 from src.analysis.utils.general_utils import resolve_lab_root
 from dcc_scripts.subspace.coding_axes_dcc import load_time_courses
 from dcc_scripts.subspace.subspace_figures import (plot_swap_test, plot_axis_decoding,
+                                                   plot_coding_axes, swap_clusters,
                                                    time_axis_label)
 
 # Seeds of the follow-ups, offsets from the run's SEED beyond those
@@ -141,6 +142,11 @@ def run_swap_test(args):
     np.savez(os.path.join(out, 'null_swap.npz'), G=null, window=table['window'].to_numpy())
     plot_swap_test(table, os.path.join(out, 'swap_test.png'),
                    time_label=time_axis_label(args.epochs_root_file), shared=table['shared'])
+    # the paper shows this test as the cosine figure's ceiling > cross bar (since
+    # 2026-12-10), so redraw that figure in the run folder with the clusters
+    plot_coding_axes(cos_table, _run_file(args, 'coding_axis_cosines.png'),
+                     time_label=time_axis_label(args.epochs_root_file),
+                     not_one_code=swap_clusters(os.path.join(out, 'swap_test.csv'), cos_table))
     print(f"swap test: G > null in windows {summary['cluster_windows']}; mean G over the "
           f"shared windows {summary.get('mean_G')}, p = {summary.get('p_mean')}")
 
