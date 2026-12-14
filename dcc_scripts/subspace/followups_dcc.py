@@ -247,7 +247,7 @@ def _one_recovery(labels, hg, n_win, codes, direction, size, axis_label, i, seed
         seed=int(rng.integers(2 ** 31)), remove_mean=args.remove_mean, n_boot=args.n_boot,
         alpha=args.alpha, boot_unit=args.boot_unit)
     row = table.set_index('adaptation').loc['LWPS']
-    return dict(planted=direction, sim=i, seed=int(seed),
+    return dict(planted=direction, size=size, sim=i, seed=int(seed),
                 **{c: row[c] for c in ('own_component', 'own_lo', 'own_hi', 'other_component',
                                        'other_lo', 'other_hi', 'rho', 'rho_lo', 'rho_hi',
                                        'r_own', 'r_other', 'cross', 'k', 'benchmark_shared',
@@ -260,12 +260,22 @@ def run_direction_recovery(args):
     noise is the data's own? For each reference direction, N_SIM surrogates
     (`ct.planted_adaptation_surrogate`): the real noise under a fresh design,
     the two codes at their observed reproducible sizes and noise-corrected
-    alignment (`ct.planted_codes`, first axis window), and an LWPS change as
-    large as the observed one (its in-plane length, from this run's
-    adaptation_direction.csv) along that direction; each scored by the
-    unchanged `ct.adaptation_directions` (no block null, so every row is
-    classified). The summary gives, per planted direction, how often each
-    classification came out, the mean rho and the mean benchmarks."""
+    alignment (`ct.planted_codes`, first axis window), and an LWPS change
+    along that direction; each scored by the unchanged
+    `ct.adaptation_directions` (no block null, so every row is classified).
+
+    Size: noisy axes shrink the components of a change by an amount that
+    depends on its direction (a change along the specific part comes back at
+    about half its length), so each direction is planted at the size whose
+    recovered in-plane length matches the observed one (this run's
+    adaptation_direction.csv): a pilot of N_SIM // 5 surrogates (at least 20)
+    at the observed length, then the size scaled by observed / mean recovered
+    length. The summary gives, per planted direction, the size, the
+    recovered length, how often each classification came out (all, and among
+    surrogates whose own-axis CI excludes 0, a stand-in for the block-null
+    gate), the share of rho at or below the observed rho (the observed rho
+    tested against a change planted along that direction), and the mean
+    benchmarks."""
     out = _out_dir(args, 'direction_recovery')
     observed = pd.read_csv(_run_file(args, os.path.join('adaptation_direction',
                                                         'adaptation_direction.csv')))
@@ -282,30 +292,51 @@ def run_direction_recovery(args):
     hg = np.column_stack([hg_windows, axis_hg[:, :1]])
     del hg_windows, axis_hg
     seed = args.seed + SEED_OFFSETS['recovery']
-    seeds = np.random.default_rng(seed).integers(2 ** 31, size=(len(ct.DIRECTIONS), args.n_sim))
-    print(f"planting LWPS changes of size {size:.3f} (observed in-plane length); planted "
-          f"codes' alignment k = {codes['k']:.3f}; {args.n_sim} surrogates per direction")
-    t0 = time.time()
-    rows = Parallel(n_jobs=args.n_jobs, verbose=5)(
-        delayed(_one_recovery)(labels, hg, n_win, codes, d, size, axis_labels[0], i,
-                               int(seeds[j, i]), args)
-        for j, d in enumerate(ct.DIRECTIONS) for i in range(args.n_sim))
-    print(f"{len(rows)} surrogates in {time.time() - t0:.0f} s")
-    table = pd.DataFrame(rows)
-    table.to_csv(os.path.join(out, 'direction_recovery.csv'), index=False)
+    print(f"observed in-plane length {size:.3f}; planted codes' alignment k = "
+          f"{codes['k']:.3f}; {args.n_sim} surrogates per direction")
 
-    summary = dict(size=size, planted_k=codes['k'], n_electrodes=int(len(codes['electrodes'])),
+    def run(sizes, n, offset):
+        return pd.DataFrame(Parallel(n_jobs=args.n_jobs, verbose=5)(
+            delayed(_one_recovery)(labels, hg, n_win, codes, d, sizes[d], axis_labels[0], i,
+                                   int(seeds[j, offset + i]), args)
+            for j, d in enumerate(ct.DIRECTIONS) for i in range(n)))
+
+    def length(g):           # the in-plane length of the mean recovered change
+        a, b = g['own_component'].mean(), g['other_component'].mean()
+        return float(np.sqrt(a ** 2 + b ** 2 + 2 * a * b * g['cross'].mean()))
+
+    n_pilot = max(20, args.n_sim // 5)
+    seeds = np.random.default_rng(seed).integers(2 ** 31, size=(len(ct.DIRECTIONS),
+                                                                n_pilot + args.n_sim))
+    t0 = time.time()
+    pilot = run({d: size for d in ct.DIRECTIONS}, n_pilot, 0)
+    sizes = {d: size * size / length(g) for d, g in pilot.groupby('planted')}
+    print(f"pilot ({n_pilot} per direction, {time.time() - t0:.0f} s): planted sizes {sizes}")
+    t0 = time.time()
+    table = run(sizes, args.n_sim, n_pilot)
+    print(f"{len(table)} surrogates in {time.time() - t0:.0f} s")
+    table.to_csv(os.path.join(out, 'direction_recovery.csv'), index=False)
+    pilot.to_csv(os.path.join(out, 'direction_recovery_pilot.csv'), index=False)
+
+    summary = dict(observed_length=size, planted_k=codes['k'],
+                   n_electrodes=int(len(codes['electrodes'])), n_pilot=n_pilot,
                    observed=dict(rho=float(obs['rho']), rho_lo=float(obs['rho_lo']),
                                  rho_hi=float(obs['rho_hi']), k=float(obs['k']),
                                  classification=obs['classification'],
                                  **{f'benchmark_{d}': float(obs[f'benchmark_{d}'])
                                     for d in ct.DIRECTIONS}),
                    planted={})
+    classes = (*ct.DIRECTIONS, 'ambiguous', 'none')
     for d, g in table.groupby('planted'):
+        gated = g[g['own_lo'] > 0]
         summary['planted'][d] = dict(
-            n=int(len(g)),
-            classified={c: float((g['classification'] == c).mean())
-                        for c in (*ct.DIRECTIONS, 'ambiguous', 'none')},
+            n=int(len(g)), size=float(sizes[d]), recovered_length=length(g),
+            classified={c: float((g['classification'] == c).mean()) for c in classes},
+            n_own_ci_above_0=int(len(gated)),
+            classified_own_ci_above_0={c: float((gated['classification'] == c).mean())
+                                       for c in classes} if len(gated) else None,
+            share_rho_at_or_below_observed=float((g['rho'] <= obs['rho']).mean()),
+            rho_percentiles={q: float(np.percentile(g['rho'], q)) for q in (5, 25, 50, 75, 95)},
             rho_mean=float(g['rho'].mean()), rho_median=float(g['rho'].median()),
             # does rho's CI hold the planted direction's own benchmark (coverage)?
             ci_holds_benchmark=float(((g['rho_lo'] <= g[f'benchmark_{d}'])
@@ -314,10 +345,11 @@ def run_direction_recovery(args):
     _json(summary, os.path.join(out, 'direction_recovery_summary.json'))
     _json(dict(analysis='direction_recovery', run_dir=args.save_dir, seed=seed,
                n_sim=args.n_sim, n_splits=args.n_splits, n_boot=args.n_boot,
-               boot_unit=args.boot_unit, alpha=args.alpha, axes=axis_labels[0], size=size),
+               boot_unit=args.boot_unit, alpha=args.alpha, axes=axis_labels[0],
+               observed_length=size, n_pilot=n_pilot, sizes=sizes),
           os.path.join(out, 'run_config.json'))
     for d, s in summary['planted'].items():
-        print(d, {k: (round(v, 3) if isinstance(v, float) else v) for k, v in s.items()})
+        print(d, json.dumps(s, default=float))
     return table, summary
 
 
