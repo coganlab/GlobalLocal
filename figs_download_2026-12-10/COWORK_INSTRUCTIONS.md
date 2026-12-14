@@ -262,3 +262,7 @@ and say so.
    the two parts of each axis"). `task_responsive_axis_readouts.pdf` goes beside it or
    below it as panel b if the user wants both sets; ask. Do not use the
    four-panel `*_axis_decoding.pdf` files; they are for reference.
+   **Updated 2026-12-14:** both `*_axis_readouts.pdf` files were redrawn with
+   each readout's shuffle null as a shaded band in its colour, and the shared
+   readout's one-code reference as dashed pink lines with thin pink bars
+   (task-responsive only). If an older version was already placed, replace it.

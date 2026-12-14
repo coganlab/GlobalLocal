@@ -592,25 +592,23 @@ def single_code(per_split):
                 size_s=np.sqrt(np.clip(energy_s, 0, None)))
 
 
-def single_code_surrogate(df, hg_windows, code, rng):
-    """Trial data with ONE planted code, the real noise and design: the
-    simulation that checks `swap_test` and the axis decoding against what a
-    single code plus noise gives.
+def real_noise(df, hg, rng):
+    """The real trial-to-trial noise under a fresh random design: the base of
+    every planted-signal check (`single_code_surrogate`,
+    `coding_trajectories.planted_adaptation_surrogate`).
 
-    1. Noise: each electrode's HG minus its mean in each of the 16 design cells
-       (congruency x switch type x both proportions), per window, so every real
-       condition effect is removed and the trial-to-trial noise is kept. Each
-       participant's trials are then reassigned to the design cells at random
-       (one permutation per participant, shared by its electrodes, so the noise
-       correlations between electrodes are kept; cell counts are kept), so each
-       call gives a fresh noise draw.
-    2. Code: `code` (from `single_code`): the congruency effect size_c * u and
-       the switch effect size_s * u, added as +/- half the effect on each
-       factor's two levels. Electrodes not in `code` get none.
+    Each electrode's HG minus its mean in each of the 16 design cells
+    (congruency x switch type x both proportions), per column, so every real
+    condition effect is removed and the noise is kept. Each participant's
+    trials are then reassigned to the design cells at random (one permutation
+    per participant, shared by its electrodes, so the noise correlations
+    between electrodes are kept; cell counts are kept), so each call gives a
+    fresh noise draw.
 
-    `df`, `hg_windows` as for `main_effect_mean_diffs`. Returns
-    ``(df, hg_windows)`` to score like the real data."""
-    hg = np.asarray(hg_windows, float)
+    `df` as for `main_effect_mean_diffs`; `hg` (rows of `df`, columns), any
+    columns (windows, axis-window means, or both side by side). Returns
+    ``(df, noise)``: the relabelled trials and their noise, row for row."""
+    hg = np.asarray(hg, float)
     design = list(DESIGN_COLS)
     cell = df.groupby(['electrode', *design], sort=False, dropna=False).ngroup().to_numpy()
     sums = np.zeros((cell.max() + 1, hg.shape[1]))
@@ -620,7 +618,22 @@ def single_code_surrogate(df, hg_windows, code, rng):
     np.add.at(counts, cell, ok.astype(float))
     with np.errstate(divide='ignore', invalid='ignore'):
         noise = hg - (sums / counts)[cell]
-    out = permute_within_cells(df, design, rng)          # every factor: within participant
+    return permute_within_cells(df, design, rng), noise   # every factor: within participant
+
+
+def single_code_surrogate(df, hg_windows, code, rng):
+    """Trial data with ONE planted code, the real noise and design: the
+    simulation that checks `swap_test` and the axis decoding against what a
+    single code plus noise gives.
+
+    1. Noise: `real_noise`.
+    2. Code: `code` (from `single_code`): the congruency effect size_c * u and
+       the switch effect size_s * u, added as +/- half the effect on each
+       factor's two levels. Electrodes not in `code` get none.
+
+    `df`, `hg_windows` as for `main_effect_mean_diffs`. Returns
+    ``(df, hg_windows)`` to score like the real data."""
+    out, noise = real_noise(df, hg_windows, rng)
     work, _ = sfs._proportion_work(out)
     sign_c = np.where(work['_scond'].to_numpy() == 1.0, 0.5, -0.5)
     sign_s = np.where(work['_fcond'].to_numpy() == 1.0, 0.5, -0.5)

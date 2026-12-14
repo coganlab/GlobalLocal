@@ -1019,7 +1019,17 @@ short "Decoding the parts of the axes" paragraph for the supplement. Sources:
 >   would move activity.
 >
 > With noise-free axes whose cosine is *k*, these directions give a
-> direction ratio ρ = *x*/*y* of 1, 0 and −*k*, respectively. Because the
+> direction ratio ρ = *x*/*y* of 1, 0 and −*k*, respectively. The specific
+> benchmark is negative because the specific direction is the task-sequence
+> axis minus its projection onto the congruency axis (ŝ − *k*ĉ), which in
+> oblique coordinates has a negative component along the congruency axis.
+> A change confined to it therefore has a negative *x* although it leaves
+> activity along the congruency axis unchanged, so a negative *x* is not by
+> itself evidence that a change reduced congruency coding. (In this analysis
+> "shared" denotes the bisector. In the supplementary decoding figure, the
+> shared part of an axis is instead its projection onto the other
+> variable's axis, and its distinct part, the remainder, is the specific
+> direction defined here.) Because the
 > axes were estimated from noisy halves of the trials, the expected ratios
 > also depend on the axes' split-half reliabilities, *r*~C~ and *r*~T~.
 > Assuming noise independent between halves and of equal variance across
@@ -1043,7 +1053,15 @@ short "Decoding the parts of the axes" paragraph for the supplement. Sources:
 > the CI of ρ included that direction's benchmark and excluded the other
 > two. ρ describes only the part of each change within the plane of the two
 > axes.
->
+
+*2026-12-14, Claude (user override), not yet reviewed: in the paragraph
+above, the sentences from "The specific benchmark is negative…" to "…the
+specific direction defined here.)" were added (why the specific benchmark is
+negative, and how "shared" here differs from the supplementary decoding
+figure). The user kept the oblique frame rather than switching to an
+orthogonal one, so the trajectories, block separations and directions share
+coordinates.*
+
 *2026-12-09, Claude (user override), not yet reviewed: the paragraph below
 revised for the supplementary Results in §3.6 (pseudo-trial counts, the
 readouts' definitions and the two-sided comparison with the single-code data
@@ -1680,7 +1698,11 @@ is on all lPFC and is unchanged.*
 > orthogonal to the congruency axis. Its component along the task-sequence
 > axis was 0.41 (95 % CI [0.24, 0.58], *p* = 0.011), with −0.15
 > ([−0.33, 0.02], *p* = 0.44) along the congruency axis: a direction ratio
-> of −0.37 [−0.92, 0.04]. That holds the benchmark for a task-sequence-specific
+> of −0.37 [−0.92, 0.04]. **[2026-12-14, Claude (user override), not yet
+> reviewed: the next sentence added.]** The negative congruency component is what a change
+> confined to the task-sequence-specific direction looks like in these
+> coordinates (Methods), not a reduction of congruency coding, and it did not
+> differ from zero. The ratio holds the benchmark for a task-sequence-specific
 > change (−0.38) and excludes those for a proportional change of the whole
 > task-sequence code (0.65) and for a change along the shared direction
 > (1.26; split-half reliabilities 0.56 for congruency and 0.46 for task

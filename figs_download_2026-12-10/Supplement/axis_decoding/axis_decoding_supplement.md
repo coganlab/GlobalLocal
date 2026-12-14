@@ -34,11 +34,34 @@ orthogonal to it by construction), so it sits at exactly 0.5.*
 > windows every 62.5 ms. Each variable's coding axis was split into its
 > projection onto the other variable's axis (shared; pink, decoded along the
 > other variable's axis) and the remainder, orthogonal to the other axis
-> (distinct; black). Dotted lines, the same readouts in data with one shared
-> code and the real trial noise (mean of 100 data sets). Thick bars, windows
-> above that readout's own label-shuffle null; thin bars, windows where the
-> shared readout is below the one-code data (cluster-corrected by run
-> length). Horizontal line, 0.5.
+> (distinct; black). Shaded bands, each readout's label-shuffle null (5th to
+> 95th percentile of 1,000 refits with the decoded variable's labels shuffled
+> within cells of the other factors), in that readout's colour. Dashed pink
+> lines, 5th and 95th percentiles of the shared readout in 100 data sets with
+> one shared code and the real trial noise. Thick bars, windows above that
+> readout's shuffle null; thin pink bar, windows where the shared readout is
+> below the one-code data (both cluster-corrected by run length). Horizontal
+> line, 0.5.
+
+*2026-12-14: redrawn with the shuffle distributions as bands, at the user's
+request. The one-code reference, at first removed, was put back the same day
+as a dashed band on the shared readout only (the readout it tests), with the
+thin "below one code" bars; the dotted one-code mean on the distinct readout
+was not, since that test is never cluster-significant. The pink band is wider than the black one, and widens
+late in the epoch, for the reason given under "Other axis" below: the shared
+readout's direction is not refit on shuffled labels, so it still carries the
+real signal and only the sign of the decision is random.*
+
+**What each reference shows.** The shuffle bands show that both parts of
+each axis decode above chance: the
+shared part (window centres, all lPFC: congruency 0.94–1.38 s, task sequence
+1.00–1.38 s; task-responsive: 1.00–1.38 s and 0.75–1.38 s) and the distinct
+part (all lPFC: 0.50–1.38 s and 0.69–1.38 s; task-responsive: 0.19–1.38 s and
+0.62–1.38 s). That alone does not test "ceiling > cross": noise in the
+estimated axes makes the distinct part decode above chance even when there is
+only one code (in the one-code data it reached 0.63 and 0.58 from 0.5 s on,
+all lPFC), so "distinct above shuffle" is expected either way. The test is
+the shared readout against the one-code band:
 
 On task-responsive electrodes the shared (other-axis) readout is below the one-code
 data in a cluster of windows (congruency 0.44–1.06 s, task sequence
@@ -46,7 +69,7 @@ data in a cluster of windows (congruency 0.44–1.06 s, task sequence
 claim rests on the window-averaged test (congruency *p* = 0.040, task sequence
 *p* = 0.010). The distinct readout is above the one-code data only when
 averaged over windows (task-responsive *p* = 0.040 for both; all lPFC
-*p* = 0.10 and 0.18), never in a cluster, so it carries no thin bar.
+*p* = 0.10 and 0.18), never in a cluster.
 
 **Why the earlier figure's band looked wrong.** The grey band in
 `*_axis_decoding.png` is the highest of the four readouts' null 95th
@@ -69,8 +92,9 @@ of those nulls sit well above 0.5:
 - *Own axis and distinct part*: both directions come from the shuffled labels
   alone, so their nulls are narrow around 0.5 (95th percentile about 0.57).
 
-So the pink line could sit inside the band and still be significant. The new
-figure draws no band and lets each bar carry its own test.
+So the pink line could sit inside the band and still be significant. The
+2026-12-14 figure draws each readout's own band, so a line and the band it is
+tested against always share a colour.
 
 ## Figure caption, full four-panel figure (draft)
 

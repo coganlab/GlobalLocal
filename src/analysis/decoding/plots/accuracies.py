@@ -867,6 +867,12 @@ def plot_accuracies_with_multiple_sig_clusters(
 
         ax.set_xlabel(xlabel)
         ax.set_ylabel(ylabel)
+        # Centre the y label on the drawn spine (the data range), not on the
+        # whole axes, which also holds the significance strip above it
+        # (2026-12-14: labels sat up to 3 mm high). Only y is set: matplotlib
+        # keeps placing x clear of the tick labels.
+        axes_lo, axes_hi = ax.get_ylim()
+        ax.yaxis.label.set_y((0.5 * (data_lo + data_hi) - axes_lo) / (axes_hi - axes_lo))
         if title:
             # Clear the top significance row, which sits just inside the axes.
             ax.set_title(title, pad=0.6 * base_fontsize if rows else 4)

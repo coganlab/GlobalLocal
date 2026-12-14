@@ -281,11 +281,13 @@ def summarize(observed, null=None, single_code=None, summary_windows=None, alpha
     the mean accuracy of each single-code surrogate. Per (variable, method,
     window): mean accuracy over repeats, its SD, and
 
-        null_hi, p, above_chance        against the shuffle null: the
-                                        (1 - alpha) percentile, pointwise p,
-                                        and run-length clusters
-        single_mean, single_hi, p_single, above_single, below_single
-                                        the same against the single-code
+        null_lo, null_hi, p, above_chance
+                                        against the shuffle null: its alpha
+                                        and (1 - alpha) percentiles (a
+                                        figure's band), pointwise p, and
+                                        run-length clusters
+        single_mean, null_lo_single, null_hi_single, p_single, above_single,
+        below_single                    the same against the single-code
                                         surrogates: is the accuracy above
                                         (or below) what one code plus noise
                                         gives?
@@ -312,7 +314,8 @@ def summarize(observed, null=None, single_code=None, summary_windows=None, alpha
             col = '' if ref_name == 'chance' else '_single'
             if ref_name == 'single':
                 t['single_mean'] = ref.mean(0)
-            t[f'null_hi{col}' if col else 'null_hi'] = np.percentile(ref, pct, axis=0)
+            t[f'null_hi{col}'] = np.percentile(ref, pct, axis=0)
+            t[f'null_lo{col}'] = np.percentile(ref, 100 - pct, axis=0)    # a band's lower edge
             t[f'p{col}'] = ((ref >= mean).sum(0) + 1) / (len(ref) + 1)
             t['above_chance' if ref_name == 'chance' else 'above_single'] = shared_windows(
                 mean, ref, percentile=pct, cluster_percentile=pct)

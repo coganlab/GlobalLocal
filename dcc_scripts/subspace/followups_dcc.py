@@ -19,6 +19,12 @@ subfolder of it:
                          null_block.npz
       adaptation_direction.csv, adaptation_direction_summary.json
 
+  direction_recovery/    (§19, `run_direction_recovery`, 2026-12-14) the
+                         direction classification checked against the real
+                         noise: an LWPS change of the observed size planted
+                         along each reference direction, N_SIM times each
+      direction_recovery.csv, direction_recovery_summary.json
+
   axis_decoding/         (§20, `run_axis_decoding`) each variable decoded from
                          its axis's specific part, the shared part, and with
                          the shared part removed, against chance and against
@@ -28,7 +34,7 @@ subfolder of it:
 
 `run_config.json` in each subfolder records every setting and seed.
 Driven by run_coding_axes_dcc.py with ANALYSIS=swap_test,
-adaptation_direction or axis_decoding.
+adaptation_direction, direction_recovery or axis_decoding.
 """
 import os
 import sys
@@ -60,7 +66,7 @@ from dcc_scripts.subspace.subspace_figures import (plot_swap_test, plot_axis_dec
 # Seeds of the follow-ups, offsets from the run's SEED beyond those
 # coding_axes_dcc.main uses (0-9), so no draw repeats one of the run's.
 SEED_OFFSETS = dict(swap=10, swap_sims=11, decoding=12, decoding_null_congruency=13,
-                    decoding_null_switchType=14, decoding_sims=15)
+                    decoding_null_switchType=14, decoding_sims=15, recovery=16)
 
 
 def _json(obj, path):
@@ -233,6 +239,88 @@ def run_adaptation_direction(args):
     return table, summary
 
 
+def _one_recovery(labels, hg, n_win, codes, direction, size, axis_label, i, seed, args):
+    rng = np.random.default_rng(seed)
+    sim, x = ct.planted_adaptation_surrogate(labels, hg, codes, direction, size, rng)
+    table, _ = ct.adaptation_directions(
+        sim, x[:, :n_win], x[:, n_win:], axis_labels=[axis_label], n_splits=args.n_splits,
+        seed=int(rng.integers(2 ** 31)), remove_mean=args.remove_mean, n_boot=args.n_boot,
+        alpha=args.alpha, boot_unit=args.boot_unit)
+    row = table.set_index('adaptation').loc['LWPS']
+    return dict(planted=direction, sim=i, seed=int(seed),
+                **{c: row[c] for c in ('own_component', 'own_lo', 'own_hi', 'other_component',
+                                       'other_lo', 'other_hi', 'rho', 'rho_lo', 'rho_hi',
+                                       'r_own', 'r_other', 'cross', 'k', 'benchmark_shared',
+                                       'benchmark_whole', 'benchmark_specific',
+                                       'classification')})
+
+
+def run_direction_recovery(args):
+    """Does the direction classification recover a known LWPS change when the
+    noise is the data's own? For each reference direction, N_SIM surrogates
+    (`ct.planted_adaptation_surrogate`): the real noise under a fresh design,
+    the two codes at their observed reproducible sizes and noise-corrected
+    alignment (`ct.planted_codes`, first axis window), and an LWPS change as
+    large as the observed one (its in-plane length, from this run's
+    adaptation_direction.csv) along that direction; each scored by the
+    unchanged `ct.adaptation_directions` (no block null, so every row is
+    classified). The summary gives, per planted direction, how often each
+    classification came out, the mean rho and the mean benchmarks."""
+    out = _out_dir(args, 'direction_recovery')
+    observed = pd.read_csv(_run_file(args, os.path.join('adaptation_direction',
+                                                        'adaptation_direction.csv')))
+    labels, hg_windows, axis_hg, axis_labels, _ = load_windows(args)
+    obs = observed[(observed['axes'] == axis_labels[0])
+                   & (observed['adaptation'] == 'LWPS')].iloc[0]
+    # the observed change's length in the plane (oblique coordinates a, b on
+    # unit axes with cosine `cross`: |a c + b s|)
+    size = float(np.sqrt(obs['own_component'] ** 2 + obs['other_component'] ** 2
+                         + 2 * obs['own_component'] * obs['other_component'] * obs['cross']))
+    codes = ct.planted_codes(labels, axis_hg, axis=0, n_splits=args.n_splits, seed=args.seed,
+                             remove_mean=args.remove_mean)
+    n_win = hg_windows.shape[1]
+    hg = np.column_stack([hg_windows, axis_hg[:, :1]])
+    del hg_windows, axis_hg
+    seed = args.seed + SEED_OFFSETS['recovery']
+    seeds = np.random.default_rng(seed).integers(2 ** 31, size=(len(ct.DIRECTIONS), args.n_sim))
+    print(f"planting LWPS changes of size {size:.3f} (observed in-plane length); planted "
+          f"codes' alignment k = {codes['k']:.3f}; {args.n_sim} surrogates per direction")
+    t0 = time.time()
+    rows = Parallel(n_jobs=args.n_jobs, verbose=5)(
+        delayed(_one_recovery)(labels, hg, n_win, codes, d, size, axis_labels[0], i,
+                               int(seeds[j, i]), args)
+        for j, d in enumerate(ct.DIRECTIONS) for i in range(args.n_sim))
+    print(f"{len(rows)} surrogates in {time.time() - t0:.0f} s")
+    table = pd.DataFrame(rows)
+    table.to_csv(os.path.join(out, 'direction_recovery.csv'), index=False)
+
+    summary = dict(size=size, planted_k=codes['k'], n_electrodes=int(len(codes['electrodes'])),
+                   observed=dict(rho=float(obs['rho']), rho_lo=float(obs['rho_lo']),
+                                 rho_hi=float(obs['rho_hi']), k=float(obs['k']),
+                                 classification=obs['classification'],
+                                 **{f'benchmark_{d}': float(obs[f'benchmark_{d}'])
+                                    for d in ct.DIRECTIONS}),
+                   planted={})
+    for d, g in table.groupby('planted'):
+        summary['planted'][d] = dict(
+            n=int(len(g)),
+            classified={c: float((g['classification'] == c).mean())
+                        for c in (*ct.DIRECTIONS, 'ambiguous', 'none')},
+            rho_mean=float(g['rho'].mean()), rho_median=float(g['rho'].median()),
+            # does rho's CI hold the planted direction's own benchmark (coverage)?
+            ci_holds_benchmark=float(((g['rho_lo'] <= g[f'benchmark_{d}'])
+                                      & (g[f'benchmark_{d}'] <= g['rho_hi'])).mean()),
+            **{f'benchmark_{b}_mean': float(g[f'benchmark_{b}'].mean()) for b in ct.DIRECTIONS})
+    _json(summary, os.path.join(out, 'direction_recovery_summary.json'))
+    _json(dict(analysis='direction_recovery', run_dir=args.save_dir, seed=seed,
+               n_sim=args.n_sim, n_splits=args.n_splits, n_boot=args.n_boot,
+               boot_unit=args.boot_unit, alpha=args.alpha, axes=axis_labels[0], size=size),
+          os.path.join(out, 'run_config.json'))
+    for d, s in summary['planted'].items():
+        print(d, {k: (round(v, 3) if isinstance(v, float) else v) for k, v in s.items()})
+    return table, summary
+
+
 # ---------------------------------------------------------------------------
 # §20 decoding along the axes with the shared part removed
 # ---------------------------------------------------------------------------
@@ -303,4 +391,4 @@ def run_axis_decoding(args):
 
 
 ANALYSES = dict(swap_test=run_swap_test, adaptation_direction=run_adaptation_direction,
-                axis_decoding=run_axis_decoding)
+                direction_recovery=run_direction_recovery, axis_decoding=run_axis_decoding)

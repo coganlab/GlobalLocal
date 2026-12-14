@@ -514,3 +514,49 @@ def test_a_planted_lwps_change_is_classified_along_its_direction(direction):
                                         abs=1e-6)
     assert lwps['classification'] == direction
     assert lwps['reported']                    # no null: every row is reported
+
+
+# --- the real-noise check of the direction classification (2026-12-14) -----
+
+def _codes_data(seed=3, noise=0.0):
+    rng = np.random.default_rng(seed)
+    c, s = rng.normal(size=(2, N_ELEC))
+    df, times = _trial_long(c, s, n_subj=N_SUBJ, n_elec=N_ELEC, n_time=2, noise=noise,
+                            seed=seed)
+    hg, _ = sfs.window_means(df['hg'].to_numpy(), times, 1, 1)
+    axis = ct.axis_window_means(df['hg'].to_numpy(), times, [(times[0], times[-1])])
+    return df.drop(columns='hg'), hg, axis, np.tile(c, N_SUBJ), np.tile(s, N_SUBJ)
+
+
+def test_planted_codes_are_the_noise_free_codes():
+    labels, _, axis, c, s = _codes_data()
+    codes = ct.planted_codes(labels, axis, n_splits=4)
+    assert np.linalg.norm(codes['c']) == pytest.approx(np.linalg.norm(c))
+    assert np.linalg.norm(codes['s']) == pytest.approx(np.linalg.norm(s))
+    unit = lambda v: v / np.linalg.norm(v)
+    assert codes['k'] == pytest.approx(unit(c) @ unit(s))
+    assert codes['c'] / np.linalg.norm(codes['c']) == pytest.approx(unit(c))
+
+
+@pytest.mark.parametrize('direction', ['shared', 'whole', 'specific'])
+def test_a_change_planted_by_the_surrogate_is_classified_along_its_direction(direction):
+    # noise-free data: the "real noise" is 0, so the surrogate is exactly the
+    # two codes plus the planted change, and rho takes its noise-free value
+    labels, hg, axis, _, _ = _codes_data()
+    codes = ct.planted_codes(labels, axis, n_splits=4)
+    sim, x = ct.planted_adaptation_surrogate(labels, np.column_stack([hg, axis]), codes,
+                                             direction, 0.4, np.random.default_rng(0))
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        table, _ = ct.adaptation_directions(sim, x[:, :hg.shape[1]], x[:, hg.shape[1]:],
+                                            ['all'], n_splits=4, n_boot=100, seed=1)
+    lwps = table.set_index('adaptation').loc['LWPS']
+    k = codes['k']
+    assert lwps['rho'] == pytest.approx({'shared': 1.0, 'whole': 0.0, 'specific': -k}[direction],
+                                        abs=1e-6)
+    assert lwps['classification'] == direction
+    # the change's size: 25 % minus 75 % separation, read in the plane
+    own, other = lwps['own_component'], lwps['other_component']
+    assert np.sqrt(own ** 2 + other ** 2 + 2 * own * other * k) == pytest.approx(0.4)
+    # and LWPC, with nothing planted, does not move
+    assert table.set_index('adaptation').loc['LWPC', 'own_component'] == pytest.approx(0, abs=1e-9)

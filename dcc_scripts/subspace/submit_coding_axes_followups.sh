@@ -36,6 +36,7 @@ for A in $ANALYSES; do
     case $A in
         swap_test)            CORES=32; MEM=128G; SIMS=${SWAP_SIMS:-500} ;;
         adaptation_direction) CORES=8;  MEM=64G;  SIMS=0 ;;
+        direction_recovery)   CORES=32; MEM=128G; SIMS=${RECOVERY_SIMS:-100} ;;   # needs adaptation_direction
         axis_decoding)        CORES=32; MEM=128G; SIMS=${DECODING_SIMS:-100} ;;
         *) echo "unknown analysis $A"; exit 1 ;;
     esac

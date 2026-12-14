@@ -825,11 +825,15 @@ def plot_axis_decoding(table, out_path, time_label=time_axis_label()):
 # The supplementary readout figure (2026-12-11): the variable's own axis split
 # into its two parts, the shared part (its projection onto the other
 # variable's axis, so decoded along that axis) and the distinct part (the rest,
-# at right angles to it), each with the reference it is judged against.
-# (The bisector readout was drawn too until the user's decision the same day.)
-# method, colour, label, single-code test (which side of one code the claim is on).
-READOUT_ROWS = (('specific', INK, 'Distinct (⊥ other axis)', 'above_single'),
-                ('other', CROSS, 'Shared (along other axis)', 'below_single'))
+# at right angles to it). (The bisector readout was drawn too until the user's
+# decision of 2026-12-11. The single-code references were dotted mean lines
+# for both readouts until 2026-12-14; since then the shuffle nulls are bands,
+# and the single-code reference is a dashed band on the shared readout only,
+# the one readout tested against it in the text.)
+# method, colour, label.
+READOUT_ROWS = (('specific', INK, 'Distinct (⊥ other axis)'),
+                ('other', CROSS, 'Shared (along other axis)'))
+ONE_CODE_READOUT = 'other'
 
 
 def plot_axis_readouts(table, out_path, time_label=time_axis_label()):
@@ -838,16 +842,17 @@ def plot_axis_readouts(table, out_path, time_label=time_axis_label()):
 
     Solid lines: mean accuracy over CV repeats along the two parts of the
     variable's own axis, the distinct part and the shared part (along the
-    other variable's axis); dotted, in the same colour: the mean over
-    single-code surrogates (one code, the real noise), the reference for the
-    distinct part (is it above one code?) and the shared part (is it below?).
-    No chance band: each readout has its own shuffle null, and the shared
-    part's sits above 0.5 (its direction is the intact other axis), so one
-    band would misstate it.
-    Bars, in the line's colour: thick, windows above its own shuffle null;
-    thin, windows beyond one code on the claimed side (both run-length
-    clusters). ``table`` is `axis_decoding.summarize`'s, with
-    'below_single'."""
+    other variable's axis). Shaded, in each line's colour: that readout's own
+    label-shuffle null, 5th to 95th percentile (its top edge is the test's
+    threshold). Each readout gets its own band because the nulls differ: the
+    shared part's direction is the intact other axis, so its null keeps the
+    real signal with a random sign and is far wider than the distinct part's.
+    Dashed, on the shared readout (`ONE_CODE_READOUT`): the 5th to 95th
+    percentile of the single-code data sets (one shared code, real noise), the
+    reference for 'the two variables share less than one code would'. Bars,
+    in the line's colour: thick, windows above its own shuffle null; thin,
+    windows below the single-code data (both run-length clusters). ``table``
+    is `axis_decoding.summarize`'s, with 'null_lo' and 'null_lo_single'."""
     t = np.unique(table['window_center'].to_numpy())
     half = np.median(np.diff(t)) / 2 if len(t) > 1 else 0.05
     with plt.rc_context(RC):
@@ -855,17 +860,22 @@ def plot_axis_readouts(table, out_path, time_label=time_axis_label()):
         for ax, var in zip(axes, ('congruency', 'switchType')):
             sub = table[table['variable'] == var]
             ax.axhline(0.5, color=MUTED, lw=0.5, zorder=0)
-            rows = [(sub[sub['method'] == m].sort_values('window'), c, lab, test)
-                    for m, c, lab, test in READOUT_ROWS]
-            top = max(max(d['accuracy'].max(), d['single_mean'].max() if test else 0)
-                      for d, c, lab, test in rows)
+            rows = [(sub[sub['method'] == m].sort_values('window'), c, lab)
+                    for m, c, lab in READOUT_ROWS]
+            top = max(d[c].max() for d, _, _ in rows
+                      for c in ('accuracy', 'null_hi', 'null_hi_single') if c in d)
             bar = 0
-            for d, color, label, test in rows:
+            for d, color, label in rows:
+                ax.fill_between(t, d['null_lo'], d['null_hi'], color=color, alpha=BAND_ALPHA,
+                                lw=0, zorder=0)
                 ax.plot(t, d['accuracy'], color=color, lw=LW, label=label)
-                if test:
-                    ax.plot(t, d['single_mean'], color=color, ls=':', lw=LW)
-                for flag, lw in (('above_chance', 2), (test, 0.8)):
-                    if not flag or not d[flag].any():
+                flags = [('above_chance', 2)]
+                if d['method'].iloc[0] == ONE_CODE_READOUT:
+                    for edge in ('null_lo_single', 'null_hi_single'):
+                        ax.plot(t, d[edge], color=color, ls='--', lw=0.8, zorder=1)
+                    flags.append(('below_single', 0.8))
+                for flag, lw in flags:
+                    if not d[flag].any():
                         continue
                     for start, end in true_runs(d[flag].to_numpy(bool)):
                         ax.hlines(top + 0.03 + 0.025 * bar, t[start] - half, t[end] + half,
@@ -876,8 +886,10 @@ def plot_axis_readouts(table, out_path, time_label=time_axis_label()):
             ax.set_xlabel(time_label)
         axes[0].set_ylabel(ACCURACY_LABEL)
         handles, labels = axes[1].get_legend_handles_labels()
-        handles.append(plt.Line2D([], [], color=MUTED, ls=':', lw=LW))
-        labels.append('one code, same noise')
+        handles.append(plt.Rectangle((0, 0), 1, 1, color=MUTED, alpha=BAND_ALPHA, lw=0))
+        labels.append('shuffle, 5th–95th pct.')
+        handles.append(plt.Line2D([], [], color=CROSS, ls='--', lw=0.8))
+        labels.append('one code, 5th–95th pct.')
         axes[1].legend(handles, labels, loc='upper left', bbox_to_anchor=(1.02, 1),
                        frameon=False, borderaxespad=0, handlelength=1.6,
                        fontsize=FONT_SIZE - 2)

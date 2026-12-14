@@ -934,3 +934,90 @@ def adaptation_directions(df, hg_windows, axis_hg, axis_labels=None, n_splits=20
                    alpha=alpha, remove_mean=bool(remove_mean),
                    n_null=None if null is None else int(len(null['contrasts'])))
     return table, summary
+
+
+# ---------------------------------------------------------------------------
+# Checking the direction classification against real noise (2026-12-14)
+# ---------------------------------------------------------------------------
+
+def planted_codes(df, axis_hg, axis=0, n_splits=200, seed=0, remove_mean=False):
+    """The two codes `planted_adaptation_surrogate` plants, fitted to the real
+    axes of axis window `axis` (a column of `axis_hg`), on the same halves as
+    `adaptation_directions` (same `n_splits`, `seed`).
+
+    Sizes and alignment are the reproducible ones, so that with the real
+    noise added back the estimated axes have, in expectation, the observed
+    reliabilities and cross cosine: |c|^2 and |s|^2 are the split-averaged
+    sum_e c_A c_B and s_A s_B, and the codes' cosine k is the split-averaged
+    cross product (c_A s_B + c_B s_A) / 2 over sqrt(|c|^2 |s|^2), the
+    noise-corrected alignment. c points along the observed congruency axis;
+    s lies in the observed plane at angle arccos(k) from it.
+
+    Returns ``dict(electrodes, c, s, k)``: c, s are (electrodes,) vectors in HG
+    units, electrodes those defined on every split (`ca.axis_arrays`)."""
+    per = sfs.main_effect_mean_diffs(df, np.asarray(axis_hg, float)[:, [axis]],
+                                     remove_mean=remove_mean,
+                                     halves=sfs.shared_halves(df, n_splits=n_splits, seed=seed))
+    _, a = ca.axis_arrays(per)
+    electrodes = ca._complete_rows(per).drop_duplicates('electrode')['electrode'].to_numpy()
+    cA, cB, sA, sB = (a[col][0] for col in ('mxA', 'mxB', 'myA', 'myB'))   # (splits, electrodes)
+    energy_c = np.clip(np.mean((cA * cB).sum(-1)), 0, None)
+    energy_s = np.clip(np.mean((sA * sB).sum(-1)), 0, None)
+    energy_cs = np.mean(0.5 * ((cA * sB).sum(-1) + (cB * sA).sum(-1)))
+    k = float(np.clip(energy_cs / np.sqrt(energy_c * energy_s), -1, 1))
+    unit = lambda v: v / np.linalg.norm(v)
+    u1 = unit((cA + cB).mean(0))
+    s_bar = (sA + sB).mean(0)
+    u2 = unit(s_bar - (s_bar @ u1) * u1)
+    return dict(electrodes=electrodes, c=np.sqrt(energy_c) * u1,
+                s=np.sqrt(energy_s) * (k * u1 + np.sqrt(1 - k ** 2) * u2), k=k)
+
+
+def reference_direction(codes, variable, direction):
+    """The unit vector (over `codes['electrodes']`) of one of `DIRECTIONS` for
+    `variable`'s adaptation, from the planted (true) codes: 'shared', the
+    bisector of the two codes; 'whole', the variable's own code; 'specific',
+    its own code's part orthogonal to the other code. These are the
+    directions whose noise-free direction ratios are 1, 0 and -k."""
+    unit = lambda v: v / np.linalg.norm(v)
+    own, other = ((codes['c'], codes['s']) if variable == 'congruency'
+                  else (codes['s'], codes['c']))
+    u_own, u_other = unit(own), unit(other)
+    return {'shared': unit(u_own + u_other), 'whole': u_own,
+            'specific': unit(u_own - (u_own @ u_other) * u_other)}[direction]
+
+
+def planted_adaptation_surrogate(df, hg, codes, direction, size, rng, variable='switchType'):
+    """Trial data with two known codes and one known adaptation, on the real
+    noise and design: the check of `adaptation_directions` (does the
+    classification recover a change planted along each reference direction
+    when the noise is the data's own, not the benchmarks' assumption?).
+
+    1. Noise: `ca.real_noise`, so all real condition and block effects are
+       removed and a fresh random design is drawn.
+    2. Codes: `codes` (`planted_codes`), the congruency code c and the switch
+       code s, added as +/- half of each on the factor's two levels.
+    3. Adaptation: `variable`'s separation made larger by ``size`` in the
+       25 % blocks of its own proportion than in the 75 % blocks (each +/-
+       half), along `reference_direction` (its sign: towards the own code).
+
+    The planted values do not vary over time, so `hg` may hold windows and
+    axis-window means side by side (``np.column_stack``); each column gets
+    the same. Electrodes not in `codes` get nothing. Returns ``(df, hg)`` to
+    score like the real data.
+
+    (Considered: passing the change vector itself, which is more general, but
+    every use plants along a reference direction with a given size, so the
+    direction is built here.)"""
+    out, noise = ca.real_noise(df, hg, rng)
+    work, _ = sfs._proportion_work(out)
+    half = lambda col: np.where(work[col].to_numpy() == 1.0, 0.5, -0.5)
+    sign_c, sign_s = half('_scond'), half('_fcond')          # 1 = incongruent / switch
+    low_own = half('_smod' if variable == 'congruency' else '_fmod')   # 1 = 25 % block
+    sign_var = sign_c if variable == 'congruency' else sign_s
+    pos = pd.Index(codes['electrodes']).get_indexer(out['electrode'].to_numpy())
+    on = lambda v: np.where(pos >= 0, v[np.clip(pos, 0, None)], 0.0)
+    change = size * reference_direction(codes, variable, direction)
+    planted = (sign_c * on(codes['c']) + sign_s * on(codes['s'])
+               + sign_var * low_own * on(change))       # separation +size/2 in 25 %, -size/2 in 75 %
+    return out, noise + planted[:, None]

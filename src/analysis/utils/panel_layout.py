@@ -112,8 +112,11 @@ def save_panel_variants(draw, stem, geometry=None, formats=('png', 'pdf', 'tif')
         xlabel, ylabel = ax.get_xlabel(), ax.get_ylabel()
         paths = []
         for tag, (keep_x, keep_y) in VARIANTS.items():
-            ax.set_xlabel(xlabel if keep_x else '')
-            ax.set_ylabel(ylabel if keep_y else '')
+            # Change only the text: set_xlabel/set_ylabel would also reset the
+            # label's position to the axes centre, undoing a draw function
+            # that placed it (e.g. centred on the spine's bounds).
+            ax.xaxis.label.set_text(xlabel if keep_x else '')
+            ax.yaxis.label.set_text(ylabel if keep_y else '')
             paths += save_figure(fig, f'{stem}{tag}', formats, dpi, facecolor='white')
         plt.close(fig)
     return paths
