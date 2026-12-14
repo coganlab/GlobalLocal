@@ -103,10 +103,17 @@ already did the steps below; the folder was re-downloaded with them.
    each power panel beside its decoding panel:
    1. task sequence main effect: `fig3_switch_main_effect` | `fig4_switch_main_effect`
    2. congruency main effect: `fig3_congruency_main_effect` | `fig4_congruency_main_effect`
-   3. LWPS: `fig3_switch_x_switchprop_LWPS` | `fig4_LWPS`
-   4. LWPC: `fig3_congruency_x_incprop_LWPC` | `fig4_LWPC`
-   5. task sequence x inc. prop.: `fig3_switch_x_incprop_cross` | `fig4_switch_by_incprop_cross`
-   6. congruency x swi. prop.: `fig3_congruency_x_switchprop_cross` | `fig4_congruency_by_switchprop_cross`
+   3. LWPS: `fig3_switch_x_switchprop_LWPS_difference` | `fig4_LWPS`
+   4. LWPC: `fig3_congruency_x_incprop_LWPC_difference` | `fig4_LWPC`
+   5. task sequence x inc. prop.: `fig3_switch_x_incprop_cross_difference` | `fig4_switch_by_incprop_cross`
+   6. congruency x swi. prop.: `fig3_congruency_x_switchprop_cross_difference` | `fig4_congruency_by_switchprop_cross`
+
+   **Correction (2026-12-14):** rows 3-6 of the power column use the
+   `_difference` panels (two traces: the i − c or s − r effect in each block
+   type), as the main figure always has. The four-trace `fig3_<term>` files
+   (without `_difference`) belong only in the supplement. If you already
+   placed four-trace panels in main Fig 3, replace them. The decoding column
+   keeps the plain `fig4_*` panels, not their `_difference` versions.
 
    Use the `_noxlabel` files for rows 1-5 and the full files for row 6, so
    only the bottom row carries "Time from stimulus onset (s)". Put the row
@@ -114,8 +121,7 @@ already did the steps below; the folder was re-downloaded with them.
    the two columns ("High-gamma power" / "Decoding" as column titles). Leave
    about 2 mm between rows so each panel's significance bars clear the row
    above. The whole figure is about 180 x 245 mm. Build
-   `Supplement/Fig3_all_lpfc/` the same way. The `_difference` panels are
-   not used in this layout.
+   `Supplement/Fig3_all_lpfc/` the same way, with the same choice of files.
 
 ## Ground rules
 
