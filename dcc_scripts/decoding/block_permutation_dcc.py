@@ -25,6 +25,7 @@ from src.analysis.config.condition_registry import (
     get_block_permutation_settings, get_comparisons, get_context_comparison_kwargs,
     get_trace_labels)
 from src.analysis.decoding.accuracy_stats import find_contiguous_clusters
+from src.analysis.config.plotting_parameters import ACCURACY_LABEL
 from src.analysis.decoding.block_permutation import (
     MNE_OBJECT_TYPE, block_permutation_differences, block_permutation_test)
 
@@ -173,7 +174,7 @@ def _plot(table, null, path, title):
         for start, end in find_contiguous_clusters(table['cluster'].to_numpy() == sign):
             ax.plot([t[start], t[end]], [y, y], color='k', lw=3, ls=ls,
                     solid_capstyle='butt')
-    ax.set(xlabel='Time from stimulus (s)', ylabel='Accuracy difference', title=title)
+    ax.set(xlabel='Time from stimulus (s)', ylabel=f'{ACCURACY_LABEL} difference', title=title)
     ax.title.set_fontsize(8)
     ax.legend(fontsize=6, frameon=False)
     fig.tight_layout()

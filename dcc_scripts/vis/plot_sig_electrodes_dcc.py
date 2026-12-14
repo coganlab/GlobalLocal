@@ -459,10 +459,16 @@ def plot_roi_histogram(counts, title, save_path, color=(0.2, 0.4, 0.8), top_n=No
     print(f"  Saved ROI histogram -> {save_path} (+ .pdf)")
 
 
+LEGEND_MARKER_PT = 8   # legend dot diameter (points) for a set at the default brain marker size
+
+
 def plot_color_legend(entries, save_stem, formats=("svg", "pdf", "png", "tif")):
     """Save a standalone color legend for a brain figure, one row per entry.
 
-    ``entries`` is a list of ``(label, (r, g, b))`` in draw order. The brain is
+    ``entries`` is a list of ``(label, (r, g, b), scale)`` in draw order, where
+    ``scale`` is the set's marker size on the brain relative to the default
+    (1 for most sets), so a set drawn small on the brain is small in its key
+    too. The brain is
     a screenshot, so its legend is a separate file: vector formats keep text as
     text (editable and scalable in Illustrator), the PNG is a preview and the
     TIFF the journal raster, both at ``TIFF_DPI``. Written to
@@ -470,9 +476,12 @@ def plot_color_legend(entries, save_stem, formats=("svg", "pdf", "png", "tif")):
     """
     if not entries:
         return
-    handles = [Line2D([], [], linestyle="none", marker="o", markersize=8,
+    # Floor at half size: a strictly scaled dot (0.2 / 0.45 of 8 pt) is lost
+    # beside the text, and half size still reads as clearly smaller.
+    handles = [Line2D([], [], linestyle="none", marker="o",
+                      markersize=LEGEND_MARKER_PT * max(scale, 0.5),
                       markerfacecolor=color, markeredgecolor="none", label=label)
-               for label, color in entries]
+               for label, color, scale in entries]
     save_legend(handles, save_stem, formats=formats, dpi=TIFF_DPI)
     print(f"  Saved legend -> {save_stem}.{{{','.join(formats)}}}")
 
@@ -625,13 +634,15 @@ def main(args):
         fig.close()
 
     # Legend for the combined figure, in draw order. Each label carries the
-    # condition's full electrode count (n_electrodes above), not what's drawn.
+    # condition's full electrode count (n_electrodes above), not what's drawn,
+    # and a dot scaled like the set's markers on the brain (since 2026-12-10).
     legend_entries = [
         (f"{args.conditions[name].get('label', name)} (n = {counts[name]['n_electrodes']})",
-         args.conditions[name]["color"])
+         args.conditions[name]["color"],
+         args.conditions[name].get("size", args.size) / args.size)
         for name, indices in plot_groups.items() if indices]
     if overlap:
-        legend_entries.append((f"Shared by >1 set (n = {len(overlap)})", overlap_color))
+        legend_entries.append((f"Shared by >1 set (n = {len(overlap)})", overlap_color, 1.0))
     plot_color_legend(legend_entries,
                       os.path.join(args.save_dir, f"legend_{combined_name}"))
 

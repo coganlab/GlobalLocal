@@ -28,6 +28,7 @@ from collections import OrderedDict
 from matplotlib.colors import to_rgb
 
 from src.analysis.config.rois import rois_dict
+from src.analysis.config.plotting_parameters import ELECTRODE_SET_COLORS
 
 # ===========================================================================
 # Colors
@@ -218,7 +219,7 @@ LPFC_ROIS = {LPFC_ROI: rois_dict[LPFC_ROI]}
 # contrast between the two LPFC sets than ELECTRODE_SET_COLORS gives.
 BRAIN_SET_COLORS = {'all_recon': (0.85, 0.85, 0.85),
                     'all_lpfc': to_rgb('#C7E9C0'),
-                    'sig_lpfc': to_rgb('#00441B')}
+                    'sig_lpfc': to_rgb(ELECTRODE_SET_COLORS['sig'])}   # shared with the line plots since 2026-12-11
 
 ELECTRODE_PLOT_SETS = OrderedDict([
     ("all_lpfc", all_chans(ANOVA_EPOCHS_ROOT, color=(0.0, 0.7, 0.0))),

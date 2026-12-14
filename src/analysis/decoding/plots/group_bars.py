@@ -4,7 +4,7 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 
-from src.analysis.config.plotting_parameters import ELECTRODE_SET_COLORS
+from src.analysis.config.plotting_parameters import ELECTRODE_SET_COLORS, ACCURACY_LABEL
 from .style import nature_style
 
 # Groups named in ELECTRODE_SET_COLORS (sig, nonsig, all) take the paper's
@@ -67,8 +67,8 @@ def plot_group_accuracy_bars(result, out_stem, title=None, base_fontsize=9.0):
         ax.set_xticks(range(len(groups)))
         ax.set_xticklabels([f"{g}\n(n = {n})" for g, n in
                             zip(groups, summary['n_electrodes'])])
-        ax.set_ylabel(f"accuracy, {result['n_match']} electrodes per group"
-                      if result['n_match'] is not None else "accuracy, all electrodes per group")
+        ax.set_ylabel(f"{ACCURACY_LABEL}, {result['n_match']} electrodes per group"
+                      if result['n_match'] is not None else f"{ACCURACY_LABEL}, all electrodes per group")
         lo = min(0.4, float(summary['chance'].min()) - 0.05)
         ax.set_ylim(lo, top + step * (len(tests) + 1.5))
         ax.axhline(0.5, color='#cfcfcf', lw=0.6, zorder=0)

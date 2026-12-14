@@ -14,6 +14,7 @@ from typing import Dict, Optional, Union, List, Tuple
 
 from ..accuracy_stats import find_contiguous_clusters
 from ..plots.style import NATURE_STYLE, nature_style
+from src.analysis.config.plotting_parameters import ACCURACY_LABEL
 
 def plot_accuracies_nature_style(
     time_points: np.ndarray,
@@ -30,7 +31,7 @@ def plot_accuracies_nature_style(
     colors: Optional[Dict[str, str]] = None,
     linestyles: Optional[Dict[str, str]] = None,
     title: Optional[str] = None,
-    ylabel: str = "Accuracy",
+    ylabel: str = ACCURACY_LABEL,
     ylim: Tuple[float, float] = (0.0, 1.0),  # CHANGED: Default Y-axis is now 0 to 1
     xlim: Tuple[float, float] = (-1.0, 1.5),
     single_column: bool = True,
@@ -173,7 +174,7 @@ def plot_accuracies_nature_style(
         # changed to response
         # ax.set_xlabel('Time from response onset (s)', fontsize=12)
         ax.set_xlabel('Time from stimulus onset (s)', fontsize=12)
-        ax.set_ylabel("Accuracy", fontsize=12)
+        ax.set_ylabel(ACCURACY_LABEL, fontsize=12)
         
         # Set axis limits
         ax.set_ylim(ylim)
@@ -454,7 +455,7 @@ def plot_true_vs_shuffle_accuracies(time_points, accuracies_true, accuracies_shu
     plt.xlim(-1, 1.5)  # X-axis limits
 
     plt.xlabel('Time from Stim Onset (s)')
-    plt.ylabel('Accuracy')
+    plt.ylabel(ACCURACY_LABEL)
     plt.title(f'Decoding Accuracy over Time for {condition_comparison} in ROI {roi}')
     plt.legend()
     
@@ -578,7 +579,7 @@ def plot_accuracies_with_multiple_sig_clusters(
     colors: Optional[Dict[str, str]] = None,
     linestyles: Optional[Dict[str, str]] = None,
     title: Optional[str] = None,
-    ylabel: str = "Accuracy",
+    ylabel: str = ACCURACY_LABEL,
     ylim: Tuple[float, float] = (0.0, 1.0),
     xlim: Optional[Tuple[float, float]] = None,
     single_column: bool = True,

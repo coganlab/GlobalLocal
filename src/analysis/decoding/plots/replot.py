@@ -33,6 +33,7 @@ from src.analysis.decoding.anova_electrode_selection import (
     short_decoding_figure_title,
 )
 from .accuracies import plot_accuracies_with_multiple_sig_clusters
+from src.analysis.config.plotting_parameters import ACCURACY_LABEL
 
 __all__ = [
     'BLOCK_BALANCED_DECODING_CONDITIONS',
@@ -388,7 +389,7 @@ def replot_master_results(
     context = get_context_comparison_kwargs(condition_label) or {}
     # The registry already names the y-axis per analysis; only analyses with
     # no context comparison fall back to the generic label.
-    ylabel = context.get('ylabel', 'Decoding accuracy')
+    ylabel = context.get('ylabel', ACCURACY_LABEL)
 
     written = []
     for roi in rois:
@@ -480,7 +481,7 @@ def context_comparison_panel(master, roi):
         linestyles={label_1: linestyles.get(comp1, '-'),
                     label_2: linestyles.get(comp2, '-'),
                     shuffle_label: linestyles.get(shuffle_key, '--')},
-        ylabel=context.get('ylabel', 'Decoding accuracy'),
+        ylabel=context.get('ylabel', ACCURACY_LABEL),
         labels=(label_1, label_2),
         condition_name=condition_name,
     )
@@ -511,7 +512,7 @@ def _replot_context_comparison(master, context, roi, unit, time_points,
         roi=roi,
         save_dir=out_dir,
         timestamp=timestamp,
-        ylabel=context.get('ylabel', 'Decoding accuracy'),
+        ylabel=context.get('ylabel', ACCURACY_LABEL),
         ylim=ylim,
         show_chance_level=False,
         show_sig_legend=True,
@@ -546,7 +547,7 @@ def _replot_context_comparison(master, context, roi, unit, time_points,
                 colors={diff_label: '#404040'},
                 linestyles={diff_label: '-'},
                 ylim=diff_ylim,
-                ylabel='Accuracy difference',
+                ylabel=f'{ACCURACY_LABEL} difference',
                 show_chance_level=True,
                 chance_level=0,
                 filename_suffix=f'{filename_suffix}_ACC_DIFFERENCE',

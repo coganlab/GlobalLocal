@@ -1,3 +1,9 @@
+# Axis titles shared by every paper figure (2026-12-11), so decoding and power
+# axes read the same everywhere: decoding accuracy and high-gamma power
+# (z-scored against the pre-stimulus baseline).
+ACCURACY_LABEL = 'accuracy'
+POWER_LABEL = 'HG power (z)'
+
 # Block-proportion colours shared by every paper figure (behavioural bars,
 # power traces, decoding, subspace, brain-behaviour scatter): Wong (2011)
 # colour-blind-safe palette, light = 25 % block, dark = 75 % block.
@@ -14,11 +20,14 @@ PROPORTION_COLORS = {
 # non-significant rest in grey. Green stays clear of the proportion colours
 # (orange / blue) and of the red / blue / black univariate brain plots.
 # 2026-11-30: was Wong yellow '#F0E442' / dark olive '#857300'; the yellow was
-# too pale on white (reviewer comment on Fig 2).
+# too pale on white (reviewer comment on Fig 2). 2026-12-11: sig darkened from
+# '#1B7837' to the coverage brain's '#00441B', so the task-significant set is one
+# colour in every figure; 'all' keeps '#7FBF7B' (the brain's pale '#C7E9C0' is
+# too faint as a line).
 # univariate (congruency and/or switch-type main-effect electrodes; supplement
 # curve only): Wong reddish purple, between the red congruency and blue
 # switch-type brain-plot colours.
-ELECTRODE_SET_COLORS = {'sig': '#1B7837', 'all': '#7FBF7B', 'nonsig': '#999999',
+ELECTRODE_SET_COLORS = {'sig': '#00441B', 'all': '#7FBF7B', 'nonsig': '#999999',
                         'univariate': '#CC79A7'}
 
 # Electrode-count curves (accuracy vs number of electrodes): one y axis for

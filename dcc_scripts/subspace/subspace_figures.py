@@ -21,7 +21,7 @@ matplotlib.use('Agg')          # headless / cluster
 import matplotlib.pyplot as plt
 
 from src.analysis.decoding.accuracy_stats import find_contiguous_clusters
-from src.analysis.config.plotting_parameters import PROPORTION_COLORS
+from src.analysis.config.plotting_parameters import PROPORTION_COLORS, ACCURACY_LABEL
 from src.analysis.decoding.plots.style import nature_style
 from src.analysis.utils.panel_layout import save_figure
 
@@ -813,10 +813,72 @@ def plot_axis_decoding(table, out_path, time_label=time_axis_label()):
                     ax.set_title(_sentence(NAMES['congruency' if var == 'congruency'
                                                  else 'switch']), fontsize=FONT_SIZE)
                 if col == 0:
-                    ax.set_ylabel('Decoding accuracy')
+                    ax.set_ylabel(ACCURACY_LABEL)
                 if row == 1:
                     ax.set_xlabel(time_label)
                 if col == 1:
                     ax.legend(loc='upper left', bbox_to_anchor=(1.02, 1), frameon=False,
                               borderaxespad=0, handlelength=1.6, fontsize=FONT_SIZE - 2)
+        return _save(fig, _stem(out_path))
+
+
+# The supplementary readout figure (2026-12-11): the variable's own axis split
+# into its two parts, the shared part (its projection onto the other
+# variable's axis, so decoded along that axis) and the distinct part (the rest,
+# at right angles to it), each with the reference it is judged against.
+# (The bisector readout was drawn too until the user's decision the same day.)
+# method, colour, label, single-code test (which side of one code the claim is on).
+READOUT_ROWS = (('specific', INK, 'Distinct (⊥ other axis)', 'above_single'),
+                ('other', CROSS, 'Shared (along other axis)', 'below_single'))
+
+
+def plot_axis_readouts(table, out_path, time_label=time_axis_label()):
+    """The axis decoding's single-direction readouts as one row (one panel per
+    variable), for the supplement backing 'ceiling > cross'.
+
+    Solid lines: mean accuracy over CV repeats along the two parts of the
+    variable's own axis, the distinct part and the shared part (along the
+    other variable's axis); dotted, in the same colour: the mean over
+    single-code surrogates (one code, the real noise), the reference for the
+    distinct part (is it above one code?) and the shared part (is it below?).
+    No chance band: each readout has its own shuffle null, and the shared
+    part's sits above 0.5 (its direction is the intact other axis), so one
+    band would misstate it.
+    Bars, in the line's colour: thick, windows above its own shuffle null;
+    thin, windows beyond one code on the claimed side (both run-length
+    clusters). ``table`` is `axis_decoding.summarize`'s, with
+    'below_single'."""
+    t = np.unique(table['window_center'].to_numpy())
+    half = np.median(np.diff(t)) / 2 if len(t) > 1 else 0.05
+    with plt.rc_context(RC):
+        fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.5), sharey=True)
+        for ax, var in zip(axes, ('congruency', 'switchType')):
+            sub = table[table['variable'] == var]
+            ax.axhline(0.5, color=MUTED, lw=0.5, zorder=0)
+            rows = [(sub[sub['method'] == m].sort_values('window'), c, lab, test)
+                    for m, c, lab, test in READOUT_ROWS]
+            top = max(max(d['accuracy'].max(), d['single_mean'].max() if test else 0)
+                      for d, c, lab, test in rows)
+            bar = 0
+            for d, color, label, test in rows:
+                ax.plot(t, d['accuracy'], color=color, lw=LW, label=label)
+                if test:
+                    ax.plot(t, d['single_mean'], color=color, ls=':', lw=LW)
+                for flag, lw in (('above_chance', 2), (test, 0.8)):
+                    if not flag or not d[flag].any():
+                        continue
+                    for start, end in true_runs(d[flag].to_numpy(bool)):
+                        ax.hlines(top + 0.03 + 0.025 * bar, t[start] - half, t[end] + half,
+                                  color=color, lw=lw)
+                    bar += 1
+            ax.set_title(_sentence(NAMES['congruency' if var == 'congruency' else 'switch']),
+                         fontsize=FONT_SIZE)
+            ax.set_xlabel(time_label)
+        axes[0].set_ylabel(ACCURACY_LABEL)
+        handles, labels = axes[1].get_legend_handles_labels()
+        handles.append(plt.Line2D([], [], color=MUTED, ls=':', lw=LW))
+        labels.append('one code, same noise')
+        axes[1].legend(handles, labels, loc='upper left', bbox_to_anchor=(1.02, 1),
+                       frameon=False, borderaxespad=0, handlelength=1.6,
+                       fontsize=FONT_SIZE - 2)
         return _save(fig, _stem(out_path))

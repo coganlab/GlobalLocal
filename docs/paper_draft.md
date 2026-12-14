@@ -1338,7 +1338,20 @@ electrodes: LWPS from 0.56 s (was 0.50), switch effect 0.10 vs 0.04 (was
 no cross-effect cluster. All-lPFC mirror (supplement): the pooled design's
 cross clusters vanish (no cluster for any interaction); task-sequence main
 effect from 0.56 s (was 0.50). `report_task_responsive_numbers.py` now reads
-paper_panels' design (`--power-design two_way` gives the pooled numbers).*
+paper_panels' design (`--power-design two_way` gives the pooled numbers).
+**2026-12-11: four-way check (16 equal cells, the behavioral weighting) by
+Claude**, jobs 63686342–43, `report_task_responsive_numbers.py
+--power-design four_way`. Task-responsive: main effects as above (congruency
+from 0.31 s); LWPS from 0.88 s (block-balanced 0.56 s; 25 % 0.10 vs 75 %
+0.05, larger in 25 % in 72/129); **no post-stimulus LWPC cluster** (only
+−0.50–0.12 s, before the response, with a tiny effect of the opposite sign:
+25 % −0.02 vs 75 % 0.01); no cross effect. The 2026-11-10 four-way
+congruency × switch-proportion cluster (0.69–1.31 s, older selection) does
+not replicate. All lPFC: only pre-stimulus clusters for LWPC (−0.50–0.56 s)
+and task sequence × incongruent proportion (−0.75–0.31 s), both tiny (|effect|
+≤ 0.02). So the LWPC power interaction depends on the weighting of switch
+types within each block; decide whether the text reports it as design-
+dependent.*
 
 > Of the 332 lateral prefrontal electrodes (insula excluded; 20 participants),
 > 129 from 19 participants showed a high-gamma response to the stimulus on

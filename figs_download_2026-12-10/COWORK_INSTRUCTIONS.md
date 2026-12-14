@@ -68,7 +68,10 @@ already did the steps below; the folder was re-downloaded with them.
 5. **Fig 1 coverage brain:** re-rendered with the grey "All electrodes"
    contacts drawn smaller, so the brain and the green LPFC electrodes show
    through. Replace `Fig1_brain_coverage/brain_all_recon_elecs__all_lpfc_elecs__sig_lpfc_elecs.pdf`
-   (same name, same scale); the legend is unchanged.
+   (same name, same scale). The legend was also redrawn so the grey "All
+   electrodes" dot is smaller, like the grey contacts on the brain: replace
+   `Fig1_brain_coverage/legend_all_recon_elecs__all_lpfc_elecs__sig_lpfc_elecs.pdf`
+   (same name, same scale; text and colours unchanged).
 6. **Legends that touch data (hand fix in Illustrator, both new
    task-responsive supplements):** no new files for this. Move each legend
    into empty space in its panel (or just outside the axes, beside the
@@ -81,6 +84,38 @@ already did the steps below; the folder was re-downloaded with them.
      in the block-separation panel and in the trajectory panel.
    Check the matching main-text Fig 4 and Fig 5 panels too, and move any
    legend there that touches data in the same way.
+7. **Axis titles and the task-significant colour (2026-12-11):** every
+   decoding axis now reads "accuracy" and every power axis "HG power (z)"
+   (some read "Decoding accuracy" or "High gamma (z)"), and the
+   task-significant electrodes are the brain's dark green in the line plots.
+   Replace again, same names and scale:
+   - all `fig3_*` and `fig4_*` panels in `Fig3_power_and_decoding/` and
+     `Supplement/Fig3_all_lpfc/`;
+   - `Fig2_decoding_by_electrode_count/` (both curves) and the
+     `Supplement/electrode_count_*_bars/` files;
+   - `Fig2_power_trace_all_trials/` (dark-green trace).
+   If the layout has hand-typed axis titles, change them to the same words.
+8. **Figure 3: new layout, two columns (2026-12-11).** The single long column
+   is replaced by two columns: **a**, power (`fig3_*`), left; **b**, decoding
+   (`fig4_*`), right. Every panel was re-exported shorter (89 x 40 mm, was
+   89 x 60) with the time axis from −0.5 s (was −1.0 s), so six rows fit one page **at 100 %: do not scale the panels**;
+   the text is then at its real size against the data. Rows, top to bottom,
+   each power panel beside its decoding panel:
+   1. task sequence main effect: `fig3_switch_main_effect` | `fig4_switch_main_effect`
+   2. congruency main effect: `fig3_congruency_main_effect` | `fig4_congruency_main_effect`
+   3. LWPS: `fig3_switch_x_switchprop_LWPS` | `fig4_LWPS`
+   4. LWPC: `fig3_congruency_x_incprop_LWPC` | `fig4_LWPC`
+   5. task sequence x inc. prop.: `fig3_switch_x_incprop_cross` | `fig4_switch_by_incprop_cross`
+   6. congruency x swi. prop.: `fig3_congruency_x_switchprop_cross` | `fig4_congruency_by_switchprop_cross`
+
+   Use the `_noxlabel` files for rows 1-5 and the full files for row 6, so
+   only the bottom row carries "Time from stimulus onset (s)". Put the row
+   names (e.g. "LWPS") at the left edge of each row, and "a" / "b" above
+   the two columns ("High-gamma power" / "Decoding" as column titles). Leave
+   about 2 mm between rows so each panel's significance bars clear the row
+   above. The whole figure is about 180 x 245 mm. Build
+   `Supplement/Fig3_all_lpfc/` the same way. The `_difference` panels are
+   not used in this layout.
 
 ## Ground rules
 
@@ -214,3 +249,10 @@ and say so.
    outdated.
 8. `Supplement/electrode_set_table/` is a table (CSV / Markdown), not a
    figure. Leave it for the user.
+9. **New supplementary figure: decoding along the coding axes.** Use
+   `Supplement/axis_decoding/all_lpfc_axis_readouts.pdf` (one row, two
+   panels, legend at right) as its own supplementary figure, placed as is;
+   the caption is in `axis_decoding_supplement.md` ("Supplementary figure:
+   the two parts of each axis"). `task_responsive_axis_readouts.pdf` goes beside it or
+   below it as panel b if the user wants both sets; ask. Do not use the
+   four-panel `*_axis_decoding.pdf` files; they are for reference.

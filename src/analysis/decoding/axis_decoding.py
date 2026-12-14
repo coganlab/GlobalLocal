@@ -284,10 +284,11 @@ def summarize(observed, null=None, single_code=None, summary_windows=None, alpha
         null_hi, p, above_chance        against the shuffle null: the
                                         (1 - alpha) percentile, pointwise p,
                                         and run-length clusters
-        single_mean, single_hi, p_single, above_single
+        single_mean, single_hi, p_single, above_single, below_single
                                         the same against the single-code
                                         surrogates: is the accuracy above
-                                        what one code plus noise gives?
+                                        (or below) what one code plus noise
+                                        gives?
 
     `summary` adds, over `summary_windows`, the mean accuracy and its p against
     each reference ((1 + references at least as large) / (n + 1))."""
@@ -315,6 +316,11 @@ def summarize(observed, null=None, single_code=None, summary_windows=None, alpha
             t[f'p{col}'] = ((ref >= mean).sum(0) + 1) / (len(ref) + 1)
             t['above_chance' if ref_name == 'chance' else 'above_single'] = shared_windows(
                 mean, ref, percentile=pct, cluster_percentile=pct)
+            if ref_name == 'single':
+                # the other-axis claim runs the other way: below what one code
+                # gives (the same cluster test on the negated series; 2026-12-11)
+                t['below_single'] = shared_windows(-mean, -ref, percentile=pct,
+                                                   cluster_percentile=pct)
             if mask is not None and mask.any():
                 obs = float(mean[mask].mean())
                 ref_mean = ref[:, mask].mean(1)

@@ -60,6 +60,7 @@ SIG_TRIALS_TAGS); the paper's is ``correct`` (since 2026-12-07).
 import argparse
 import glob
 import json
+import itertools
 import os
 import re
 import sys
@@ -72,7 +73,8 @@ import numpy as np
 import matplotlib
 matplotlib.use('Agg')
 
-from src.analysis.config.plotting_parameters import POWER_TRACE_AXES, PROPORTION_COLORS
+from src.analysis.config.plotting_parameters import (POWER_TRACE_AXES, PROPORTION_COLORS,
+                                                      ACCURACY_LABEL, POWER_LABEL)
 from src.analysis.config.condition_registry import get_conditions_obj
 from src.analysis.decoding.plots.accuracies import plot_accuracies_with_multiple_sig_clusters
 from src.analysis.decoding.plots.replot import context_comparison_panel, load_master_results
@@ -84,10 +86,15 @@ DCC = os.path.join(project_root, 'dcc_scripts')
 
 # --- choices for these figures -------------------------------------------------
 ROI = 'lpfc_no_insula'                # the paper's electrode set (power and decoding runs of 2026-11-19)
-XLIM = (-1.0, 1.5)                    # s, every panel
+XLIM = (-0.5, 1.5)                    # s, every panel (-1.0 to 1.5 until 2026-12-11)
 DECODING_YLIM = (0.3, 0.95)              # the highest mean + SD drawn is 0.94
 BASE_FONTSIZE = 8.0                   # pt: axis labels 8, ticks 7, legend 6.5, row labels 7
-SIG_ROW_PITCH = 0.065                 # share of the axes height between significance rows: 7-pt labels clear each other
+SIG_ROW_MM = 2.8                      # mm between significance rows: 7-pt labels clear each other
+# Fig 3 panel canvas, mm (2026-12-11; PANEL_MM's 89 x 60 before). Fig 3 is laid
+# out as two 89-mm columns (power | decoding) of six rows, so each row must be
+# about 40 mm for the figure to fit one page at 100 %: placed unscaled, the
+# 8-pt text keeps its size against the data instead of shrinking with it.
+FIG3_PANEL_MM = dict(width=89.0, height=40.0, left=12.0, right=21.0, bottom=9.5, top=1.0)
 BETWEEN_BLOCK_COLOR = '#0b0b0b'       # every between-block test (power interaction, decoding 25 % vs 75 %); colour marks vs chance
 # The second direction of a decoding contrast ('75% > 25%'), when it has a
 # cluster: grey, so a panel with both directions shows two different bars
@@ -206,9 +213,14 @@ def abbreviated(panel):
 def term_mask(run_dir, condition_label, term, n_subjects, roi=ROI):
     """The cluster-corrected mask (bool, over the evoked ``times``) of one term
     of a windowed-ANOVA run, e.g. ``'congruency'`` or
-    ``'congruency_x_incongruentProportion'``, from the run's F-trace file."""
-    path = os.path.join(run_dir, 'anova_F_traces',
-                        f'{condition_label}_{n_subjects}_subjects_{roi}_{term}.npz')
+    ``'congruency_x_incongruentProportion'``, from the run's F-trace file.
+    Factor order doesn't matter: the run names an interaction in its design's
+    factor order (the four-way run writes 'incongruentProportion_x_switchType'
+    for 'switchType_x_incongruentProportion'), so every order is tried."""
+    stem = os.path.join(run_dir, 'anova_F_traces', f'{condition_label}_{n_subjects}_subjects_{roi}_')
+    orders = ['_x_'.join(p) for p in itertools.permutations(term.split('_x_'))]
+    path = next((stem + o + '.npz' for o in orders if os.path.exists(stem + o + '.npz')),
+                stem + term + '.npz')       # none found: fail on the name asked for
     return np.load(path)['sample_mask'].astype(bool)
 
 
@@ -277,14 +289,17 @@ def check_power_ylim(panels, ylim, what):
     return float(lo), float(hi)
 
 
-def sig_layout(n_rows):
+def sig_layout(n_rows, geometry=FIG3_PANEL_MM):
     """Significance-strip keywords for a figure whose fullest panel has
-    ``n_rows`` rows. Every panel of the figure is laid out for that many
-    slots, so its rows sit at the same heights as in the others, and the strip
-    grows with ``n_rows`` so rows are always `SIG_ROW_PITCH` apart. (0.035 is
+    ``n_rows`` rows, on panels of ``geometry`` (mm, as `PANEL_MM`). Every
+    panel of the figure is laid out for that many slots, so its rows sit at
+    the same heights as in the others, and the strip grows with ``n_rows`` so
+    rows are always `SIG_ROW_MM` apart whatever the panel height. (0.035 is
     the strip's inset above and below its rows, set in
     `accuracies._draw_sig_strip`.)"""
-    return dict(sig_band_frac=0.035 + SIG_ROW_PITCH * max(n_rows - 1, 1),
+    g = {**PANEL_MM, **geometry}
+    pitch = SIG_ROW_MM / (g['height'] - g['bottom'] - g['top'])     # axes fraction
+    return dict(sig_band_frac=0.035 + pitch * max(n_rows - 1, 1),
                 sig_row_slots=n_rows, sig_split_contrasts=True)
 
 
@@ -294,7 +309,7 @@ def n_sig_rows(sig):
     return int(sum(np.asarray(e['clusters']).any() for e in sig.values()))
 
 
-def draw_power(times, traces, mask, axes, layout, ylabel='High gamma (z)'):
+def draw_power(times, traces, mask, axes, layout, ylabel=POWER_LABEL):
     """``draw(ax)`` for one Fig 3 panel. ``traces`` maps (condition, block) to
     (electrodes, times): colour = block, dashed = i / s, solid otherwise;
     legend 'c, 25% I', or just '25% I' for a difference wave (condition None,
@@ -407,7 +422,7 @@ def draw_decoding(panel, layout):
 
     def draw(ax):
         plot_accuracies_with_multiple_sig_clusters(
-            **kwargs, ylim=DECODING_YLIM, xlim=XLIM, ylabel='Decoding accuracy',
+            **kwargs, ylim=DECODING_YLIM, xlim=XLIM, ylabel=ACCURACY_LABEL,
             show_chance_level=False, show_sig_legend=True, legend_loc='right',
             sig_legend_loc='rows', **layout,
             base_fontsize=BASE_FONTSIZE, linewidth=1.2, ax=ax)
@@ -498,18 +513,18 @@ def main():
     written = []
     for (name, factors), raw, effect in zip(POWER_PANELS, power, effects):
         written += save_panel_variants(draw_power(*raw, power_axes['raw'], layout),
-                                       os.path.join(out, name))
+                                       os.path.join(out, name), FIG3_PANEL_MM)
         written += save_panel_variants(
             draw_power(*effect, power_axes['difference'], layout, ylabel=EFFECT_LABEL[factors[0]]),
-            os.path.join(out, f'{name}_difference'))
+            os.path.join(out, f'{name}_difference'), FIG3_PANEL_MM)
     for (name, _), main in zip(MAIN_EFFECT_PANELS, main_effects):
         written += save_panel_variants(
             draw_power(*main, power_axes['raw'], layout),
-            os.path.join(out, name))
+            os.path.join(out, name), FIG3_PANEL_MM)
 
     diffs = []
     for name, panel in decoding_panels.items():
-        written += save_panel_variants(draw_decoding(panel, layout), os.path.join(out, name))
+        written += save_panel_variants(draw_decoding(panel, layout), os.path.join(out, name), FIG3_PANEL_MM)
         diffs.append((f'{name}_difference', difference_panel(panel)))
     # one symmetric y range for the difference panels
     spread = max(np.max(np.abs(d.mean(0)) + d.std(0)) for _, (_, acc, _) in diffs for d in acc.values())
@@ -519,11 +534,11 @@ def main():
         written += save_panel_variants(
             lambda ax, times=times, acc=acc, sig=sig, label=label: plot_accuracies_with_multiple_sig_clusters(
                 time_points=times, accuracies_dict=acc, significance_clusters_dict=sig,
-                colors={label: '#404040'}, ylim=diff_ylim, xlim=XLIM, ylabel='Accuracy difference',
+                colors={label: '#404040'}, ylim=diff_ylim, xlim=XLIM, ylabel=f'{ACCURACY_LABEL} difference',
                 show_chance_level=True, chance_level=0.0, show_legend=True, legend_loc='right',
                 show_sig_legend=True, sig_legend_loc='rows', **layout,
                 base_fontsize=BASE_FONTSIZE, linewidth=1.2, ax=ax),
-            os.path.join(out, name))
+            os.path.join(out, name), FIG3_PANEL_MM)
 
     # Main-effect decoding: true vs shuffle, drawn like the main-effect power
     # panels (one grey trace, the shuffle dashed, the > chance bar).
@@ -540,11 +555,11 @@ def main():
                 time_points=times, accuracies_dict=acc, significance_clusters_dict=sig,
                 colors={label: MAIN_EFFECT_COLOR, 'Shuffle': '#949494'},
                 linestyles={label: '-', 'Shuffle': '--'},
-                ylim=DECODING_YLIM, xlim=XLIM, ylabel='Decoding accuracy',
+                ylim=DECODING_YLIM, xlim=XLIM, ylabel=ACCURACY_LABEL,
                 show_chance_level=False, show_legend=True, legend_loc='right',
                 show_sig_legend=True, sig_legend_loc='rows', **layout,
                 base_fontsize=BASE_FONTSIZE, linewidth=1.2, ax=ax),
-            os.path.join(out, name))
+            os.path.join(out, name), FIG3_PANEL_MM)
 
     with open(os.path.join(out, 'paper_panels_config.json'), 'w') as f:
         json.dump(dict(roi=ROI, baseline=args.baseline, epochs=epochs,
@@ -554,7 +569,7 @@ def main():
                        power_conditions=conditions, power_run=power_dir,
                        main_effect_runs={name: conditions[f'{c}_x_{p}'] for name, (c, p) in MAIN_EFFECT_PANELS},
                        decoding_files=decoding_files, contrast_tests=contrast_tests,
-                       reverse_contrast_color=REVERSE_COLOR, panel_mm=PANEL_MM, xlim=XLIM,
+                       reverse_contrast_color=REVERSE_COLOR, panel_mm=FIG3_PANEL_MM, xlim=XLIM,
                        power_axes=power_axes, power_data_extents=extents,
                        decoding_ylim=DECODING_YLIM,
                        difference_ylim=list(map(float, diff_ylim)), base_fontsize=BASE_FONTSIZE,

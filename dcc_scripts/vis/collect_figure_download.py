@@ -172,6 +172,15 @@ FILES = {
         (f'{AXES}/subspace_test.{FMT}', ''),
         (f'{AXES}/coding_axis_cosines_alignment.{FMT}', ''),
     ],
+    # decoding along the coding axes (Zac's analysis), both electrode sets,
+    # with its caption, Methods and Results (docs/axis_decoding_supplement.md)
+    'Supplement/axis_decoding': (
+        [('../docs/axis_decoding_supplement.md', '')]
+        + [(f'{AXES_RUN[s]}/axis_decoding/{f}', SET_NAME[s] + '_')
+           for s in ('all', 'sig')
+           for f in (f'axis_readouts.{FMT}',        # the supplementary figure (plot_axis_readouts.py)
+                     f'axis_decoding.{FMT}', 'axis_decoding_summary.json', 'axis_decoding.csv',
+                     'run_config.json')]),
     # every claim on both electrode sets (electrode_set_table.py; rerun it first)
     'Supplement/electrode_set_table': [
         ('vis/electrode_set_table_sigtrials-correct/electrode_set_table.{csv,md}', ''),

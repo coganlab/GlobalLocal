@@ -33,7 +33,8 @@ if PROJECT_ROOT not in sys.path:
 import numpy as np
 
 from src.analysis.decoding.plots.accuracies import plot_accuracies_with_multiple_sig_clusters
-from src.analysis.utils.panel_layout import save_panel_variants
+from src.analysis.utils.panel_layout import PANEL_MM, save_panel_variants
+from src.analysis.config.plotting_parameters import ACCURACY_LABEL
 from dcc_scripts.vis.paper_panels import XLIM, DECODING_YLIM, BASE_FONTSIZE, sig_layout
 from dcc_scripts.subspace.subspace_figures import CROSS, CEILING, SHUFFLE
 
@@ -95,9 +96,9 @@ def main():
             plot_accuracies_with_multiple_sig_clusters(
                 time_points=times, accuracies_dict=acc, significance_clusters_dict=sig,
                 colors=colors, linestyles=styles, ylim=DECODING_YLIM, xlim=XLIM,
-                ylabel='Decoding accuracy', show_chance_level=False, show_legend=True,
+                ylabel=ACCURACY_LABEL, show_chance_level=False, show_legend=True,
                 legend_loc='right', show_sig_legend=True, sig_legend_loc='rows',
-                **sig_layout(3), base_fontsize=BASE_FONTSIZE, linewidth=1.2, ax=ax),
+                **sig_layout(3, PANEL_MM), base_fontsize=BASE_FONTSIZE, linewidth=1.2, ax=ax),
             os.path.join(out, f'cross_decoding_{direction}'))
     print('\n'.join(written))
 

@@ -44,7 +44,7 @@ from src.analysis.config.rois import select_rois
 from src.analysis.utils.anova_label_selection import anova_label_run_slug
 from src.analysis.config.subjects import resolve_subject_set
 from src.analysis.config.epochs import DEFAULT_BASELINE, EPOCHS_ROOT_FILES
-from src.analysis.config.plotting_parameters import POWER_TRACE_AXES, TRACE_FIGURE_STYLE
+from src.analysis.config.plotting_parameters import POWER_TRACE_AXES, TRACE_FIGURE_STYLE, POWER_LABEL
 
 # ============================================================================
 # ANALYSIS PARAMETERS
@@ -241,7 +241,7 @@ PLOT_STYLE = {
     
     # Labels
     'title': None,        # None = auto-generate from ROI name
-    'y_label': 'Power (z)',
+    'y_label': POWER_LABEL,
     
     # Font sizes
     'title_font_size': 14,
@@ -280,7 +280,7 @@ PLOT_STYLE_BY_CONDITION = {
     # font size a '-0.1' label collides with the '-0.5' x label in the corner
     # (2026-12-10; the trace stays above -0.03, so no label is lost). The
     # narrower tick labels then let the 'p' of 'power' reach '0.1', hence the pad.
-    'stimulus_all_conditions': {'xlim': (-0.5, 1.5), 'y_label': 'HG power (z)',
+    'stimulus_all_conditions': {'xlim': (-0.5, 1.5), 'y_label': POWER_LABEL,
                                 'yticks': [0, 0.1, 0.2, 0.3, 0.4], 'y_labelpad': 14},
 }
 # y axes by baseline, shared with the paper panels (POWER_TRACE_AXES in

@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from typing import Union, List, Sequence
 
-from src.analysis.config.plotting_parameters import plotting_parameters, REFERENCE_LINE_STYLE
+from src.analysis.config.plotting_parameters import plotting_parameters, REFERENCE_LINE_STYLE, POWER_LABEL
 from src.analysis.utils.panel_layout import save_figure
 
 
@@ -34,7 +34,7 @@ DEFAULT_PLOT_STYLE = {
     # Labels
     'title': None,        # None = auto-generate from ROI name
     'x_label': 'Time (s)',
-    'y_label': 'Power (z)',
+    'y_label': POWER_LABEL,
     # gap (points) between the y tick labels and the y label; matplotlib's
     # default. Raise it when narrow tick labels let the label's descenders
     # reach them.

@@ -4,7 +4,7 @@ import os
 
 import matplotlib.pyplot as plt
 
-from src.analysis.config.plotting_parameters import (ELECTRODE_CURVE_YLIM, ELECTRODE_CURVE_YTICKS,
+from src.analysis.config.plotting_parameters import (ACCURACY_LABEL, ELECTRODE_CURVE_YLIM, ELECTRODE_CURVE_YTICKS,
                                                       ELECTRODE_SET_COLORS)
 from .style import nature_style
 
@@ -54,7 +54,7 @@ def plot_accuracy_by_electrode_count(result, out_stem, title=None, base_fontsize
         if ylim is not None:
             ax.set_ylim(ylim)
             ax.set_yticks(yticks)
-        ax.set(xlabel='# of electrodes decoded from', ylabel='accuracy')
+        ax.set(xlabel='# of electrodes decoded from', ylabel=ACCURACY_LABEL)
         ax.legend(loc='upper left')
         paths = [f'{out_stem}.{ext}' for ext in ('png', 'pdf')]
         os.makedirs(os.path.dirname(out_stem) or '.', exist_ok=True)
